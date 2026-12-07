@@ -143,4 +143,51 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^connecter$/i }));
     expect(await screen.findByText("Créer le compte Administrateur")).toBeInTheDocument();
   });
+
+  it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
+    await bootstrapAdminSession();
+
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + README
+    fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
+    expect(await screen.findByText(/SYNíR Studio/i)).toBeInTheDocument();
+    expect(screen.getByText("synir.studio@gmail.com")).toBeInTheDocument();
+    expect(screen.getByText("README.md")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
+
+    // 2. Accueil : Annonces masquables + page dédiée Personnaliser l'accueil
+    expect(await screen.findByText("Nouveautés & Feuille de route")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /masquer les annonces/i }));
+    expect(screen.queryByText("Nouveautés & Feuille de route")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /personnaliser l'accueil/i }));
+    expect(await screen.findByText("Personnaliser ma page d'accueil")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /retour à l'accueil/i }));
+
+    // 3. Créer un Espace + 2 Projets -> tester renommage unique + roue crantée Paramètres
+    fireEvent.click(screen.getByRole("button", { name: /nouvel espace/i }));
+    fireEvent.change(screen.getByLabelText(/^nom$/i), { target: { value: "Studio" } });
+    fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
+    expect(await screen.findByRole("heading", { name: "Studio" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /nouveau projet/i }));
+    fireEvent.change(screen.getByLabelText(/^nom$/i), { target: { value: "Projet Alpha" } });
+    fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
+    expect(await screen.findByRole("heading", { name: "Projet Alpha" })).toBeInTheDocument();
+
+    // Roue crantée Paramètres -> 3 onglets à gauche
+    fireEvent.click(screen.getByRole("button", { name: /paramètres du projet/i }));
+    expect(await screen.findByText(/statuts personnalisés à la volée/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /champs custom/i }));
+    expect(await screen.findByText(/champs personnalisés à la volée/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /droits \(rbac\)/i }));
+    expect(await screen.findByText(/surcharge des droits sur ce projet/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
+
+    // Renommer le projet via le crayon d'en-tête
+    fireEvent.click(screen.getByRole("button", { name: /renommer le projet/i }));
+    const renameInput = await screen.findByLabelText(/^nom$/i);
+    fireEvent.change(renameInput, { target: { value: "Projet Alpha Renommé" } });
+    fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
+    expect(await screen.findByRole("heading", { name: "Projet Alpha Renommé" })).toBeInTheDocument();
+  });
 });

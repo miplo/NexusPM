@@ -62,6 +62,11 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
   const [projectColor, setProjectColor] = useState("#6366F1");
   const [projectIsTemplate, setProjectIsTemplate] = useState(false);
 
+  // Modal renommage projet
+  const [renamingProject, setRenamingProject] = useState<Project | null>(null);
+  const [renameProjectName, setRenameProjectName] = useState("");
+  const [renameProjectError, setRenameProjectError] = useState<string | null>(null);
+
   // Ajout membre espace
   const [memberUserId, setMemberUserId] = useState("");
   const [memberRole, setMemberRole] = useState<ScopeRole>("CONTRIBUTOR");
@@ -164,6 +169,29 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const renameProjectMut = useMutation({
+    mutationFn: (vars: { project: Project; name: string }) =>
+      ipcClient.updateProject({
+        projectId: vars.project.id,
+        folderId: vars.project.folderId,
+        name: vars.name.trim(),
+        description: vars.project.description,
+        color: vars.project.color,
+        icon: vars.project.icon,
+        isTemplate: vars.project.isTemplate,
+        startDate: vars.project.startDate,
+        dueDate: vars.project.dueDate,
+      }),
+    onSuccess: (_, vars) => {
+      setRenamingProject(null);
+      setRenameProjectName("");
+      setRenameProjectError(null);
+      refreshTree();
+      void qc.invalidateQueries({ queryKey: ["project", vars.project.id, "details"] });
+    },
+    onError: (err) => setRenameProjectError(extractErrorMessage(err)),
+  });
+
   const deleteSpaceMut = useMutation({
     mutationFn: () => ipcClient.deleteSpace(node.space.id),
     onSuccess: () => {
@@ -237,28 +265,45 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
       onDragStart={(e) => handleProjectDragStart(e, project.id)}
       className="flex flex-col justify-between gap-2.5 rounded-xl border border-border-default bg-bg-primary p-3.5 transition-colors hover:border-brand-500/50"
     >
-      <button
-        type="button"
-        onClick={() => openProject(project.id, "list")}
-        className="flex flex-col items-start gap-1.5 text-left cursor-pointer"
-      >
-        <div className="flex w-full items-center justify-between gap-2">
-          <span className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+      <div className="flex items-start justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => openProject(project.id, "list")}
+          className="flex min-w-0 flex-1 flex-col items-start gap-1.5 text-left cursor-pointer"
+        >
+          <div className="flex w-full items-center gap-2">
+            <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-text-primary">
+              {project.isTemplate ? (
+                <Layers className="h-4 w-4 shrink-0" style={{ color: project.color }} />
+              ) : (
+                <Briefcase className="h-4 w-4 shrink-0" style={{ color: project.color }} />
+              )}
+              <span className="truncate">{project.name}</span>
+            </span>
             {project.isTemplate ? (
-              <Layers className="h-4 w-4 shrink-0" style={{ color: project.color }} />
-            ) : (
-              <Briefcase className="h-4 w-4 shrink-0" style={{ color: project.color }} />
-            )}
-            <span className="truncate">{project.name}</span>
-          </span>
-          {project.isTemplate ? (
-            <Badge variant="brand">{t("projects.templateBadge")}</Badge>
+              <Badge variant="brand">{t("projects.templateBadge")}</Badge>
+            ) : null}
+          </div>
+          {project.description ? (
+            <p className="line-clamp-2 text-xs text-text-secondary">{project.description}</p>
           ) : null}
-        </div>
-        {project.description ? (
-          <p className="line-clamp-2 text-xs text-text-secondary">{project.description}</p>
+        </button>
+        {isSpaceAdmin || project.effectiveRole === "ADMIN" ? (
+          <button
+            type="button"
+            onClick={() => {
+              setRenamingProject(project);
+              setRenameProjectName(project.name);
+              setRenameProjectError(null);
+            }}
+            aria-label={t("projects.renameTitle")}
+            title={t("projects.renameTitle")}
+            className="shrink-0 rounded-md p-1 text-text-muted hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </button>
         ) : null}
-      </button>
+      </div>
 
       {isSpaceAdmin && node.folders.length > 0 ? (
         <div className="flex items-center justify-between gap-2 border-t border-border-default pt-2">
@@ -638,6 +683,48 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
             </Button>
             <Button type="submit" disabled={createProjectMut.isPending}>
               {t("common.create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(renamingProject)}
+        onClose={() => setRenamingProject(null)}
+        title={t("projects.renameTitle")}
+        description={t("projects.renameSubtitle")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            if (!renamingProject) return;
+            renameProjectMut.mutate({ project: renamingProject, name: renameProjectName });
+          }}
+          className="flex flex-col gap-4"
+        >
+          {renameProjectError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{renameProjectError}</span>
+            </div>
+          ) : null}
+          <Input
+            id="space-rename-project-name"
+            label={t("common.name")}
+            value={renameProjectName}
+            onChange={(e) => setRenameProjectName(e.target.value)}
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setRenamingProject(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={renameProjectMut.isPending}>
+              {t("common.save")}
             </Button>
           </div>
         </form>

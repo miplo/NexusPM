@@ -1,0 +1,256 @@
+import { BookOpen, Calendar, Copyright, HelpCircle, Mail } from "lucide-react";
+import { Fragment, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import readmeRaw from "../../../README.md?raw";
+import { Badge } from "./Badge";
+import { BrandLogo } from "./BrandLogo";
+import { Modal } from "./Modal";
+
+const APP_VERSION = "v1.0.0";
+const COPYRIGHT_HOLDER = "SYNíR Studio";
+const CONTACT_EMAIL = "synir.studio@gmail.com";
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const tokens: ReactNode[] = [];
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      tokens.push(<Fragment key={key++}>{text.slice(lastIdx, match.index)}</Fragment>);
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      tokens.push(
+        <strong key={key++} className="font-semibold text-text-primary">
+          {token.slice(2, -2)}
+        </strong>,
+      );
+    } else if (token.startsWith("`") && token.endsWith("`")) {
+      tokens.push(
+        <code
+          key={key++}
+          className="rounded bg-bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-brand-600 dark:text-brand-400"
+        >
+          {token.slice(1, -1)}
+        </code>,
+      );
+    } else if (token.startsWith("[")) {
+      const linkMatch = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
+      if (linkMatch) {
+        const [, label, href] = linkMatch;
+        tokens.push(
+          <span key={key++} className="font-medium text-brand-600 underline dark:text-brand-400" title={href}>
+            {label}
+          </span>,
+        );
+      }
+    }
+    lastIdx = match.index + token.length;
+  }
+
+  if (lastIdx < text.length) {
+    tokens.push(<Fragment key={key++}>{text.slice(lastIdx)}</Fragment>);
+  }
+  return tokens;
+}
+
+function ReadmeMarkdown({ content }: { content: string }) {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const blocks: ReactNode[] = [];
+  let i = 0;
+  let key = 0;
+
+  while (i < lines.length) {
+    const line = lines[i] ?? "";
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("```")) {
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !(lines[i] ?? "").trim().startsWith("```")) {
+        codeLines.push(lines[i] ?? "");
+        i++;
+      }
+      i++; // closing ```
+      blocks.push(
+        <pre
+          key={key++}
+          className="overflow-x-auto rounded-lg border border-border-default bg-bg-primary p-3 font-mono text-[11px] leading-relaxed text-text-secondary"
+        >
+          <code>{codeLines.join("\n")}</code>
+        </pre>,
+      );
+      continue;
+    }
+
+    if (trimmed === "---") {
+      blocks.push(<hr key={key++} className="my-2 border-border-default" />);
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("### ")) {
+      blocks.push(
+        <h3 key={key++} className="mt-3 text-sm font-bold text-text-primary">
+          {renderInlineMarkdown(trimmed.slice(4))}
+        </h3>,
+      );
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("## ")) {
+      blocks.push(
+        <h2 key={key++} className="mt-4 text-base font-bold text-text-primary">
+          {renderInlineMarkdown(trimmed.slice(3))}
+        </h2>,
+      );
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("# ")) {
+      blocks.push(
+        <h1 key={key++} className="text-lg font-bold text-text-primary">
+          {renderInlineMarkdown(trimmed.slice(2))}
+        </h1>,
+      );
+      i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("- ")) {
+      const listItems: { indent: boolean; checked: boolean | null; text: string }[] = [];
+      while (i < lines.length && (lines[i] ?? "").trim().startsWith("- ")) {
+        const raw = lines[i] ?? "";
+        const indent = raw.startsWith("  ");
+        let body = raw.trim().slice(2);
+        let checked: boolean | null = null;
+        if (body.startsWith("[x] ") || body.startsWith("[X] ")) {
+          checked = true;
+          body = body.slice(4);
+        } else if (body.startsWith("[ ] ")) {
+          checked = false;
+          body = body.slice(4);
+        }
+        listItems.push({ indent, checked, text: body });
+        i++;
+      }
+      blocks.push(
+        <ul key={key++} className="flex flex-col gap-1.5 text-xs leading-relaxed text-text-secondary">
+          {listItems.map((item, idx) => (
+            <li key={idx} className={`flex items-start gap-2 ${item.indent ? "ml-5" : ""}`}>
+              {item.checked !== null ? (
+                <span
+                  className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold ${
+                    item.checked
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      : "border-border-default bg-bg-primary text-text-muted"
+                  }`}
+                >
+                  {item.checked ? "✓" : ""}
+                </span>
+              ) : (
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500/70" />
+              )}
+              <span>{renderInlineMarkdown(item.text)}</span>
+            </li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    blocks.push(
+      <p key={key++} className="text-xs leading-relaxed text-text-secondary">
+        {renderInlineMarkdown(trimmed)}
+      </p>,
+    );
+    i++;
+  }
+
+  return <div className="flex flex-col gap-2.5">{blocks}</div>;
+}
+
+export function AboutHelpButton() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t("about.helpButton")}
+        title={t("about.helpButton")}
+        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-elevated text-text-secondary transition-colors hover:border-brand-500/50 hover:text-text-primary cursor-pointer"
+      >
+        <HelpCircle className="h-4 w-4" />
+      </button>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t("about.modalTitle")}
+        description={t("about.modalSubtitle")}
+        maxWidthClass="max-w-3xl"
+      >
+        <div className="flex flex-col gap-5">
+          {/* En-tête informations logiciel & Copyright SYNíR Studio */}
+          <div className="rounded-xl border border-brand-500/30 bg-gradient-to-br from-brand-500/10 via-bg-primary to-bg-primary p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <BrandLogo className="h-11 w-11 shrink-0" />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-bold tracking-tight text-text-primary">
+                      {t("app.name")}
+                    </span>
+                    <Badge variant="brand">{APP_VERSION}</Badge>
+                  </div>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-text-secondary">
+                    <Calendar className="h-3.5 w-3.5 text-text-muted" />
+                    {t("about.releaseDateLabel")} : <strong>{t("about.releaseDateValue")}</strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col items-start gap-1 text-xs sm:items-end">
+                <span className="flex items-center gap-1.5 font-semibold text-text-primary">
+                  <Copyright className="h-3.5 w-3.5 text-brand-500" />
+                  © 2026 {COPYRIGHT_HOLDER} — {t("about.rightsReserved")}
+                </span>
+                <a
+                  href={`mailto:${CONTACT_EMAIL}`}
+                  className="inline-flex items-center gap-1.5 font-medium text-brand-600 hover:underline dark:text-brand-400"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  {CONTACT_EMAIL}
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Contenu du README.md */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2 border-b border-border-default pb-2">
+              <BookOpen className="h-4 w-4 text-brand-500" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                README.md
+              </span>
+            </div>
+            <ReadmeMarkdown content={readmeRaw} />
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+}

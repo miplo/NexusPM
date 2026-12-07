@@ -7,10 +7,11 @@ import { useRealtimeSync } from "@core/realtime/useRealtimeSync";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { AdminPanel } from "@modules/admin";
 import { AuditLogView } from "@modules/audit-export";
+import { HomeCustomizeView, HomeWidgetsGrid } from "@modules/home";
 import { NotificationCenter } from "@modules/notifications";
 import { ProjectWorkspaceView, TemplatesLibrary } from "@modules/projects";
 import { CommandPalette } from "@modules/search";
-import { Card, CardContent, LocaleToggle, ThemeToggle } from "@shared/index";
+import { AboutHelpButton, Card, CardContent, LocaleToggle, ThemeToggle } from "@shared/index";
 import { SpaceOverviewView } from "./SpaceOverviewView";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 
@@ -68,6 +69,7 @@ export function WorkspaceShell() {
               </span>
             )}
             <NotificationCenter />
+            <AboutHelpButton />
             <LocaleToggle />
             <ThemeToggle />
           </div>
@@ -80,12 +82,15 @@ export function WorkspaceShell() {
             <AuditLogView />
           ) : route.kind === "templates" ? (
             <TemplatesLibrary />
+          ) : route.kind === "home-customize" ? (
+            <HomeCustomizeView userId={user.id} />
           ) : route.kind === "project" ? (
             <ProjectWorkspaceView projectId={route.projectId} activeTab={route.tab} />
           ) : selectedSpaceNode ? (
             <SpaceOverviewView node={selectedSpaceNode} />
           ) : (
-            <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-6">
+            <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+              {/* Blocs fixes non modifiables : KPIs + Espaces */}
               <div className="grid gap-4 sm:grid-cols-3">
                 <Card>
                   <CardContent className="flex items-center gap-3 p-4">
@@ -129,7 +134,7 @@ export function WorkspaceShell() {
               </div>
 
               {tree.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {tree.map((node) => {
                     const activeCount = node.projects.filter((p) => !p.isTemplate).length;
                     const tplCount = node.projects.filter((p) => p.isTemplate).length;
@@ -160,6 +165,9 @@ export function WorkspaceShell() {
                   })}
                 </div>
               ) : null}
+
+              {/* Zone personnalisable : Annonces + Cartes métier choisies en Drag & Drop */}
+              <HomeWidgetsGrid userId={user.id} tree={tree} />
             </main>
           )}
         </div>

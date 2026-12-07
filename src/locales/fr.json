@@ -189,6 +189,11 @@
   "projects": {
     "templateBadge": "Template",
     "useTemplate": "Utiliser ce template",
+    "renameTitle": "Renommer le projet",
+    "renameSubtitle": "Le nom doit être unique parmi tous les projets de l'espace de travail.",
+    "settingsTitle": "Paramètres du projet",
+    "settingsSubtitle": "Configurez les statuts, champs personnalisés et droits d'accès (RBAC) de ce projet.",
+    "settingsButton": "Paramètres",
     "tabs": {
       "dashboard": "Tableau de bord",
       "list": "Liste",
@@ -456,5 +461,87 @@
     "chat": "Alertes messages chat",
     "dueReminderHours": "Rappel d'échéance avant terme (heures)",
     "checkReminders": "Vérifier les échéances"
+  },
+  "home": {
+    "customSectionTitle": "Mon tableau de bord d'accueil",
+    "customSectionSubtitle": "Personnalisez cette zone avec vos cartes d'indicateurs et d'activité.",
+    "customizeButton": "Personnaliser l'accueil",
+    "emptyWidgetsTitle": "Aucune carte affichée",
+    "emptyWidgetsDesc": "Ajoutez des cartes (projets actifs, charge équipe, graphiques, échéances, annonces) depuis la page de personnalisation.",
+    "announcements": {
+      "title": "Nouveautés & Feuille de route",
+      "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
+      "dismiss": "Masquer les annonces",
+      "recentTitle": "Dernières nouveautés (v1.0)",
+      "recent1": "Mode Online PostgreSQL + TLS natif Windows et synchronisation temps réel LISTEN/NOTIFY.",
+      "recent2": "Glisser-déposer de projets entre dossiers dans la sidebar et renommage sécurisé.",
+      "recent3": "Accueil personnalisable par cartes et paramétrage projet regroupé via roue crantée.",
+      "upcomingTitle": "Prochainement sur la feuille de route",
+      "upcoming1": "Automatisations sans code (règles conditionnelles sur changement de statut ou échéance).",
+      "upcoming2": "Portail de partage lecture seule et rapports consolidés multi-projets.",
+      "upcoming3": "Connecteurs calendriers (iCal / Outlook) et webhooks sortants."
+    },
+    "widgets": {
+      "announcements": {
+        "title": "Nouveautés & Annonces",
+        "desc": "Dernières modifications livrées et aperçu des évolutions futures (masquable)."
+      },
+      "active_projects": {
+        "title": "Projets actifs & progression",
+        "desc": "Liste de vos projets actifs avec barre d'avancement et alertes de retard.",
+        "empty": "Aucun projet actif pour le moment. Créez un projet dans un espace ou clonez un template.",
+        "tasksDone": "tâches terminées"
+      },
+      "status_overview": {
+        "title": "Avancement global (Graphique)",
+        "desc": "Répartition consolidée À faire / En cours / Terminé sur tous vos projets actifs.",
+        "empty": "Créez vos premières tâches pour visualiser l'avancement global."
+      },
+      "team_workload": {
+        "title": "Charge de travail par utilisateur",
+        "desc": "Comparaison des heures estimées ouvertes par collaborateur face à une capacité de 40h."
+      },
+      "upcoming_deadlines": {
+        "title": "Échéances proches & retards",
+        "desc": "Tâches en retard ou arrivant à échéance dans les 14 prochains jours.",
+        "empty": "Aucune échéance urgente ou en retard dans les 14 prochains jours."
+      },
+      "my_priority_tasks": {
+        "title": "Mes tâches prioritaires",
+        "desc": "Vos tâches assignées et les éléments urgents ou haute priorité à traiter.",
+        "empty": "Aucune tâche prioritaire ouverte pour le moment."
+      },
+      "recent_notifications": {
+        "title": "Activité & notifications récentes",
+        "desc": "Dernières mentions, messages et rappels d'échéance reçus."
+      }
+    },
+    "customize": {
+      "backHome": "Retour à l'accueil",
+      "title": "Personnaliser ma page d'accueil",
+      "subtitle": "Choisissez les cartes à afficher, ajustez leur largeur et réordonnez-les par glisser-déposer.",
+      "resetDefault": "Réinitialiser par défaut",
+      "fixedBlocksNotice": "Les compteurs généraux et la liste de vos Espaces en haut de l'accueil restent fixes. Personnalisez librement les cartes ci-dessous.",
+      "activeTitle": "Cartes affichées sur mon accueil",
+      "activeSubtitle": "Glissez-déposez les cartes pour modifier leur ordre d'apparition.",
+      "emptyActive": "Aucune carte sélectionnée. Ajoutez-en depuis le catalogue à droite.",
+      "catalogTitle": "Catalogue des cartes",
+      "catalogSubtitle": "Ajoutez les indicateurs qui vous intéressent (et réactivez les annonces si masquées).",
+      "dragHandle": "Déplacer la carte",
+      "spanHalf": "1/2 largeur",
+      "spanFull": "Pleine largeur",
+      "switchHalf": "Passer en demi-largeur",
+      "switchFull": "Passer en pleine largeur",
+      "add": "Ajouter",
+      "added": "Active"
+    }
+  },
+  "about": {
+    "helpButton": "Aide, À propos & README",
+    "modalTitle": "À propos de NexusPM & Documentation",
+    "modalSubtitle": "Informations de version, licence et guide complet du logiciel.",
+    "releaseDateLabel": "Date de version",
+    "releaseDateValue": "07 décembre 2026",
+    "rightsReserved": "Tous droits réservés"
   }
 }

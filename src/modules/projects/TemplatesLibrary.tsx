@@ -73,7 +73,7 @@ export function TemplatesLibrary() {
       setTplDue("");
       void qc.invalidateQueries({ queryKey: ["projects", "templates"] });
       void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
-      openProject(created.id, "statuses");
+      openProject(created.id, "list");
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
@@ -179,7 +179,7 @@ export function TemplatesLibrary() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => openProject(tpl.id, "statuses")}
+                  onClick={() => openProject(tpl.id, "list")}
                   leftIcon={<Settings2 className="h-3.5 w-3.5" />}
                 >
                   {t("templates.openTemplate")}

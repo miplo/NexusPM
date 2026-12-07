@@ -189,6 +189,11 @@
   "projects": {
     "templateBadge": "Template",
     "useTemplate": "Use template",
+    "renameTitle": "Rename project",
+    "renameSubtitle": "Project names must be unique across the workspace.",
+    "settingsTitle": "Project Settings",
+    "settingsSubtitle": "Configure statuses, custom fields, and RBAC permissions for this project.",
+    "settingsButton": "Settings",
     "tabs": {
       "dashboard": "Dashboard",
       "list": "List",
@@ -456,5 +461,87 @@
     "chat": "Chat message alerts",
     "dueReminderHours": "Due date reminder window (hours)",
     "checkReminders": "Check due reminders"
+  },
+  "home": {
+    "customSectionTitle": "My Home Dashboard",
+    "customSectionSubtitle": "Customize this area with the metrics and activity cards that matter to you.",
+    "customizeButton": "Customize home",
+    "emptyWidgetsTitle": "No cards displayed",
+    "emptyWidgetsDesc": "Add cards (active projects, team workload, charts, deadlines, announcements) from the customization page.",
+    "announcements": {
+      "title": "What's New & Roadmap",
+      "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
+      "dismiss": "Hide announcements",
+      "recentTitle": "Latest updates (v1.0)",
+      "recent1": "Online PostgreSQL + native Windows TLS mode with real-time LISTEN/NOTIFY sync.",
+      "recent2": "Sidebar drag-and-drop for projects between folders and unique project renaming.",
+      "recent3": "Customizable home cards and streamlined gear-icon Project Settings modal.",
+      "upcomingTitle": "Coming up on the roadmap",
+      "upcoming1": "No-code workflow automations (conditional rules on status or due date changes).",
+      "upcoming2": "Read-only client sharing portal and cross-project executive reports.",
+      "upcoming3": "Calendar connectors (iCal / Outlook) and outbound webhooks."
+    },
+    "widgets": {
+      "announcements": {
+        "title": "What's New & Announcements",
+        "desc": "Latest delivered changes and upcoming roadmap highlights (dismissible)."
+      },
+      "active_projects": {
+        "title": "Active Projects & Progress",
+        "desc": "Your active projects with live completion bars and overdue badges.",
+        "empty": "No active project yet. Create a project in a space or clone a template.",
+        "tasksDone": "tasks done"
+      },
+      "status_overview": {
+        "title": "Global Progress (Chart)",
+        "desc": "Consolidated To Do / In Progress / Done breakdown across all active projects.",
+        "empty": "Create your first tasks to visualize overall progress."
+      },
+      "team_workload": {
+        "title": "Team Workload by User",
+        "desc": "Estimated open hours per teammate compared against a 40h weekly capacity."
+      },
+      "upcoming_deadlines": {
+        "title": "Upcoming Deadlines & Overdue",
+        "desc": "Overdue tasks or tasks due within the next 14 days.",
+        "empty": "No overdue or upcoming deadlines in the next 14 days."
+      },
+      "my_priority_tasks": {
+        "title": "My Priority Tasks",
+        "desc": "Tasks assigned to you and urgent/high-priority open items.",
+        "empty": "No open priority tasks right now."
+      },
+      "recent_notifications": {
+        "title": "Recent Activity & Notifications",
+        "desc": "Latest mentions, chat alerts, and due-date reminders."
+      }
+    },
+    "customize": {
+      "backHome": "Back to Home",
+      "title": "Customize my Home page",
+      "subtitle": "Pick which cards to display, adjust their width, and drag & drop to reorder.",
+      "resetDefault": "Reset to default",
+      "fixedBlocksNotice": "The top KPI counters and your Spaces list stay fixed. Freely customize the cards below.",
+      "activeTitle": "Active cards on my Home page",
+      "activeSubtitle": "Drag and drop cards to change their display order.",
+      "emptyActive": "No cards selected. Add cards from the catalog on the right.",
+      "catalogTitle": "Card Catalog",
+      "catalogSubtitle": "Add the widgets you need (and restore Announcements if hidden).",
+      "dragHandle": "Move card",
+      "spanHalf": "Half width",
+      "spanFull": "Full width",
+      "switchHalf": "Switch to half width",
+      "switchFull": "Switch to full width",
+      "add": "Add",
+      "added": "Active"
+    }
+  },
+  "about": {
+    "helpButton": "Help, About & README",
+    "modalTitle": "About NexusPM & Documentation",
+    "modalSubtitle": "Software version details, copyright, and complete documentation.",
+    "releaseDateLabel": "Release date",
+    "releaseDateValue": "December 7, 2026",
+    "rightsReserved": "All rights reserved"
   }
 }
