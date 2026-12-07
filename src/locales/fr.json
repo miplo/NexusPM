@@ -145,7 +145,13 @@
     "removeMember": "Retirer",
     "deleteSpaceConfirm": "Supprimer cet espace et tous ses projets ?",
     "foldersTitle": "Dossiers",
-    "projectsTitle": "Projets"
+    "projectsTitle": "Projets",
+    "rootProjectsTitle": "Projets hors dossier",
+    "emptyFolder": "Aucun projet dans ce dossier. Glissez-en un ici ou ajoutez-en un.",
+    "moveToFolder": "Dossier",
+    "editFolderTitle": "Modifier le dossier",
+    "addProjectToFolder": "Ajouter un projet dans ce dossier",
+    "dragProjectHint": "Glissez un projet vers un dossier (ou utilisez son menu) pour l'y ajouter ou l'en retirer."
   },
   "projects": {
     "templateBadge": "Template",

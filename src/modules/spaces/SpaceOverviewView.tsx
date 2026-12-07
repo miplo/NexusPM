@@ -6,13 +6,21 @@ import {
   FolderPlus,
   Layers,
   MessageSquare,
+  Pencil,
   Plus,
   Shield,
   Trash2,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type DragEvent, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { extractErrorMessage, ipcClient, type ScopeRole, type SpaceTreeNode } from "@core/ipc/client";
+import {
+  extractErrorMessage,
+  ipcClient,
+  type Folder,
+  type Project,
+  type ScopeRole,
+  type SpaceTreeNode,
+} from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { ChatView } from "@modules/chat";
@@ -38,9 +46,11 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
   const goHome = useWorkspaceNavStore((s) => s.goHome);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [dragOverTarget, setDragOverTarget] = useState<string | null>(null);
 
-  // Modal nouveau dossier
+  // Modal nouveau / éditer dossier
   const [folderOpen, setFolderOpen] = useState(false);
+  const [editingFolder, setEditingFolder] = useState<Folder | null>(null);
   const [folderName, setFolderName] = useState("");
   const [folderColor, setFolderColor] = useState("#64748B");
 
@@ -77,16 +87,24 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
     void qc.invalidateQueries({ queryKey: ["space", node.space.id, "members"] });
   };
 
-  const createFolderMut = useMutation({
+  const saveFolderMut = useMutation({
     mutationFn: () =>
-      ipcClient.createFolder({
-        spaceId: node.space.id,
-        name: folderName,
-        color: folderColor,
-      }),
+      editingFolder
+        ? ipcClient.updateFolder({
+            folderId: editingFolder.id,
+            name: folderName,
+            color: folderColor,
+            position: editingFolder.position,
+          })
+        : ipcClient.createFolder({
+            spaceId: node.space.id,
+            name: folderName,
+            color: folderColor,
+          }),
     onSuccess: () => {
       setErrorMsg(null);
       setFolderOpen(false);
+      setEditingFolder(null);
       setFolderName("");
       refreshTree();
     },
@@ -125,6 +143,27 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const moveProjectToFolderMut = useMutation({
+    mutationFn: (vars: { project: Project; folderId: string | null }) =>
+      ipcClient.updateProject({
+        projectId: vars.project.id,
+        folderId: vars.folderId,
+        name: vars.project.name,
+        description: vars.project.description,
+        color: vars.project.color,
+        icon: vars.project.icon,
+        isTemplate: vars.project.isTemplate,
+        startDate: vars.project.startDate,
+        dueDate: vars.project.dueDate,
+      }),
+    onSuccess: (_, vars) => {
+      setErrorMsg(null);
+      refreshTree();
+      void qc.invalidateQueries({ queryKey: ["project", vars.project.id, "details"] });
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
   const deleteSpaceMut = useMutation({
     mutationFn: () => ipcClient.deleteSpace(node.space.id),
     onSuccess: () => {
@@ -153,6 +192,102 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const openCreateFolder = () => {
+    setEditingFolder(null);
+    setFolderName("");
+    setFolderColor("#64748B");
+    setFolderOpen(true);
+  };
+
+  const openEditFolder = (folder: Folder) => {
+    setEditingFolder(folder);
+    setFolderName(folder.name);
+    setFolderColor(folder.color);
+    setFolderOpen(true);
+  };
+
+  const openCreateProjectInFolder = (folderId: string) => {
+    setProjectFolderId(folderId);
+    setProjectIsTemplate(false);
+    setProjectName("");
+    setProjectDesc("");
+    setProjectOpen(true);
+  };
+
+  const handleProjectDragStart = (e: DragEvent, projectId: string) => {
+    e.dataTransfer.setData("text/nexuspm-project-id", projectId);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  const handleDropOnFolder = (e: DragEvent, targetFolderId: string | null) => {
+    e.preventDefault();
+    setDragOverTarget(null);
+    if (!isSpaceAdmin) return;
+    const projectId = e.dataTransfer.getData("text/nexuspm-project-id");
+    const project = node.projects.find((p) => p.id === projectId);
+    if (project && project.folderId !== targetFolderId) {
+      moveProjectToFolderMut.mutate({ project, folderId: targetFolderId });
+    }
+  };
+
+  const renderProjectCard = (project: Project) => (
+    <div
+      key={project.id}
+      draggable={isSpaceAdmin}
+      onDragStart={(e) => handleProjectDragStart(e, project.id)}
+      className="flex flex-col justify-between gap-2.5 rounded-xl border border-border-default bg-bg-primary p-3.5 transition-colors hover:border-brand-500/50"
+    >
+      <button
+        type="button"
+        onClick={() => openProject(project.id, "list")}
+        className="flex flex-col items-start gap-1.5 text-left cursor-pointer"
+      >
+        <div className="flex w-full items-center justify-between gap-2">
+          <span className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+            {project.isTemplate ? (
+              <Layers className="h-4 w-4 shrink-0" style={{ color: project.color }} />
+            ) : (
+              <Briefcase className="h-4 w-4 shrink-0" style={{ color: project.color }} />
+            )}
+            <span className="truncate">{project.name}</span>
+          </span>
+          {project.isTemplate ? (
+            <Badge variant="brand">{t("projects.templateBadge")}</Badge>
+          ) : null}
+        </div>
+        {project.description ? (
+          <p className="line-clamp-2 text-xs text-text-secondary">{project.description}</p>
+        ) : null}
+      </button>
+
+      {isSpaceAdmin && node.folders.length > 0 ? (
+        <div className="flex items-center justify-between gap-2 border-t border-border-default pt-2">
+          <span className="text-[11px] text-text-muted">{t("spaces.moveToFolder")}</span>
+          <select
+            aria-label={`${t("spaces.moveToFolder")} ${project.name}`}
+            value={project.folderId ?? ""}
+            onChange={(e) =>
+              moveProjectToFolderMut.mutate({
+                project,
+                folderId: e.target.value || null,
+              })
+            }
+            className="h-7 max-w-40 rounded-md border border-border-default bg-bg-elevated px-2 text-[11px] text-text-primary"
+          >
+            <option value="">{t("spaces.noFolder")}</option>
+            {node.folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const rootProjects = node.projects.filter((p) => !p.folderId);
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -178,17 +313,14 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => setFolderOpen(true)}
+                onClick={openCreateFolder}
                 leftIcon={<FolderPlus className="h-3.5 w-3.5" />}
               >
                 {t("spaces.newFolder")}
               </Button>
               <Button
                 size="sm"
-                onClick={() => {
-                  setProjectIsTemplate(false);
-                  setProjectOpen(true);
-                }}
+                onClick={() => openCreateProjectInFolder("")}
                 leftIcon={<Plus className="h-3.5 w-3.5" />}
               >
                 {t("spaces.newProject")}
@@ -219,79 +351,113 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
       ) : null}
 
       <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">{t("spaces.projectsTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            {node.folders.length > 0 ? (
-              <div>
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  {t("spaces.foldersTitle")}
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {node.folders.map((folder) => (
-                    <div
-                      key={folder.id}
-                      className="flex items-center justify-between rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-xs"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <FolderIcon className="h-4 w-4" style={{ color: folder.color }} />
-                        {folder.name}
-                      </span>
-                      {isSpaceAdmin ? (
-                        <button
-                          type="button"
-                          onClick={() => deleteFolderMut.mutate(folder.id)}
-                          className="text-text-muted hover:text-status-danger cursor-pointer"
-                          aria-label={t("common.delete")}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      ) : null}
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          {node.folders.length > 0 && isSpaceAdmin ? (
+            <p className="text-xs text-text-muted">{t("spaces.dragProjectHint")}</p>
+          ) : null}
+
+          {/* Sections par Dossier */}
+          {node.folders.map((folder) => {
+            const folderProjects = node.projects.filter((p) => p.folderId === folder.id);
+            const isOver = dragOverTarget === folder.id;
+            return (
+              <Card
+                key={folder.id}
+                onDragOver={(e) => {
+                  if (!isSpaceAdmin) return;
+                  e.preventDefault();
+                  setDragOverTarget(folder.id);
+                }}
+                onDragLeave={() => setDragOverTarget((cur) => (cur === folder.id ? null : cur))}
+                onDrop={(e) => handleDropOnFolder(e, folder.id)}
+                className={isOver ? "border-brand-500 ring-2 ring-brand-500/25" : undefined}
+              >
+                <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
+                  <div className="flex items-center gap-2">
+                    <FolderIcon className="h-4 w-4" style={{ color: folder.color }} />
+                    <CardTitle className="text-sm">{folder.name}</CardTitle>
+                    <Badge variant="neutral">{folderProjects.length}</Badge>
+                  </div>
+                  {isSpaceAdmin ? (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => openCreateProjectInFolder(folder.id)}
+                        leftIcon={<Plus className="h-3.5 w-3.5" />}
+                      >
+                        {t("spaces.newProject")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openEditFolder(folder)}
+                        aria-label={t("spaces.editFolderTitle")}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => deleteFolderMut.mutate(folder.id)}
+                        aria-label={t("common.delete")}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-status-danger" />
+                      </Button>
                     </div>
-                  ))}
+                  ) : null}
+                </CardHeader>
+                <CardContent>
+                  {folderProjects.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border-default px-3 py-4 text-center text-xs text-text-muted">
+                      {t("spaces.emptyFolder")}
+                    </p>
+                  ) : (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {folderProjects.map(renderProjectCard)}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
+
+          {/* Section Projets hors dossier (racine de l'espace) */}
+          <Card
+            onDragOver={(e) => {
+              if (!isSpaceAdmin) return;
+              e.preventDefault();
+              setDragOverTarget("__root__");
+            }}
+            onDragLeave={() => setDragOverTarget((cur) => (cur === "__root__" ? null : cur))}
+            onDrop={(e) => handleDropOnFolder(e, null)}
+            className={
+              dragOverTarget === "__root__" ? "border-brand-500 ring-2 ring-brand-500/25" : undefined
+            }
+          >
+            <CardHeader className="flex-row items-center justify-between gap-2 pb-3">
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-sm">
+                  {node.folders.length > 0
+                    ? t("spaces.rootProjectsTitle")
+                    : t("spaces.projectsTitle")}
+                </CardTitle>
+                <Badge variant="neutral">{rootProjects.length}</Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {rootProjects.length === 0 ? (
+                <p className="text-xs text-text-muted">{t("common.empty")}</p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {rootProjects.map(renderProjectCard)}
                 </div>
-              </div>
-            ) : null}
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
-            {node.projects.length === 0 ? (
-              <p className="text-xs text-text-muted">{t("common.empty")}</p>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {node.projects.map((project) => (
-                  <button
-                    key={project.id}
-                    type="button"
-                    onClick={() => openProject(project.id, "list")}
-                    className="flex flex-col items-start gap-2 rounded-xl border border-border-default bg-bg-primary p-4 text-left transition-colors hover:border-brand-500/50 cursor-pointer"
-                  >
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 text-sm font-semibold">
-                        {project.isTemplate ? (
-                          <Layers className="h-4 w-4" style={{ color: project.color }} />
-                        ) : (
-                          <Briefcase className="h-4 w-4" style={{ color: project.color }} />
-                        )}
-                        {project.name}
-                      </span>
-                      {project.isTemplate ? (
-                        <Badge variant="brand">{t("projects.templateBadge")}</Badge>
-                      ) : null}
-                    </div>
-                    {project.description ? (
-                      <p className="line-clamp-2 text-xs text-text-secondary">
-                        {project.description}
-                      </p>
-                    ) : null}
-                  </button>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
+        <Card className="self-start">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
               <Shield className="h-4 w-4 text-brand-600 dark:text-brand-500" />
@@ -379,13 +545,16 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
 
       <Modal
         open={folderOpen}
-        onClose={() => setFolderOpen(false)}
-        title={t("spaces.newFolder")}
+        onClose={() => {
+          setFolderOpen(false);
+          setEditingFolder(null);
+        }}
+        title={editingFolder ? t("spaces.editFolderTitle") : t("spaces.newFolder")}
       >
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            createFolderMut.mutate();
+            saveFolderMut.mutate();
           }}
           className="flex flex-col gap-4"
         >
@@ -399,11 +568,17 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
           />
           <ColorPicker label={t("common.color")} value={folderColor} onChange={setFolderColor} />
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setFolderOpen(false)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setFolderOpen(false);
+                setEditingFolder(null);
+              }}
+            >
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={createFolderMut.isPending}>
-              {t("common.create")}
+            <Button type="submit" disabled={saveFolderMut.isPending}>
+              {editingFolder ? t("common.save") : t("common.create")}
             </Button>
           </div>
         </form>

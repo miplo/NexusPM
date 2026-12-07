@@ -46,6 +46,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const setCommandPaletteOpen = useWorkspaceNavStore((s) => s.setCommandPaletteOpen);
 
   const [collapsedSpaces, setCollapsedSpaces] = useState<Record<string, boolean>>({});
+  const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
   const [spaceModalOpen, setSpaceModalOpen] = useState(false);
   const [spaceName, setSpaceName] = useState("");
   const [spaceDesc, setSpaceDesc] = useState("");
@@ -74,6 +75,8 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
 
   const toggleSpace = (id: string) =>
     setCollapsedSpaces((prev) => ({ ...prev, [id]: !prev[id] }));
+  const toggleFolder = (id: string) =>
+    setCollapsedFolders((prev) => ({ ...prev, [id]: !prev[id] }));
 
   return (
     <>
@@ -228,38 +231,62 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                     {!collapsed ? (
                       <div className="ml-4 flex flex-col gap-0.5 border-l border-border-default pl-2 pt-0.5">
                         {node.folders.map((folder) => {
+                          const folderCollapsed = Boolean(collapsedFolders[folder.id]);
                           const folderProjects = node.projects.filter(
                             (p) => p.folderId === folder.id,
                           );
                           return (
                             <div key={folder.id} className="flex flex-col">
-                              <div className="flex items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-text-muted">
-                                <FolderIcon
-                                  className="h-3.5 w-3.5 shrink-0"
-                                  style={{ color: folder.color }}
-                                />
-                                <span className="truncate">{folder.name}</span>
+                              <div className="flex items-center justify-between gap-1 rounded-md px-1 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-secondary">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleFolder(folder.id)}
+                                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
+                                >
+                                  {folderCollapsed ? (
+                                    <ChevronRight className="h-3 w-3 shrink-0 text-text-muted" />
+                                  ) : (
+                                    <ChevronDown className="h-3 w-3 shrink-0 text-text-muted" />
+                                  )}
+                                  <FolderIcon
+                                    className="h-3.5 w-3.5 shrink-0"
+                                    style={{ color: folder.color }}
+                                  />
+                                  <span className="truncate">{folder.name}</span>
+                                </button>
+                                <span className="px-1 font-mono text-[10px] text-text-muted">
+                                  {folderProjects.length}
+                                </span>
                               </div>
-                              <div className="ml-3 flex flex-col gap-0.5">
-                                {folderProjects.map((project) => (
-                                  <button
-                                    key={project.id}
-                                    type="button"
-                                    onClick={() => openProject(project.id)}
-                                    className={`flex items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
-                                      route.kind === "project" && route.projectId === project.id
-                                        ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
-                                        : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-                                    }`}
-                                  >
-                                    <Briefcase
-                                      className="h-3.5 w-3.5 shrink-0"
-                                      style={{ color: project.color }}
-                                    />
-                                    <span className="truncate">{project.name}</span>
-                                  </button>
-                                ))}
-                              </div>
+                              {!folderCollapsed ? (
+                                <div className="ml-4 flex flex-col gap-0.5">
+                                  {folderProjects.map((project) => (
+                                    <button
+                                      key={project.id}
+                                      type="button"
+                                      onClick={() => openProject(project.id)}
+                                      className={`flex items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
+                                        route.kind === "project" && route.projectId === project.id
+                                          ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+                                          : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+                                      }`}
+                                    >
+                                      {project.isTemplate ? (
+                                        <Layers
+                                          className="h-3.5 w-3.5 shrink-0"
+                                          style={{ color: project.color }}
+                                        />
+                                      ) : (
+                                        <Briefcase
+                                          className="h-3.5 w-3.5 shrink-0"
+                                          style={{ color: project.color }}
+                                        />
+                                      )}
+                                      <span className="truncate">{project.name}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null}
                             </div>
                           );
                         })}

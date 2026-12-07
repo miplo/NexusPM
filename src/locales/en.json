@@ -145,7 +145,13 @@
     "removeMember": "Remove",
     "deleteSpaceConfirm": "Delete this space and all its projects?",
     "foldersTitle": "Folders",
-    "projectsTitle": "Projects"
+    "projectsTitle": "Projects",
+    "rootProjectsTitle": "Unfiled projects",
+    "emptyFolder": "No projects in this folder. Drag a project here or create one.",
+    "moveToFolder": "Folder",
+    "editFolderTitle": "Edit folder",
+    "addProjectToFolder": "Add project to this folder",
+    "dragProjectHint": "Drag any project onto a folder (or use its selector) to add or remove it."
   },
   "projects": {
     "templateBadge": "Template",
