@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Folder as FolderIcon,
+  GripVertical,
   Home,
   Layers,
   Lock,
@@ -14,9 +15,9 @@ import {
   Search,
   Shield,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type DragEvent, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { ipcClient, type SpaceTreeNode } from "@core/ipc/client";
+import { ipcClient, type Project, type SpaceTreeNode } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { Badge, BrandLogo, Button, ColorPicker, Input, Modal } from "@shared/index";
@@ -52,6 +53,10 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const [spaceDesc, setSpaceDesc] = useState("");
   const [spaceColor, setSpaceColor] = useState("#6366F1");
 
+  // Glisser-déposer de projets entre dossiers (et vers la racine de l'espace)
+  const [draggingProject, setDraggingProject] = useState<Project | null>(null);
+  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
+
   const user = status?.currentUser;
   const isGlobalAdmin = user?.globalRole === "ADMIN";
 
@@ -71,12 +76,89 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
     },
   });
 
+  const moveProjectFolderMut = useMutation({
+    mutationFn: (vars: { project: Project; folderId: string | null }) =>
+      ipcClient.updateProject({
+        projectId: vars.project.id,
+        folderId: vars.folderId,
+        name: vars.project.name,
+        description: vars.project.description,
+        color: vars.project.color,
+        icon: vars.project.icon,
+        isTemplate: vars.project.isTemplate,
+        startDate: vars.project.startDate,
+        dueDate: vars.project.dueDate,
+      }),
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
+      void qc.invalidateQueries({ queryKey: ["project", vars.project.id, "details"] });
+    },
+  });
+
   if (!user) return null;
 
   const toggleSpace = (id: string) =>
     setCollapsedSpaces((prev) => ({ ...prev, [id]: !prev[id] }));
   const toggleFolder = (id: string) =>
     setCollapsedFolders((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const handleProjectDragStart = (e: DragEvent, project: Project) => {
+    setDraggingProject(project);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", project.id);
+  };
+
+  const handleProjectDragEnd = () => {
+    setDraggingProject(null);
+    setDropTargetKey(null);
+  };
+
+  const handleDropOnTarget = (e: DragEvent, spaceId: string, targetFolderId: string | null) => {
+    e.preventDefault();
+    setDropTargetKey(null);
+    if (!draggingProject) return;
+    if (draggingProject.spaceId !== spaceId) return;
+    if ((draggingProject.folderId ?? null) === targetFolderId) {
+      setDraggingProject(null);
+      return;
+    }
+    if (targetFolderId) {
+      setCollapsedFolders((prev) => ({ ...prev, [targetFolderId]: false }));
+    }
+    moveProjectFolderMut.mutate({ project: draggingProject, folderId: targetFolderId });
+    setDraggingProject(null);
+  };
+
+  const renderProjectButton = (project: Project, canDrag: boolean) => {
+    const isActive = route.kind === "project" && route.projectId === project.id;
+    const isDragging = draggingProject?.id === project.id;
+    return (
+      <button
+        key={project.id}
+        type="button"
+        draggable={canDrag}
+        onDragStart={(e) => (canDrag ? handleProjectDragStart(e, project) : undefined)}
+        onDragEnd={handleProjectDragEnd}
+        onClick={() => openProject(project.id)}
+        title={project.isTemplate ? `${project.name} (Template)` : project.name}
+        className={`group flex items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
+          isActive
+            ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+            : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+        } ${isDragging ? "opacity-45" : ""}`}
+      >
+        {canDrag ? (
+          <GripVertical className="h-3 w-3 shrink-0 text-text-muted opacity-0 transition-opacity group-hover:opacity-70" />
+        ) : null}
+        {project.isTemplate ? (
+          <Layers className="h-3.5 w-3.5 shrink-0" style={{ color: project.color }} />
+        ) : (
+          <Briefcase className="h-3.5 w-3.5 shrink-0" style={{ color: project.color }} />
+        )}
+        <span className="truncate">{project.name}</span>
+      </button>
+    );
+  };
 
   return (
     <>
@@ -193,14 +275,30 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                 const isSpaceActive =
                   route.kind === "space" && route.spaceId === node.space.id;
                 const rootProjects = node.projects.filter((p) => !p.folderId);
+                const spaceRootKey = `space-root:${node.space.id}`;
+                const canDropOnSpaceRoot =
+                  draggingProject?.spaceId === node.space.id && draggingProject.folderId !== null;
+                const isSpaceDropActive = dropTargetKey === spaceRootKey && canDropOnSpaceRoot;
 
                 return (
                   <div key={node.space.id} className="flex flex-col">
                     <div
-                      className={`flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs ${
-                        isSpaceActive
-                          ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
-                          : "text-text-primary hover:bg-bg-secondary"
+                      onDragOver={(e) => {
+                        if (!canDropOnSpaceRoot) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        setDropTargetKey(spaceRootKey);
+                      }}
+                      onDragLeave={() => {
+                        if (dropTargetKey === spaceRootKey) setDropTargetKey(null);
+                      }}
+                      onDrop={(e) => handleDropOnTarget(e, node.space.id, null)}
+                      className={`flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
+                        isSpaceDropActive
+                          ? "bg-brand-500/15 ring-1 ring-brand-500"
+                          : isSpaceActive
+                            ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+                            : "text-text-primary hover:bg-bg-secondary"
                       }`}
                     >
                       <button
@@ -235,8 +333,29 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                           const folderProjects = node.projects.filter(
                             (p) => p.folderId === folder.id,
                           );
+                          const folderKey = `folder:${folder.id}`;
+                          const canDropHere =
+                            draggingProject?.spaceId === node.space.id &&
+                            draggingProject.folderId !== folder.id;
+                          const isFolderDropActive = dropTargetKey === folderKey && canDropHere;
+
                           return (
-                            <div key={folder.id} className="flex flex-col">
+                            <div
+                              key={folder.id}
+                              onDragOver={(e) => {
+                                if (!canDropHere) return;
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = "move";
+                                setDropTargetKey(folderKey);
+                              }}
+                              onDragLeave={() => {
+                                if (dropTargetKey === folderKey) setDropTargetKey(null);
+                              }}
+                              onDrop={(e) => handleDropOnTarget(e, node.space.id, folder.id)}
+                              className={`flex flex-col rounded-md transition-colors ${
+                                isFolderDropActive ? "bg-brand-500/15 ring-1 ring-brand-500" : ""
+                              }`}
+                            >
                               <div className="flex items-center justify-between gap-1 rounded-md px-1 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-secondary">
                                 <button
                                   type="button"
@@ -259,63 +378,29 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                                 </span>
                               </div>
                               {!folderCollapsed ? (
-                                <div className="ml-4 flex flex-col gap-0.5">
-                                  {folderProjects.map((project) => (
-                                    <button
-                                      key={project.id}
-                                      type="button"
-                                      onClick={() => openProject(project.id)}
-                                      className={`flex items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
-                                        route.kind === "project" && route.projectId === project.id
-                                          ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
-                                          : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-                                      }`}
-                                    >
-                                      {project.isTemplate ? (
-                                        <Layers
-                                          className="h-3.5 w-3.5 shrink-0"
-                                          style={{ color: project.color }}
-                                        />
-                                      ) : (
-                                        <Briefcase
-                                          className="h-3.5 w-3.5 shrink-0"
-                                          style={{ color: project.color }}
-                                        />
-                                      )}
-                                      <span className="truncate">{project.name}</span>
-                                    </button>
-                                  ))}
+                                <div className="ml-4 flex flex-col gap-0.5 pb-0.5">
+                                  {folderProjects.map((project) =>
+                                    renderProjectButton(
+                                      project,
+                                      isGlobalAdmin ||
+                                        node.space.effectiveRole === "ADMIN" ||
+                                        project.effectiveRole === "ADMIN",
+                                    ),
+                                  )}
                                 </div>
                               ) : null}
                             </div>
                           );
                         })}
 
-                        {rootProjects.map((project) => (
-                          <button
-                            key={project.id}
-                            type="button"
-                            onClick={() => openProject(project.id)}
-                            className={`flex items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
-                              route.kind === "project" && route.projectId === project.id
-                                ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
-                                : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-                            }`}
-                          >
-                            {project.isTemplate ? (
-                              <Layers
-                                className="h-3.5 w-3.5 shrink-0"
-                                style={{ color: project.color }}
-                              />
-                            ) : (
-                              <Briefcase
-                                className="h-3.5 w-3.5 shrink-0"
-                                style={{ color: project.color }}
-                              />
-                            )}
-                            <span className="truncate">{project.name}</span>
-                          </button>
-                        ))}
+                        {rootProjects.map((project) =>
+                          renderProjectButton(
+                            project,
+                            isGlobalAdmin ||
+                              node.space.effectiveRole === "ADMIN" ||
+                              project.effectiveRole === "ADMIN",
+                          ),
+                        )}
                       </div>
                     ) : null}
                   </div>

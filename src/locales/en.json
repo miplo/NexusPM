@@ -147,10 +147,14 @@
       "projects": "Active projects",
       "templates": "Available templates"
     },
-    "securityCardTitle": "Active session security",
+    "securityCardTitle": "Active security",
     "securityVaultLabel": "Active vault",
-    "securityCipher": "AES-256-GCM + Windows Credential Manager",
-    "securityAuth": "Argon2id + Rust-side RBAC enforcement"
+    "securityServerLabel": "Active server",
+    "securityCipher": "AES-256-GCM + Windows Keyring",
+    "securityCipherOnline": "TLS Schannel + Windows Keyring + Realtime",
+    "securityAuth": "Argon2id + Rust RBAC",
+    "spaceActiveProjectsCount": "{{count}} active project(s)",
+    "spaceTemplatesCount": "{{count}} template(s)"
   },
   "spaces": {
     "createTitle": "New space",
