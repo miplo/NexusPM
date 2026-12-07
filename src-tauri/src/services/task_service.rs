@@ -126,6 +126,25 @@ pub fn list_project_tasks(
     store.list_project_tasks(project_id)
 }
 
+pub fn list_project_all_tasks(
+    store: &dyn DataStore,
+    actor: &UserProfile,
+    project_id: Uuid,
+) -> AppResult<Vec<TaskSummary>> {
+    require_project_perm(store, actor, project_id, Permission::ReadContent)?;
+    store.list_project_all_tasks(project_id)
+}
+
+pub fn reparent_task(
+    store: &dyn DataStore,
+    actor: &UserProfile,
+    task_id: Uuid,
+    new_parent_id: Option<Uuid>,
+) -> AppResult<TaskSummary> {
+    require_task_perm(store, actor, task_id, Permission::WriteTask)?;
+    store.reparent_task(task_id, new_parent_id)
+}
+
 pub fn get_task_detail(
     store: &dyn DataStore,
     actor: &UserProfile,

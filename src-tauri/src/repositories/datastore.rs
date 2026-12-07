@@ -1,4 +1,8 @@
 use crate::domain::audit::{AuditLogEntry, AuditLogFilter};
+use crate::domain::collaboration::{
+    ChatChannel, ChatMessage, CreateChannelInput, CreateChatMessageInput, CreateNotificationInput,
+    NotificationItem, NotificationPreferences,
+};
 use crate::domain::error::AppResult;
 use crate::domain::mode::StorageMode;
 use crate::domain::project::{
@@ -105,10 +109,12 @@ pub trait DataStore: Send + Sync {
     // Tâches, Sous-tâches, Checklists, Tags, Champs custom, Commentaires, Pièces jointes, Temps
     fn get_task_project_id(&self, task_id: Uuid) -> AppResult<Option<Uuid>>;
     fn list_project_tasks(&self, project_id: Uuid) -> AppResult<Vec<TaskSummary>>;
+    fn list_project_all_tasks(&self, project_id: Uuid) -> AppResult<Vec<TaskSummary>>;
     fn get_task_detail(&self, task_id: Uuid) -> AppResult<Option<TaskDetail>>;
     fn create_task(&self, input: CreateTaskInput) -> AppResult<TaskSummary>;
     fn update_task(&self, task_id: Uuid, input: UpdateTaskInput) -> AppResult<TaskSummary>;
     fn move_task(&self, task_id: Uuid, status_id: Uuid, position: i64) -> AppResult<TaskSummary>;
+    fn reparent_task(&self, task_id: Uuid, new_parent_id: Option<Uuid>) -> AppResult<TaskSummary>;
     fn delete_task(&self, task_id: Uuid) -> AppResult<()>;
 
     fn add_checklist_item(&self, task_id: Uuid, title: &str) -> AppResult<ChecklistItem>;
@@ -186,6 +192,42 @@ pub trait DataStore: Send + Sync {
     ) -> AppResult<TaskDependency>;
     fn delete_task_dependency(&self, dependency_id: Uuid) -> AppResult<()>;
     fn get_dependency_project_id(&self, dependency_id: Uuid) -> AppResult<Option<Uuid>>;
+
+    // Espace d'échange (Chat) & Notifications (Jalon 3)
+    fn list_channels(
+        &self,
+        space_id: Uuid,
+        project_id: Option<Uuid>,
+    ) -> AppResult<Vec<ChatChannel>>;
+    fn get_channel(&self, channel_id: Uuid) -> AppResult<Option<ChatChannel>>;
+    fn create_channel(&self, input: CreateChannelInput) -> AppResult<ChatChannel>;
+    fn delete_channel(&self, channel_id: Uuid) -> AppResult<()>;
+    fn list_chat_messages(
+        &self,
+        channel_id: Uuid,
+        search: Option<&str>,
+    ) -> AppResult<Vec<ChatMessage>>;
+    fn add_chat_message(&self, input: CreateChatMessageInput) -> AppResult<ChatMessage>;
+    fn read_chat_attachment(
+        &self,
+        message_id: Uuid,
+    ) -> AppResult<Option<(Uuid, AttachmentPayload)>>;
+    fn delete_chat_message(&self, message_id: Uuid) -> AppResult<()>;
+    fn get_chat_message_meta(&self, message_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>>;
+
+    fn list_notifications(&self, user_id: Uuid, limit: usize) -> AppResult<Vec<NotificationItem>>;
+    fn create_notification(
+        &self,
+        input: CreateNotificationInput,
+    ) -> AppResult<Option<NotificationItem>>;
+    fn mark_notification_read(&self, user_id: Uuid, notification_id: Uuid) -> AppResult<()>;
+    fn mark_all_notifications_read(&self, user_id: Uuid) -> AppResult<()>;
+    fn get_notification_preferences(&self, user_id: Uuid) -> AppResult<NotificationPreferences>;
+    fn save_notification_preferences(
+        &self,
+        prefs: NotificationPreferences,
+    ) -> AppResult<NotificationPreferences>;
+    fn list_user_due_tasks(&self, user_id: Uuid) -> AppResult<Vec<(Uuid, Uuid, String, String)>>;
 
     // Journal d'audit
     fn list_audit_logs(&self, filter: &AuditLogFilter) -> AppResult<Vec<AuditLogEntry>>;

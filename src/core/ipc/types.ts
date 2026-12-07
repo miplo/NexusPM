@@ -477,3 +477,73 @@ export interface ImportedTaskRow {
   estimatedMinutes?: number;
   isMilestone?: boolean;
 }
+
+export interface ChatChannel {
+  id: string;
+  spaceId: string;
+  projectId: string | null;
+  name: string;
+  description: string;
+  createdBy: string;
+  createdAt: string;
+  messageCount: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  channelId: string;
+  authorId: string;
+  authorName: string;
+  authorColor: string;
+  parentMessageId: string | null;
+  bodyMd: string;
+  mentions: string[];
+  attachmentName: string | null;
+  attachmentMime: string | null;
+  createdAt: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  kind: "mention" | "chat" | "due_reminder" | "task_assigned" | "system" | string;
+  title: string;
+  body: string;
+  entityType: string | null;
+  entityId: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationPreferences {
+  userId: string;
+  inAppEnabled: boolean;
+  windowsNativeEnabled: boolean;
+  dueReminderHours: number;
+  mentionsEnabled: boolean;
+  chatEnabled: boolean;
+}
+
+export interface CreateChannelRequest {
+  spaceId: string;
+  projectId?: string | null;
+  name: string;
+  description?: string;
+}
+
+export interface SendChatMessageRequest {
+  channelId: string;
+  parentMessageId?: string | null;
+  bodyMd: string;
+  attachmentName?: string | null;
+  attachmentMime?: string | null;
+  attachmentBase64?: string | null;
+}
+
+export interface UpdateNotificationPrefsRequest {
+  inAppEnabled: boolean;
+  windowsNativeEnabled: boolean;
+  dueReminderHours: number;
+  mentionsEnabled: boolean;
+  chatEnabled: boolean;
+}

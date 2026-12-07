@@ -83,6 +83,24 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^calendrier$/i }));
     expect(await screen.findByText(/glissez une tâche/i)).toBeInTheDocument();
 
+    // 5b. Vue Carte mentale, Vue Charge & Espace d'échange (Jalon 3)
+    fireEvent.click(screen.getByRole("button", { name: /carte mentale/i }));
+    expect(await screen.findByPlaceholderText(/ajouter une branche racine/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^charge$/i }));
+    expect(await screen.findByText("Charge par collaborateur")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^discussion$/i }));
+    const chatInput = await screen.findByPlaceholderText(/écrire un message dans #général/i);
+    fireEvent.change(chatInput, { target: { value: "Hello équipe Jalon 3 !" } });
+    fireEvent.click(screen.getByRole("button", { name: /envoyer/i }));
+    expect(await screen.findByText("Hello équipe Jalon 3 !")).toBeInTheDocument();
+
+    // 5c. Centre de notifications
+    fireEvent.click(screen.getByRole("button", { name: /^notifications$/i }));
+    expect(await screen.findByRole("dialog", { name: /^notifications$/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
+
     // 6. Modale Import / Export (CSV, Excel, PDF, JSON)
     fireEvent.click(screen.getByRole("button", { name: /import \/ export/i }));
     expect(await screen.findByText("Import & Export du projet")).toBeInTheDocument();

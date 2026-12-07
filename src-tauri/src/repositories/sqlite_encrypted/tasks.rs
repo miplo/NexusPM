@@ -290,6 +290,29 @@ impl SqliteEncryptedStore {
         Ok(list)
     }
 
+    pub(super) fn tasks_list_all_by_project(&self, project_id: Uuid) -> AppResult<Vec<TaskSummary>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, project_id, parent_task_id, status_id, title, description, priority, assignee_id,
+                        start_date, due_date, estimated_minutes, position, is_milestone, created_by, created_at, updated_at
+                 FROM tasks
+                 WHERE project_id = ?1
+                 ORDER BY position ASC, created_at ASC",
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let mut rows = stmt
+            .query([project_id.to_string()])
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let mut list = Vec::new();
+        while let Some(row) = rows.next().map_err(|e| AppError::Storage(e.to_string()))? {
+            list.push(build_task_summary(&conn, row)?);
+        }
+        Ok(list)
+    }
+
     pub(super) fn tasks_get_detail(&self, task_id: Uuid) -> AppResult<Option<TaskDetail>> {
         let conn = self.lock_conn()?;
         let Some(task) = fetch_task_summary(&conn, task_id)? else {
@@ -526,6 +549,56 @@ impl SqliteEncryptedStore {
         if updated == 0 {
             return Err(AppError::NotFound("Tâche introuvable.".into()));
         }
+        let summary = fetch_task_summary(&conn, task_id)?
+            .ok_or_else(|| AppError::NotFound("Tâche introuvable.".into()))?;
+        self.persist_locked(&conn)?;
+        Ok(summary)
+    }
+
+    pub(super) fn tasks_reparent(
+        &self,
+        task_id: Uuid,
+        new_parent_id: Option<Uuid>,
+    ) -> AppResult<TaskSummary> {
+        let conn = self.lock_conn()?;
+        if let Some(parent_id) = new_parent_id {
+            if parent_id == task_id {
+                return Err(AppError::Validation(
+                    "Une tâche ne peut pas être sa propre tâche parente.".into(),
+                ));
+            }
+            // Empêcher les boucles : remonter les ancêtres de parent_id
+            let mut cursor = Some(parent_id.to_string());
+            let self_str = task_id.to_string();
+            while let Some(curr) = cursor {
+                if curr == self_str {
+                    return Err(AppError::Validation(
+                        "Impossible de déplacer une tâche sous l'une de ses sous-tâches.".into(),
+                    ));
+                }
+                cursor = conn
+                    .query_row(
+                        "SELECT parent_task_id FROM tasks WHERE id = ?1",
+                        [&curr],
+                        |r| r.get::<_, Option<String>>(0),
+                    )
+                    .optional()
+                    .map_err(|e| AppError::Storage(e.to_string()))?
+                    .flatten();
+            }
+        }
+
+        let now_str = Utc::now().to_rfc3339();
+        conn.execute(
+            "UPDATE tasks SET parent_task_id = ?1, updated_at = ?2 WHERE id = ?3",
+            params![
+                new_parent_id.map(|p| p.to_string()),
+                now_str,
+                task_id.to_string()
+            ],
+        )
+        .map_err(|e| AppError::Storage(format!("Réorganisation hiérarchie échouée : {e}")))?;
+
         let summary = fetch_task_summary(&conn, task_id)?
             .ok_or_else(|| AppError::NotFound("Tâche introuvable.".into()))?;
         self.persist_locked(&conn)?;

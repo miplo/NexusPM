@@ -22,6 +22,27 @@ pub fn list_project_tasks(
 }
 
 #[tauri::command]
+pub fn list_project_all_tasks(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> AppResult<Vec<TaskSummary>> {
+    let store = state.require_store()?;
+    let actor = state.require_user()?;
+    task_service::list_project_all_tasks(store.as_ref(), &actor, project_id)
+}
+
+#[tauri::command]
+pub fn reparent_task(
+    state: State<'_, AppState>,
+    task_id: Uuid,
+    new_parent_id: Option<Uuid>,
+) -> AppResult<TaskSummary> {
+    let store = state.require_store()?;
+    let actor = state.require_user()?;
+    task_service::reparent_task(store.as_ref(), &actor, task_id, new_parent_id)
+}
+
+#[tauri::command]
 pub fn get_task_detail(state: State<'_, AppState>, task_id: Uuid) -> AppResult<TaskDetail> {
     let store = state.require_store()?;
     let actor = state.require_user()?;

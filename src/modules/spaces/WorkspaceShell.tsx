@@ -6,6 +6,7 @@ import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { AdminPanel } from "@modules/admin";
 import { AuditLogView } from "@modules/audit-export";
+import { NotificationCenter } from "@modules/notifications";
 import { ProjectWorkspaceView, TemplatesLibrary } from "@modules/projects";
 import { CommandPalette } from "@modules/search";
 import {
@@ -60,6 +61,7 @@ export function WorkspaceShell() {
             <p className="text-xs text-text-secondary">{t("workspace.welcomeSubtitle")}</p>
           </div>
           <div className="flex items-center gap-2.5">
+            <NotificationCenter />
             <LocaleToggle />
             <ThemeToggle />
           </div>

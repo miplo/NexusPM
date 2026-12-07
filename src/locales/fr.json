@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "Jalon 2 — Pilotage & Reporting"
+    "milestoneBadge": "Jalon 3 — Collaboration & Alertes"
   },
   "common": {
     "cancel": "Annuler",
@@ -156,6 +156,9 @@
       "kanban": "Kanban",
       "gantt": "Gantt",
       "calendar": "Calendrier",
+      "mindmap": "Carte mentale",
+      "workload": "Charge",
+      "chat": "Discussion",
       "statuses": "Statuts",
       "fields": "Champs custom",
       "members": "Droits (RBAC)"
@@ -372,5 +375,47 @@
     "importJson": "Restaurer un projet JSON",
     "importSuccess": "{{count}} tâche(s) importée(s) avec succès.",
     "restoreSuccess": "Projet restauré depuis la sauvegarde JSON."
+  },
+  "mindmap": {
+    "hint": "Cliquez sur un nœud pour le sélectionner, ajoutez une sous-tâche ou réorganisez la hiérarchie directement depuis la carte mentale.",
+    "addRootTask": "Ajouter une branche racine",
+    "addChildTo": "Ajouter une sous-tâche à « {{title}} »",
+    "reparentLabel": "Déplacer sous",
+    "rootNode": "Racine du projet",
+    "openDetail": "Ouvrir la fiche"
+  },
+  "workload": {
+    "title": "Charge par collaborateur",
+    "weeklyCapacity": "Capacité hebdo (h)",
+    "overload": "Surcharge",
+    "nearLimit": "Tendue",
+    "healthy": "Équilibrée",
+    "member": "Collaborateur",
+    "weekPrefix": "Sem."
+  },
+  "chat": {
+    "channels": "Canaux",
+    "newChannel": "Nouveau canal",
+    "channelPlaceholder": "Ex. design, déploiement...",
+    "searchPlaceholder": "Rechercher dans ce canal...",
+    "messagePlaceholder": "Écrire un message dans #{{channel}}... (@mention supportée)",
+    "reply": "Répondre",
+    "replyingTo": "Réponse à {{author}}",
+    "attachFile": "Joindre un fichier",
+    "send": "Envoyer",
+    "emptyChannel": "Aucun message dans ce canal. Lancez la discussion !",
+    "spaceChatTitle": "Espace d'échange"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Tout marquer lu",
+    "empty": "Aucune notification pour le moment.",
+    "preferences": "Préférences",
+    "inApp": "Notifications dans l'application (toasts & centre)",
+    "windowsNative": "Notifications natives Windows",
+    "mentions": "Alertes de @mentions",
+    "chat": "Alertes messages chat",
+    "dueReminderHours": "Rappel d'échéance avant terme (heures)",
+    "checkReminders": "Vérifier les échéances"
   }
 }

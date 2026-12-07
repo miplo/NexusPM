@@ -6,6 +6,9 @@ export type ProjectTab =
   | "kanban"
   | "gantt"
   | "calendar"
+  | "mindmap"
+  | "workload"
+  | "chat"
   | "statuses"
   | "fields"
   | "members";
