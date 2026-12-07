@@ -1,5 +1,6 @@
 mod projects;
 mod spaces;
+mod tasks;
 mod users;
 
 use crate::domain::error::{AppError, AppResult};
@@ -13,6 +14,10 @@ use crate::domain::rbac::{GlobalRole, ScopeRole};
 use crate::domain::space::{
     CreateFolderInput, CreateSpaceInput, Folder, Space, SpaceMember, UpdateFolderInput,
     UpdateSpaceInput,
+};
+use crate::domain::task::{
+    Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
+    GlobalSearchHit, SavedView, Tag, TaskDetail, TaskSummary, TimeEntry, UpdateTaskInput,
 };
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use crate::migrations::run_sqlite_migrations;
@@ -420,6 +425,168 @@ impl DataStore for SqliteEncryptedStore {
 
     fn delete_custom_field(&self, field_id: Uuid) -> AppResult<()> {
         self.custom_fields_delete(field_id)
+    }
+
+    fn get_task_project_id(&self, task_id: Uuid) -> AppResult<Option<Uuid>> {
+        self.tasks_get_project_id(task_id)
+    }
+
+    fn list_project_tasks(&self, project_id: Uuid) -> AppResult<Vec<TaskSummary>> {
+        self.tasks_list_by_project(project_id)
+    }
+
+    fn get_task_detail(&self, task_id: Uuid) -> AppResult<Option<TaskDetail>> {
+        self.tasks_get_detail(task_id)
+    }
+
+    fn create_task(&self, input: CreateTaskInput) -> AppResult<TaskSummary> {
+        self.tasks_create(input)
+    }
+
+    fn update_task(&self, task_id: Uuid, input: UpdateTaskInput) -> AppResult<TaskSummary> {
+        self.tasks_update(task_id, input)
+    }
+
+    fn move_task(&self, task_id: Uuid, status_id: Uuid, position: i64) -> AppResult<TaskSummary> {
+        self.tasks_move(task_id, status_id, position)
+    }
+
+    fn delete_task(&self, task_id: Uuid) -> AppResult<()> {
+        self.tasks_delete(task_id)
+    }
+
+    fn add_checklist_item(&self, task_id: Uuid, title: &str) -> AppResult<ChecklistItem> {
+        self.checklist_add(task_id, title)
+    }
+
+    fn toggle_checklist_item(&self, item_id: Uuid, is_done: bool) -> AppResult<ChecklistItem> {
+        self.checklist_toggle(item_id, is_done)
+    }
+
+    fn delete_checklist_item(&self, item_id: Uuid) -> AppResult<()> {
+        self.checklist_delete(item_id)
+    }
+
+    fn get_checklist_task_id(&self, item_id: Uuid) -> AppResult<Option<Uuid>> {
+        self.checklist_task_id(item_id)
+    }
+
+    fn list_space_tags(&self, space_id: Uuid) -> AppResult<Vec<Tag>> {
+        self.tags_list_space(space_id)
+    }
+
+    fn create_tag(&self, space_id: Uuid, name: &str, color: &str) -> AppResult<Tag> {
+        self.tags_create(space_id, name, color)
+    }
+
+    fn attach_tag(&self, task_id: Uuid, tag_id: Uuid) -> AppResult<()> {
+        self.tags_attach(task_id, tag_id)
+    }
+
+    fn detach_tag(&self, task_id: Uuid, tag_id: Uuid) -> AppResult<()> {
+        self.tags_detach(task_id, tag_id)
+    }
+
+    fn set_custom_field_value(
+        &self,
+        task_id: Uuid,
+        custom_field_id: Uuid,
+        value: Option<serde_json::Value>,
+    ) -> AppResult<()> {
+        self.custom_field_value_set(task_id, custom_field_id, value)
+    }
+
+    fn add_comment(
+        &self,
+        task_id: Uuid,
+        author_id: Uuid,
+        body_md: &str,
+        mentions: &[String],
+    ) -> AppResult<Comment> {
+        self.comments_add(task_id, author_id, body_md, mentions)
+    }
+
+    fn delete_comment(&self, comment_id: Uuid) -> AppResult<()> {
+        self.comments_delete(comment_id)
+    }
+
+    fn get_comment_meta(&self, comment_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>> {
+        self.comments_meta(comment_id)
+    }
+
+    fn add_attachment(
+        &self,
+        task_id: Uuid,
+        uploader_id: Uuid,
+        file_name: &str,
+        mime_type: &str,
+        raw_bytes: &[u8],
+    ) -> AppResult<Attachment> {
+        self.attachments_add(task_id, uploader_id, file_name, mime_type, raw_bytes)
+    }
+
+    fn read_attachment(&self, attachment_id: Uuid) -> AppResult<Option<(Uuid, AttachmentPayload)>> {
+        self.attachments_read(attachment_id)
+    }
+
+    fn delete_attachment(&self, attachment_id: Uuid) -> AppResult<()> {
+        self.attachments_delete(attachment_id)
+    }
+
+    fn get_attachment_task_id(&self, attachment_id: Uuid) -> AppResult<Option<Uuid>> {
+        self.attachments_task_id(attachment_id)
+    }
+
+    fn start_timer(&self, task_id: Uuid, user_id: Uuid, note: &str) -> AppResult<TimeEntry> {
+        self.time_start(task_id, user_id, note)
+    }
+
+    fn stop_timer(&self, task_id: Uuid, user_id: Uuid) -> AppResult<Option<TimeEntry>> {
+        self.time_stop(task_id, user_id)
+    }
+
+    fn add_manual_time(
+        &self,
+        task_id: Uuid,
+        user_id: Uuid,
+        duration_seconds: i64,
+        note: &str,
+    ) -> AppResult<TimeEntry> {
+        self.time_add_manual(task_id, user_id, duration_seconds, note)
+    }
+
+    fn delete_time_entry(&self, entry_id: Uuid) -> AppResult<()> {
+        self.time_delete(entry_id)
+    }
+
+    fn get_time_entry_meta(&self, entry_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>> {
+        self.time_meta(entry_id)
+    }
+
+    fn list_saved_views(&self, project_id: Uuid, user_id: Uuid) -> AppResult<Vec<SavedView>> {
+        self.saved_views_list(project_id, user_id)
+    }
+
+    fn create_saved_view(&self, input: CreateSavedViewInput) -> AppResult<SavedView> {
+        self.saved_views_create(input)
+    }
+
+    fn delete_saved_view(&self, view_id: Uuid) -> AppResult<()> {
+        self.saved_views_delete(view_id)
+    }
+
+    fn get_saved_view_meta(&self, view_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>> {
+        self.saved_views_meta(view_id)
+    }
+
+    fn global_search(
+        &self,
+        user_id: Uuid,
+        global_role: GlobalRole,
+        query: &str,
+        limit: usize,
+    ) -> AppResult<Vec<GlobalSearchHit>> {
+        self.search_global(user_id, global_role, query, limit)
     }
 
     fn record_audit_log(

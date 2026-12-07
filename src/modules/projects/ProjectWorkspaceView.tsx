@@ -3,24 +3,38 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  Bookmark,
   Columns3,
   Copy,
+  List,
   ListChecks,
   Plus,
+  RotateCcw,
   Shield,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   extractErrorMessage,
   ipcClient,
   type CustomFieldType,
+  type SavedView,
   type ScopeRole,
   type StatusCategory,
+  type TaskPriority,
+  type TaskSummary,
 } from "@core/ipc/client";
 import { useWorkspaceNavStore, type ProjectTab } from "@core/navigation/useWorkspaceNavStore";
+import { TaskDetailDrawer } from "@modules/tasks";
+import {
+  DEFAULT_TASK_FILTERS,
+  filterAndSortTasks,
+  KanbanView,
+  ListView,
+  type TaskFilterState,
+} from "@modules/views";
 import {
   Badge,
   Button,
@@ -57,9 +71,17 @@ export function ProjectWorkspaceView({
   const qc = useQueryClient();
   const setProjectTab = useWorkspaceNavStore((s) => s.setProjectTab);
   const openProject = useWorkspaceNavStore((s) => s.openProject);
+  const activeTaskId = useWorkspaceNavStore((s) => s.activeTaskId);
+  const openTask = useWorkspaceNavStore((s) => s.openTask);
   const goHome = useWorkspaceNavStore((s) => s.goHome);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Filtres & Vues sauvegardées
+  const [filters, setFilters] = useState<TaskFilterState>(DEFAULT_TASK_FILTERS);
+  const [saveViewOpen, setSaveViewOpen] = useState(false);
+  const [saveViewName, setSaveViewName] = useState("");
+  const [saveViewShared, setSaveViewShared] = useState(false);
 
   // Ajout statut
   const [statusName, setStatusName] = useState("");
@@ -87,6 +109,24 @@ export function ProjectWorkspaceView({
     queryFn: () => ipcClient.getProjectDetails(projectId),
   });
 
+  const tasksQuery = useQuery({
+    queryKey: ["project", projectId, "tasks"],
+    queryFn: () => ipcClient.listProjectTasks(projectId),
+  });
+
+  const savedViewsQuery = useQuery({
+    queryKey: ["project", projectId, "savedViews"],
+    queryFn: () => ipcClient.listSavedViews(projectId),
+  });
+
+  const spaceId = detailsQuery.data?.project.spaceId;
+
+  const tagsQuery = useQuery({
+    queryKey: ["space", spaceId, "tags"],
+    queryFn: () => ipcClient.listSpaceTags(spaceId!),
+    enabled: Boolean(spaceId),
+  });
+
   const directoryQuery = useQuery({
     queryKey: ["directory", "users"],
     queryFn: () => ipcClient.listDirectoryUsers(),
@@ -99,8 +139,88 @@ export function ProjectWorkspaceView({
 
   const invalidateProject = () => {
     void qc.invalidateQueries({ queryKey: ["project", projectId, "details"] });
+    void qc.invalidateQueries({ queryKey: ["project", projectId, "tasks"] });
+    void qc.invalidateQueries({ queryKey: ["project", projectId, "savedViews"] });
     void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
   };
+
+  const createTaskMut = useMutation({
+    mutationFn: (vars: { title: string; statusId?: string }) =>
+      ipcClient.createTask({
+        projectId,
+        title: vars.title,
+        statusId: vars.statusId,
+      }),
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const updateTaskMut = useMutation({
+    mutationFn: (vars: {
+      task: TaskSummary;
+      patch: Partial<{
+        statusId: string;
+        priority: TaskPriority;
+        assigneeId: string | null;
+        dueDate: string | null;
+      }>;
+    }) =>
+      ipcClient.updateTask({
+        taskId: vars.task.id,
+        statusId: vars.patch.statusId ?? vars.task.statusId,
+        title: vars.task.title,
+        description: vars.task.description,
+        priority: vars.patch.priority ?? vars.task.priority,
+        assigneeId:
+          vars.patch.assigneeId !== undefined ? vars.patch.assigneeId : vars.task.assigneeId,
+        startDate: vars.task.startDate,
+        dueDate: vars.patch.dueDate !== undefined ? vars.patch.dueDate : vars.task.dueDate,
+        estimatedMinutes: vars.task.estimatedMinutes,
+        position: vars.task.position,
+        isMilestone: vars.task.isMilestone,
+      }),
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const moveTaskMut = useMutation({
+    mutationFn: (vars: { taskId: string; statusId: string; position: number }) =>
+      ipcClient.moveTask(vars),
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const createSavedViewMut = useMutation({
+    mutationFn: () =>
+      ipcClient.createSavedView({
+        projectId,
+        name: saveViewName,
+        viewType: activeTab === "kanban" ? "kanban" : "list",
+        filtersJson: JSON.stringify(filters),
+        isShared: saveViewShared,
+      }),
+    onSuccess: () => {
+      setSaveViewOpen(false);
+      setSaveViewName("");
+      setSaveViewShared(false);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const deleteSavedViewMut = useMutation({
+    mutationFn: (viewId: string) => ipcClient.deleteSavedView(viewId),
+    onSuccess: () => invalidateProject(),
+  });
 
   const createStatusMut = useMutation({
     mutationFn: () =>
@@ -211,10 +331,15 @@ export function ProjectWorkspaceView({
     onSuccess: (created) => {
       setCloneOpen(false);
       void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
-      openProject(created.id, "overview");
+      openProject(created.id, "list");
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
+
+  const filteredTasks = useMemo(
+    () => filterAndSortTasks(tasksQuery.data ?? [], filters),
+    [tasksQuery.data, filters],
+  );
 
   if (detailsQuery.isPending) {
     return <div className="p-6 text-sm text-text-secondary">{t("common.loading")}</div>;
@@ -230,7 +355,9 @@ export function ProjectWorkspaceView({
 
   const { project, statuses, customFields, members } = detailsQuery.data;
   const canManage = project.effectiveRole === "ADMIN";
+  const canWrite = project.effectiveRole === "ADMIN" || project.effectiveRole === "CONTRIBUTOR";
   const adminSpaces = (treeQuery.data ?? []).filter((n) => n.space.effectiveRole === "ADMIN");
+  const users = directoryQuery.data ?? [];
 
   const moveStatus = (index: number, delta: -1 | 1) => {
     const target = index + delta;
@@ -242,8 +369,22 @@ export function ProjectWorkspaceView({
     reorderStatusesMut.mutate(ids);
   };
 
+  const applySavedView = (view: SavedView) => {
+    try {
+      const parsed = JSON.parse(view.filtersJson) as Partial<TaskFilterState>;
+      setFilters({ ...DEFAULT_TASK_FILTERS, ...parsed });
+      if (view.viewType === "kanban" || view.viewType === "list") {
+        setProjectTab(view.viewType);
+      }
+    } catch {
+      // ignore invalid JSON
+    }
+  };
+
+  const isTaskView = activeTab === "list" || activeTab === "kanban";
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <span
@@ -304,7 +445,8 @@ export function ProjectWorkspaceView({
       <div className="flex flex-wrap items-center gap-1 border-b border-border-default">
         {(
           [
-            ["overview", Columns3, "projects.tabs.overview"],
+            ["list", List, "projects.tabs.list"],
+            ["kanban", Columns3, "projects.tabs.kanban"],
             ["statuses", ListChecks, "projects.tabs.statuses"],
             ["fields", SlidersHorizontal, "projects.tabs.fields"],
             ["members", Shield, "projects.tabs.members"],
@@ -326,48 +468,199 @@ export function ProjectWorkspaceView({
         ))}
       </div>
 
-      {activeTab === "overview" ? (
-        <div className="flex flex-col gap-5">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t("projects.overviewReadyTitle")}</CardTitle>
-              <CardDescription>{t("projects.overviewReadyDesc")}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              {statuses.map((st) => (
-                <span
-                  key={st.id}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border-default bg-bg-primary px-3 py-1.5 text-xs font-medium"
+      {isTaskView ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-border-default bg-bg-elevated p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={filters.search}
+              onChange={(e) => setFilters((f) => ({ ...f, search: e.target.value }))}
+              placeholder={t("tasks.filterSearch")}
+              className="h-8 w-48 text-xs"
+            />
+            <select
+              aria-label={t("tasks.status")}
+              value={filters.statusId}
+              onChange={(e) => setFilters((f) => ({ ...f, statusId: e.target.value }))}
+              className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
+            >
+              <option value="">{t("tasks.allStatuses")}</option>
+              {statuses.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={t("tasks.priority")}
+              value={filters.priority}
+              onChange={(e) =>
+                setFilters((f) => ({ ...f, priority: e.target.value as "" | TaskPriority }))
+              }
+              className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
+            >
+              <option value="">{t("tasks.allPriorities")}</option>
+              <option value="urgent">{t("tasks.priorities.urgent")}</option>
+              <option value="high">{t("tasks.priorities.high")}</option>
+              <option value="normal">{t("tasks.priorities.normal")}</option>
+              <option value="low">{t("tasks.priorities.low")}</option>
+            </select>
+            <select
+              aria-label={t("tasks.assignee")}
+              value={filters.assigneeId}
+              onChange={(e) => setFilters((f) => ({ ...f, assigneeId: e.target.value }))}
+              className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
+            >
+              <option value="">{t("tasks.allAssignees")}</option>
+              <option value="__unassigned__">{t("tasks.unassigned")}</option>
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.displayName}
+                </option>
+              ))}
+            </select>
+            {(tagsQuery.data ?? []).length > 0 ? (
+              <select
+                aria-label={t("tasks.tags")}
+                value={filters.tagId}
+                onChange={(e) => setFilters((f) => ({ ...f, tagId: e.target.value }))}
+                className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
+              >
+                <option value="">{t("tasks.allTags")}</option>
+                {(tagsQuery.data ?? []).map((tg) => (
+                  <option key={tg.id} value={tg.id}>
+                    #{tg.name}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+
+            {activeTab === "list" ? (
+              <>
+                <select
+                  aria-label={t("tasks.groupBy")}
+                  value={filters.groupBy}
+                  onChange={(e) =>
+                    setFilters((f) => ({
+                      ...f,
+                      groupBy: e.target.value as TaskFilterState["groupBy"],
+                    }))
+                  }
+                  className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
                 >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: st.color }}
-                  />
-                  {st.name}
+                  <option value="status">
+                    {t("tasks.groupBy")}: {t("tasks.groupStatus")}
+                  </option>
+                  <option value="priority">
+                    {t("tasks.groupBy")}: {t("tasks.groupPriority")}
+                  </option>
+                  <option value="none">
+                    {t("tasks.groupBy")}: {t("tasks.groupNone")}
+                  </option>
+                </select>
+                <select
+                  aria-label={t("tasks.sortBy")}
+                  value={filters.sortBy}
+                  onChange={(e) =>
+                    setFilters((f) => ({
+                      ...f,
+                      sortBy: e.target.value as TaskFilterState["sortBy"],
+                    }))
+                  }
+                  className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
+                >
+                  <option value="position">
+                    {t("tasks.sortBy")}: {t("tasks.sortPosition")}
+                  </option>
+                  <option value="dueDate">
+                    {t("tasks.sortBy")}: {t("tasks.sortDueDate")}
+                  </option>
+                  <option value="priority">
+                    {t("tasks.sortBy")}: {t("tasks.sortPriority")}
+                  </option>
+                  <option value="title">
+                    {t("tasks.sortBy")}: {t("tasks.sortTitle")}
+                  </option>
+                </select>
+              </>
+            ) : null}
+
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setFilters(DEFAULT_TASK_FILTERS)}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+            >
+              {t("tasks.resetFilters")}
+            </Button>
+
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setSaveViewOpen(true)}
+              leftIcon={<Bookmark className="h-3.5 w-3.5" />}
+            >
+              {t("tasks.saveView")}
+            </Button>
+          </div>
+
+          {(savedViewsQuery.data ?? []).length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-border-default pt-2">
+              <span className="text-[11px] font-medium text-text-muted">
+                {t("tasks.savedViews")} :
+              </span>
+              {(savedViewsQuery.data ?? []).map((sv) => (
+                <span
+                  key={sv.id}
+                  className="inline-flex items-center gap-1 rounded-full border border-border-default bg-bg-primary px-2.5 py-0.5 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => applySavedView(sv)}
+                    className="font-medium hover:text-brand-600 cursor-pointer"
+                  >
+                    {sv.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteSavedViewMut.mutate(sv.id)}
+                    aria-label={t("common.delete")}
+                    className="text-text-muted hover:text-status-danger cursor-pointer"
+                  >
+                    ×
+                  </button>
                 </span>
               ))}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">{t("projects.tabs.fields")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {customFields.length === 0 ? (
-                <p className="text-xs text-text-muted">{t("common.empty")}</p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {customFields.map((f) => (
-                    <Badge key={f.id} variant="neutral">
-                      {f.name} · {t(`projects.fields.types.${f.fieldType}`)}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+            </div>
+          ) : null}
         </div>
+      ) : null}
+
+      {activeTab === "list" ? (
+        <ListView
+          tasks={filteredTasks}
+          statuses={statuses}
+          customFields={customFields}
+          users={users}
+          filters={filters}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
+          onQuickCreate={(title, statusId) => createTaskMut.mutate({ title, statusId })}
+          onInlineUpdate={(task, patch) => updateTaskMut.mutate({ task, patch })}
+        />
+      ) : null}
+
+      {activeTab === "kanban" ? (
+        <KanbanView
+          tasks={filteredTasks}
+          statuses={statuses}
+          users={users}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
+          onQuickCreate={(title, statusId) => createTaskMut.mutate({ title, statusId })}
+          onMoveTask={(taskId, statusId, position) =>
+            moveTaskMut.mutate({ taskId, statusId, position })
+          }
+        />
       ) : null}
 
       {activeTab === "statuses" ? (
@@ -656,7 +949,7 @@ export function ProjectWorkspaceView({
                     onChange={(e) => setMemberUserId(e.target.value)}
                   >
                     <option value="">— {t("spaces.selectUser")} —</option>
-                    {(directoryQuery.data ?? []).map((u) => (
+                    {users.map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.displayName} ({u.email})
                       </option>
@@ -681,6 +974,60 @@ export function ProjectWorkspaceView({
           ) : null}
         </div>
       ) : null}
+
+      {activeTaskId ? (
+        <TaskDetailDrawer
+          taskId={activeTaskId}
+          projectId={project.id}
+          spaceId={project.spaceId}
+          statuses={statuses}
+          customFields={customFields}
+          users={users}
+          canWrite={canWrite}
+          onClose={() => openTask(null)}
+          onSelectTask={(id) => openTask(id)}
+        />
+      ) : null}
+
+      <Modal
+        open={saveViewOpen}
+        onClose={() => setSaveViewOpen(false)}
+        title={t("tasks.saveView")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            createSavedViewMut.mutate();
+          }}
+          className="flex flex-col gap-4"
+        >
+          <Input
+            id="save-view-name"
+            label={t("tasks.savedViewName")}
+            value={saveViewName}
+            onChange={(e) => setSaveViewName(e.target.value)}
+            required
+          />
+          {canManage ? (
+            <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
+              <input
+                type="checkbox"
+                checked={saveViewShared}
+                onChange={(e) => setSaveViewShared(e.target.checked)}
+              />
+              {t("tasks.shareView")}
+            </label>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setSaveViewOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={createSavedViewMut.isPending}>
+              {t("common.save")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={cloneOpen}

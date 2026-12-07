@@ -116,7 +116,7 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
       setProjectFolderId("");
       setProjectIsTemplate(false);
       refreshTree();
-      openProject(created.id, "overview");
+      openProject(created.id, "list");
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
@@ -259,7 +259,7 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
                   <button
                     key={project.id}
                     type="button"
-                    onClick={() => openProject(project.id, "overview")}
+                    onClick={() => openProject(project.id, "list")}
                     className="flex flex-col items-start gap-2 rounded-xl border border-border-default bg-bg-primary p-4 text-left transition-colors hover:border-brand-500/50 cursor-pointer"
                   >
                     <div className="flex w-full items-center justify-between gap-2">

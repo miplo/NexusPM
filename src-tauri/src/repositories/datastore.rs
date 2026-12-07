@@ -10,6 +10,10 @@ use crate::domain::space::{
     CreateFolderInput, CreateSpaceInput, Folder, Space, SpaceMember, UpdateFolderInput,
     UpdateSpaceInput,
 };
+use crate::domain::task::{
+    Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
+    GlobalSearchHit, SavedView, Tag, TaskDetail, TaskSummary, TimeEntry, UpdateTaskInput,
+};
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use uuid::Uuid;
 
@@ -95,6 +99,80 @@ pub trait DataStore: Send + Sync {
     fn create_custom_field(&self, input: CreateCustomFieldInput) -> AppResult<CustomField>;
     fn update_custom_field(&self, field_id: Uuid, input: UpdateCustomFieldInput) -> AppResult<CustomField>;
     fn delete_custom_field(&self, field_id: Uuid) -> AppResult<()>;
+
+    // Tâches, Sous-tâches, Checklists, Tags, Champs custom, Commentaires, Pièces jointes, Temps
+    fn get_task_project_id(&self, task_id: Uuid) -> AppResult<Option<Uuid>>;
+    fn list_project_tasks(&self, project_id: Uuid) -> AppResult<Vec<TaskSummary>>;
+    fn get_task_detail(&self, task_id: Uuid) -> AppResult<Option<TaskDetail>>;
+    fn create_task(&self, input: CreateTaskInput) -> AppResult<TaskSummary>;
+    fn update_task(&self, task_id: Uuid, input: UpdateTaskInput) -> AppResult<TaskSummary>;
+    fn move_task(&self, task_id: Uuid, status_id: Uuid, position: i64) -> AppResult<TaskSummary>;
+    fn delete_task(&self, task_id: Uuid) -> AppResult<()>;
+
+    fn add_checklist_item(&self, task_id: Uuid, title: &str) -> AppResult<ChecklistItem>;
+    fn toggle_checklist_item(&self, item_id: Uuid, is_done: bool) -> AppResult<ChecklistItem>;
+    fn delete_checklist_item(&self, item_id: Uuid) -> AppResult<()>;
+    fn get_checklist_task_id(&self, item_id: Uuid) -> AppResult<Option<Uuid>>;
+
+    fn list_space_tags(&self, space_id: Uuid) -> AppResult<Vec<Tag>>;
+    fn create_tag(&self, space_id: Uuid, name: &str, color: &str) -> AppResult<Tag>;
+    fn attach_tag(&self, task_id: Uuid, tag_id: Uuid) -> AppResult<()>;
+    fn detach_tag(&self, task_id: Uuid, tag_id: Uuid) -> AppResult<()>;
+
+    fn set_custom_field_value(
+        &self,
+        task_id: Uuid,
+        custom_field_id: Uuid,
+        value: Option<serde_json::Value>,
+    ) -> AppResult<()>;
+
+    fn add_comment(
+        &self,
+        task_id: Uuid,
+        author_id: Uuid,
+        body_md: &str,
+        mentions: &[String],
+    ) -> AppResult<Comment>;
+    fn delete_comment(&self, comment_id: Uuid) -> AppResult<()>;
+    fn get_comment_meta(&self, comment_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>>;
+
+    fn add_attachment(
+        &self,
+        task_id: Uuid,
+        uploader_id: Uuid,
+        file_name: &str,
+        mime_type: &str,
+        raw_bytes: &[u8],
+    ) -> AppResult<Attachment>;
+    fn read_attachment(&self, attachment_id: Uuid) -> AppResult<Option<(Uuid, AttachmentPayload)>>;
+    fn delete_attachment(&self, attachment_id: Uuid) -> AppResult<()>;
+    fn get_attachment_task_id(&self, attachment_id: Uuid) -> AppResult<Option<Uuid>>;
+
+    fn start_timer(&self, task_id: Uuid, user_id: Uuid, note: &str) -> AppResult<TimeEntry>;
+    fn stop_timer(&self, task_id: Uuid, user_id: Uuid) -> AppResult<Option<TimeEntry>>;
+    fn add_manual_time(
+        &self,
+        task_id: Uuid,
+        user_id: Uuid,
+        duration_seconds: i64,
+        note: &str,
+    ) -> AppResult<TimeEntry>;
+    fn delete_time_entry(&self, entry_id: Uuid) -> AppResult<()>;
+    fn get_time_entry_meta(&self, entry_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>>;
+
+    // Vues / Filtres sauvegardés & Recherche globale Ctrl+K
+    fn list_saved_views(&self, project_id: Uuid, user_id: Uuid) -> AppResult<Vec<SavedView>>;
+    fn create_saved_view(&self, input: CreateSavedViewInput) -> AppResult<SavedView>;
+    fn delete_saved_view(&self, view_id: Uuid) -> AppResult<()>;
+    fn get_saved_view_meta(&self, view_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>>;
+
+    fn global_search(
+        &self,
+        user_id: Uuid,
+        global_role: GlobalRole,
+        query: &str,
+        limit: usize,
+    ) -> AppResult<Vec<GlobalSearchHit>>;
 
     // Journal d'audit
     fn record_audit_log(

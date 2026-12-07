@@ -6,6 +6,7 @@ import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { AdminPanel } from "@modules/admin";
 import { ProjectWorkspaceView, TemplatesLibrary } from "@modules/projects";
+import { CommandPalette } from "@modules/search";
 import {
   Card,
   CardContent,
@@ -177,6 +178,7 @@ export function WorkspaceShell() {
           )}
         </div>
       </div>
+      <CommandPalette />
     </div>
   );
 }

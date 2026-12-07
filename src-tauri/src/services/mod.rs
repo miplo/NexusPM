@@ -4,3 +4,4 @@ pub mod launcher_service;
 pub mod project_service;
 pub mod space_service;
 pub mod system_service;
+pub mod task_service;

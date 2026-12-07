@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "Milestone 1 — Batch 1B"
+    "milestoneBadge": "Milestone 1 — Complete"
   },
   "common": {
     "cancel": "Cancel",
@@ -150,10 +150,11 @@
     "templateBadge": "Template",
     "useTemplate": "Use template",
     "tabs": {
-      "overview": "Overview",
-      "statuses": "Custom Statuses",
+      "list": "List",
+      "kanban": "Kanban",
+      "statuses": "Statuses",
       "fields": "Custom Fields",
-      "members": "Project Permissions (RBAC)"
+      "members": "Permissions (RBAC)"
     },
     "overviewReadyTitle": "Structure ready for List & Kanban views",
     "overviewReadyDesc": "The statuses and custom fields configured here will directly power Tasks, List View, and Kanban (Batch 1C).",
@@ -236,5 +237,75 @@
     "rbacSelectProject": "Refine on a project (optional)",
     "rbacSpaceLevel": "Space-level permissions",
     "rbacProjectLevel": "Project-level overrides"
+  },
+  "tasks": {
+    "newTask": "New task",
+    "quickAddPlaceholder": "New task title...",
+    "title": "Title",
+    "description": "Description (Markdown)",
+    "descriptionPlaceholder": "Describe scope, acceptance criteria...",
+    "status": "Status",
+    "priority": "Priority",
+    "priorities": {
+      "urgent": "Urgent",
+      "high": "High",
+      "normal": "Normal",
+      "low": "Low"
+    },
+    "assignee": "Assignee",
+    "unassigned": "Unassigned",
+    "startDate": "Start",
+    "dueDate": "Due date",
+    "estimatedMinutes": "Estimate (min)",
+    "milestone": "Milestone",
+    "tags": "Tags",
+    "addTagPlaceholder": "New tag...",
+    "customFields": "Custom fields",
+    "subtasks": "Subtasks",
+    "addSubtaskPlaceholder": "Add a subtask...",
+    "checklist": "Checklist",
+    "addChecklistPlaceholder": "Add checklist item...",
+    "timeTracking": "Time tracking",
+    "startTimer": "Start timer",
+    "stopTimer": "Stop timer",
+    "manualMinutes": "Minutes",
+    "manualNote": "Note (optional)",
+    "addTime": "Add",
+    "attachments": "Attachments (AES-256 encrypted)",
+    "uploadAttachment": "Attach file",
+    "downloadAttachment": "Download",
+    "comments": "Comments & @mentions",
+    "commentPlaceholder": "Write a comment... use @name to mention",
+    "postComment": "Post",
+    "noTasks": "No tasks in this project yet.",
+    "groupBy": "Group by",
+    "groupStatus": "Status",
+    "groupPriority": "Priority",
+    "groupNone": "None",
+    "sortBy": "Sort by",
+    "sortPosition": "Manual order",
+    "sortDueDate": "Due date",
+    "sortPriority": "Priority",
+    "sortTitle": "Title",
+    "filterSearch": "Filter tasks...",
+    "allStatuses": "All statuses",
+    "allPriorities": "All priorities",
+    "allAssignees": "All assignees",
+    "allTags": "All tags",
+    "resetFilters": "Reset",
+    "saveView": "Save view",
+    "savedViews": "Saved views",
+    "savedViewName": "Filtered view name",
+    "shareView": "Share with project team"
+  },
+  "search": {
+    "placeholder": "Search any space, project, or task...",
+    "emptyPrompt": "Type to search across all accessible spaces, projects, and tasks.",
+    "noResults": "No matching results.",
+    "types": {
+      "space": "Space",
+      "project": "Project",
+      "task": "Task"
+    }
   }
 }

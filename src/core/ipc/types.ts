@@ -263,3 +263,168 @@ export interface UpdateCustomFieldRequest {
   isRequired: boolean;
   position: number;
 }
+
+export type TaskPriority = "urgent" | "high" | "normal" | "low";
+
+export interface Tag {
+  id: string;
+  spaceId: string;
+  name: string;
+  color: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  taskId: string;
+  title: string;
+  isDone: boolean;
+  position: number;
+  createdAt: string;
+}
+
+export interface Comment {
+  id: string;
+  taskId: string;
+  authorId: string;
+  authorName: string;
+  authorColor: string;
+  bodyMd: string;
+  mentions: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Attachment {
+  id: string;
+  taskId: string;
+  uploaderId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface AttachmentPayload {
+  fileName: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
+export interface TimeEntry {
+  id: string;
+  taskId: string;
+  userId: string;
+  userName: string;
+  startedAt: string;
+  endedAt: string | null;
+  durationSeconds: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface TaskSummary {
+  id: string;
+  projectId: string;
+  parentTaskId: string | null;
+  statusId: string;
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  assigneeId: string | null;
+  startDate: string | null;
+  dueDate: string | null;
+  estimatedMinutes: number | null;
+  position: number;
+  isMilestone: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  subtaskCount: number;
+  checklistTotal: number;
+  checklistDone: number;
+  commentCount: number;
+  attachmentCount: number;
+  trackedSeconds: number;
+  activeTimerStartedAt: string | null;
+  tags: Tag[];
+  customFieldValues: Record<string, unknown>;
+}
+
+export interface TaskDetail {
+  task: TaskSummary;
+  subtasks: TaskSummary[];
+  checklist: ChecklistItem[];
+  comments: Comment[];
+  attachments: Attachment[];
+  timeEntries: TimeEntry[];
+}
+
+export interface SavedView {
+  id: string;
+  projectId: string;
+  userId: string;
+  name: string;
+  viewType: string;
+  filtersJson: string;
+  isShared: boolean;
+  createdAt: string;
+}
+
+export interface GlobalSearchHit {
+  entityType: "space" | "project" | "task";
+  id: string;
+  title: string;
+  subtitle: string;
+  spaceId: string;
+  projectId: string | null;
+  color: string | null;
+}
+
+export interface CreateTaskRequest {
+  projectId: string;
+  parentTaskId?: string | null;
+  statusId?: string | null;
+  title: string;
+  description?: string;
+  priority?: TaskPriority;
+  assigneeId?: string | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  estimatedMinutes?: number | null;
+  isMilestone?: boolean;
+}
+
+export interface UpdateTaskRequest {
+  taskId: string;
+  statusId: string;
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  assigneeId: string | null;
+  startDate: string | null;
+  dueDate: string | null;
+  estimatedMinutes: number | null;
+  position: number;
+  isMilestone: boolean;
+}
+
+export interface MoveTaskRequest {
+  taskId: string;
+  statusId: string;
+  position: number;
+}
+
+export interface AddAttachmentRequest {
+  taskId: string;
+  fileName: string;
+  mimeType: string;
+  dataBase64: string;
+}
+
+export interface CreateSavedViewRequest {
+  projectId: string;
+  name: string;
+  viewType: string;
+  filtersJson: string;
+  isShared: boolean;
+}
