@@ -201,6 +201,13 @@ export interface CreateFolderRequest {
   color?: string;
 }
 
+export interface UpdateFolderRequest {
+  folderId: string;
+  name: string;
+  color: string;
+  position: number;
+}
+
 export interface CreateProjectRequest {
   spaceId: string;
   folderId?: string | null;

@@ -386,6 +386,28 @@ export function ProjectWorkspaceView({
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const moveProjectFolderMut = useMutation({
+    mutationFn: (folderId: string | null) => {
+      const p = detailsQuery.data!.project;
+      return ipcClient.updateProject({
+        projectId: p.id,
+        folderId,
+        name: p.name,
+        description: p.description,
+        color: p.color,
+        icon: p.icon,
+        isTemplate: p.isTemplate,
+        startDate: p.startDate,
+        dueDate: p.dueDate,
+      });
+    },
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
   const cloneMut = useMutation({
     mutationFn: () =>
       ipcClient.cloneTemplate({
@@ -423,6 +445,8 @@ export function ProjectWorkspaceView({
   const canManage = project.effectiveRole === "ADMIN";
   const canWrite = project.effectiveRole === "ADMIN" || project.effectiveRole === "CONTRIBUTOR";
   const adminSpaces = (treeQuery.data ?? []).filter((n) => n.space.effectiveRole === "ADMIN");
+  const parentSpaceFolders =
+    (treeQuery.data ?? []).find((n) => n.space.id === project.spaceId)?.folders ?? [];
   const users = directoryQuery.data ?? [];
 
   const moveStatus = (index: number, delta: -1 | 1) => {
@@ -475,7 +499,22 @@ export function ProjectWorkspaceView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {canManage && parentSpaceFolders.length > 0 ? (
+            <select
+              aria-label={t("spaces.moveToFolder")}
+              value={project.folderId ?? ""}
+              onChange={(e) => moveProjectFolderMut.mutate(e.target.value || null)}
+              className="h-8 rounded-lg border border-border-default bg-bg-elevated px-2.5 text-xs text-text-primary"
+            >
+              <option value="">{t("spaces.noFolder")}</option>
+              {parentSpaceFolders.map((f) => (
+                <option key={f.id} value={f.id}>
+                  📁 {f.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
           <Button
             size="sm"
             variant="secondary"

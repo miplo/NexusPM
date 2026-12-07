@@ -50,6 +50,7 @@ import type {
   TaskSummary,
   TimeEntry,
   UpdateCustomFieldRequest,
+  UpdateFolderRequest,
   UpdateNotificationPrefsRequest,
   UpdateProjectRequest,
   UpdateSpaceRequest,
@@ -464,6 +465,23 @@ export const ipcClient = {
       return folder;
     }
     return invoke<Folder>("create_folder", { request });
+  },
+
+  async updateFolder(request: UpdateFolderRequest): Promise<Folder> {
+    if (!isTauriRuntime()) {
+      const idx = mock.folders.findIndex((f) => f.id === request.folderId);
+      if (idx < 0) throw { code: "NOT_FOUND", message: "Dossier introuvable." };
+      const updated = {
+        ...mock.folders[idx]!,
+        name: request.name.trim(),
+        color: request.color,
+        position: request.position,
+        updatedAt: new Date().toISOString(),
+      };
+      mock.folders[idx] = updated;
+      return updated;
+    }
+    return invoke<Folder>("update_folder", { request });
   },
 
   async deleteFolder(folderId: string): Promise<void> {
