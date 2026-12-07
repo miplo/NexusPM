@@ -13,6 +13,7 @@ interface SessionStore {
   error: string | null;
   refresh: () => Promise<void>;
   connectLocal: (customPath?: string) => Promise<void>;
+  connectOnline: (profileId: string) => Promise<void>;
   disconnect: () => Promise<void>;
   setupFirstAdmin: (req: SetupFirstAdminRequest) => Promise<void>;
   login: (req: LoginRequest) => Promise<void>;
@@ -41,6 +42,16 @@ export const useSessionStore = create<SessionStore>((set) => ({
     set({ loading: true, error: null });
     try {
       const status = await ipcClient.connectLocalMode(customPath);
+      set({ status, loading: false });
+    } catch (err) {
+      set({ error: extractErrorMessage(err), loading: false });
+    }
+  },
+
+  connectOnline: async (profileId) => {
+    set({ loading: true, error: null });
+    try {
+      const status = await ipcClient.connectOnlineMode(profileId);
       set({ status, loading: false });
     } catch (err) {
       set({ error: extractErrorMessage(err), loading: false });

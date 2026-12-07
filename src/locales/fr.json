@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "Jalon 3 — Collaboration & Alertes"
+    "milestoneBadge": "v1.0 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Annuler",
@@ -55,10 +55,38 @@
     },
     "online": {
       "title": "Mode Online (PostgreSQL)",
-      "badgePlanned": "Jalon 4",
-      "description": "Connexion directe chiffrée TLS à PostgreSQL avec temps réel natif LISTEN/NOTIFY (chat & notifications sans serveur intermédiaire).",
-      "comingSoon": "L'adaptateur PostgreSQL sera activé au Jalon 4 sur le même trait DataStore.",
-      "action": "Bientôt disponible (Jalon 4)"
+      "badgeReady": "TLS + Temps réel",
+      "description": "Connexion directe chiffrée TLS à PostgreSQL avec temps réel natif LISTEN/NOTIFY (chat, tâches & notifications multi-postes sans serveur intermédiaire).",
+      "emptyProfiles": "Aucun profil PostgreSQL configuré. Ajoutez votre serveur local Docker, interne ou cloud (Neon, Supabase, RDS...).",
+      "addProfile": "Ajouter un serveur PostgreSQL",
+      "editProfile": "Modifier le profil",
+      "deleteProfile": "Supprimer le profil",
+      "connect": "Connecter",
+      "connecting": "Connexion PostgreSQL...",
+      "modalTitleCreate": "Nouveau profil PostgreSQL",
+      "modalTitleEdit": "Modifier le profil PostgreSQL",
+      "name": "Nom du profil",
+      "namePlaceholder": "Ex. Équipe Production (Neon)",
+      "host": "Hôte (serveur)",
+      "hostPlaceholder": "localhost ou db.exemple.com",
+      "port": "Port",
+      "database": "Base de données",
+      "databasePlaceholder": "nexuspm",
+      "username": "Utilisateur",
+      "usernamePlaceholder": "nexuspm",
+      "password": "Mot de passe (Windows Keyring)",
+      "passwordPlaceholder": "Stocké uniquement dans le Gestionnaire d'identifiants Windows",
+      "passwordEditHint": "Laisser vide pour conserver le mot de passe enregistré",
+      "sslMode": "Chiffrement réseau TLS / SSL",
+      "sslRequire": "Exiger TLS (Recommandé — Cloud & Production)",
+      "sslPrefer": "Préférer TLS (bascule local si absent)",
+      "sslDisable": "Désactivé (localhost / Docker dev uniquement)",
+      "testButton": "Tester la connexion",
+      "testing": "Test en cours...",
+      "testSuccess": "Connexion réussie ({{latency}} ms · {{tls}}) — {{version}}",
+      "tlsActive": "TLS actif",
+      "tlsOff": "sans TLS",
+      "keyringNote": "Le mot de passe n'est jamais écrit en clair sur disque : il est conservé dans le Gestionnaire d'identifiants Windows."
     }
   },
   "auth": {
@@ -98,6 +126,7 @@
     "roleMember": "Membre",
     "modeLocal": "Local AES-256",
     "modeOnline": "Online PostgreSQL",
+    "onlineLive": "PostgreSQL Live",
     "logout": "Déconnexion",
     "switchMode": "Launcher",
     "searchShortcut": "Recherche globale...",

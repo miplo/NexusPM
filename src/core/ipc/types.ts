@@ -554,3 +554,54 @@ export interface UpdateNotificationPrefsRequest {
   mentionsEnabled: boolean;
   chatEnabled: boolean;
 }
+
+export type PgSslMode = "require" | "prefer" | "disable";
+
+export interface PgConnectionProfile {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  sslMode: PgSslMode;
+  createdAt: string;
+}
+
+export interface SavePgProfileRequest {
+  id?: string | null;
+  name: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  password?: string | null;
+  sslMode: PgSslMode;
+}
+
+export interface TestPgConnectionRequest {
+  profileId?: string | null;
+  host?: string | null;
+  port?: number | null;
+  database?: string | null;
+  username?: string | null;
+  password?: string | null;
+  sslMode?: PgSslMode | null;
+}
+
+export interface PgConnectionTestResult {
+  ok: boolean;
+  serverVersion: string;
+  latencyMs: number;
+  tlsUsed: boolean;
+}
+
+export interface RealtimeEventPayload {
+  kind: "task" | "comment" | "chat" | "notification" | "workspace" | string;
+  action?: string | null;
+  spaceId?: string | null;
+  projectId?: string | null;
+  taskId?: string | null;
+  channelId?: string | null;
+  userId?: string | null;
+}

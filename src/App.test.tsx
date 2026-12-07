@@ -118,4 +118,29 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.change(searchInput, { target: { value: "Jalon 2" } });
     expect(await screen.findByText("Tâche")).toBeInTheDocument();
   });
+
+  it("gère les profils Mode Online PostgreSQL (création, test TLS et connexion)", async () => {
+    render(<App />);
+    expect(await screen.findByText("Mode Online (PostgreSQL)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /ajouter un serveur postgresql/i }));
+    fireEvent.change(await screen.findByLabelText(/nom du profil/i), {
+      target: { value: "Serveur Équipe" },
+    });
+    fireEvent.change(screen.getByLabelText(/hôte/i), {
+      target: { value: "db.nexuspm.local" },
+    });
+    fireEvent.change(screen.getByLabelText(/mot de passe/i), {
+      target: { value: "SuperPgSecret!" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /tester la connexion/i }));
+    expect(await screen.findByText(/connexion réussie/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
+    expect(await screen.findByText("Serveur Équipe")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^connecter$/i }));
+    expect(await screen.findByText("Créer le compte Administrateur")).toBeInTheDocument();
+  });
 });

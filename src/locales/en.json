@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "Milestone 3 — Collaboration & Alerts"
+    "milestoneBadge": "v1.0 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Cancel",
@@ -55,10 +55,38 @@
     },
     "online": {
       "title": "Online Mode (PostgreSQL)",
-      "badgePlanned": "Milestone 4",
-      "description": "Direct TLS-encrypted PostgreSQL connection with native LISTEN/NOTIFY realtime (chat & notifications without any extra server).",
-      "comingSoon": "The PostgreSQL adapter will be enabled in Milestone 4 on the same DataStore trait.",
-      "action": "Coming in Milestone 4"
+      "badgeReady": "TLS + Realtime",
+      "description": "Direct TLS-encrypted PostgreSQL connection with native LISTEN/NOTIFY realtime (multi-PC tasks, chat & notifications with no extra server).",
+      "emptyProfiles": "No PostgreSQL profile yet. Add your local Docker, company server, or cloud database (Neon, Supabase, RDS...).",
+      "addProfile": "Add PostgreSQL server",
+      "editProfile": "Edit profile",
+      "deleteProfile": "Delete profile",
+      "connect": "Connect",
+      "connecting": "Connecting to PostgreSQL...",
+      "modalTitleCreate": "New PostgreSQL Profile",
+      "modalTitleEdit": "Edit PostgreSQL Profile",
+      "name": "Profile name",
+      "namePlaceholder": "e.g. Production Team (Neon)",
+      "host": "Host",
+      "hostPlaceholder": "localhost or db.example.com",
+      "port": "Port",
+      "database": "Database",
+      "databasePlaceholder": "nexuspm",
+      "username": "Username",
+      "usernamePlaceholder": "nexuspm",
+      "password": "Password (Windows Keyring)",
+      "passwordPlaceholder": "Stored exclusively in Windows Credential Manager",
+      "passwordEditHint": "Leave blank to keep existing saved password",
+      "sslMode": "Network TLS / SSL Encryption",
+      "sslRequire": "Require TLS (Recommended — Cloud & Production)",
+      "sslPrefer": "Prefer TLS (fallback for local dev)",
+      "sslDisable": "Disabled (localhost / Docker dev only)",
+      "testButton": "Test connection",
+      "testing": "Testing...",
+      "testSuccess": "Connection OK ({{latency}} ms · {{tls}}) — {{version}}",
+      "tlsActive": "TLS active",
+      "tlsOff": "no TLS",
+      "keyringNote": "The password is never written in plaintext to disk; it is stored in Windows Credential Manager."
     }
   },
   "auth": {
@@ -98,6 +126,7 @@
     "roleMember": "Member",
     "modeLocal": "Local AES-256",
     "modeOnline": "Online PostgreSQL",
+    "onlineLive": "PostgreSQL Live",
     "logout": "Sign out",
     "switchMode": "Launcher",
     "searchShortcut": "Global search...",

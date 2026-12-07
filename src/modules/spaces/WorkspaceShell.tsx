@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Briefcase, CheckCircle2, FolderKanban, Layers, ShieldCheck } from "lucide-react";
+import { Briefcase, CheckCircle2, Cloud, FolderKanban, Layers, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ipcClient } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
+import { useRealtimeSync } from "@core/realtime/useRealtimeSync";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { AdminPanel } from "@modules/admin";
 import { AuditLogView } from "@modules/audit-export";
@@ -26,6 +27,9 @@ export function WorkspaceShell() {
   const status = useSessionStore((s) => s.status);
   const route = useWorkspaceNavStore((s) => s.route);
   const openSpace = useWorkspaceNavStore((s) => s.openSpace);
+
+  const isOnlineMode = status?.mode === "online_postgres";
+  useRealtimeSync(isOnlineMode);
 
   const treeQuery = useQuery({
     queryKey: ["workspace", "tree"],
@@ -61,6 +65,16 @@ export function WorkspaceShell() {
             <p className="text-xs text-text-secondary">{t("workspace.welcomeSubtitle")}</p>
           </div>
           <div className="flex items-center gap-2.5">
+            {isOnlineMode && (
+              <span
+                className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 sm:inline-flex dark:text-emerald-300"
+                title={status?.storageLabel ?? ""}
+              >
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                <Cloud className="h-3 w-3" />
+                {t("workspace.onlineLive")}
+              </span>
+            )}
             <NotificationCenter />
             <LocaleToggle />
             <ThemeToggle />

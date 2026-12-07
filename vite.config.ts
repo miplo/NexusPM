@@ -16,6 +16,23 @@ export default defineConfig({
       "@locales": path.resolve(__dirname, "./src/locales"),
     },
   },
+  build: {
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("recharts") || id.includes("d3-")) return "charts-vendor";
+          if (id.includes("@xyflow")) return "flow-vendor";
+          if (id.includes("jspdf") || id.includes("html2canvas")) return "pdf-vendor";
+          if (id.includes("xlsx")) return "xlsx-vendor";
+          if (id.includes("@dnd-kit")) return "dnd-vendor";
+          if (id.includes("lucide-react")) return "icons-vendor";
+          return undefined;
+        },
+      },
+    },
+  },
   clearScreen: false,
   server: {
     port: 1420,
