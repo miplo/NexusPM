@@ -25,13 +25,21 @@ pub struct UserRecord {
     pub password_hash: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone)]
 pub struct CreateUserInput {
     pub email: String,
     pub display_name: String,
     pub password_hash: String,
     pub global_role: GlobalRole,
+    pub avatar_color: String,
+    pub locale: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct UpdateUserInput {
+    pub display_name: String,
+    pub global_role: GlobalRole,
+    pub is_active: bool,
     pub avatar_color: String,
     pub locale: String,
 }

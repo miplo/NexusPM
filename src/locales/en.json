@@ -2,7 +2,22 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "Milestone 1 — Batch 1A"
+    "milestoneBadge": "Milestone 1 — Batch 1B"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "create": "Create",
+    "delete": "Delete",
+    "edit": "Edit",
+    "name": "Name",
+    "description": "Description",
+    "color": "Color",
+    "actions": "Actions",
+    "empty": "No items yet.",
+    "required": "Required",
+    "optional": "Optional",
+    "loading": "Loading..."
   },
   "theme": {
     "label": "Theme",
@@ -14,6 +29,13 @@
     "label": "Language",
     "fr": "Français",
     "en": "English"
+  },
+  "roles": {
+    "globalAdmin": "Global Administrator",
+    "globalMember": "Member",
+    "ADMIN": "Administrator",
+    "CONTRIBUTOR": "Contributor",
+    "READER": "Reader"
   },
   "launcher": {
     "title": "Choose your workspace mode",
@@ -81,20 +103,138 @@
     "searchShortcut": "Global search...",
     "nav": {
       "home": "Home",
-      "spaces": "Spaces & Projects",
+      "templates": "Project Templates",
       "admin": "Admin & Permissions",
-      "soon": "Batch 1B"
+      "spaces": "Spaces",
+      "newSpace": "New space",
+      "noSpaces": "No accessible spaces.",
+      "rootProjects": "Projects"
     },
     "welcome": "Welcome, {{name}}",
-    "welcomeSubtitle": "Your secure session is active. Encrypted storage and authentication foundations are live.",
+    "welcomeSubtitle": "Organize your spaces, folders, projects, templates, and granular permissions securely.",
+    "quickStats": {
+      "spaces": "Accessible spaces",
+      "projects": "Active projects",
+      "templates": "Available templates"
+    },
     "securityCardTitle": "Active session security",
     "securityVaultLabel": "Active vault",
     "securityCipher": "AES-256-GCM + Windows Credential Manager",
-    "securityAuth": "Argon2id + Rust-side RBAC enforcement",
-    "nextStepsTitle": "Upcoming Milestone 1 batches",
-    "lot1bTitle": "Batch 1B — Admin, Spaces, Projects & Templates",
-    "lot1bDesc": "User management, per-Space/Project RBAC matrix, folders, deep-clonable templates, custom statuses & custom fields.",
-    "lot1cTitle": "Batch 1C — Tasks, List/Kanban Views & Ctrl+K",
-    "lot1cDesc": "Subtasks, checklists, @mention comments, attachments, time tracker, List View, drag & drop Kanban, and saved filters."
+    "securityAuth": "Argon2id + Rust-side RBAC enforcement"
+  },
+  "spaces": {
+    "createTitle": "New space",
+    "createSubtitle": "A space groups folders, projects, and default team permissions.",
+    "namePlaceholder": "e.g. Product & R&D",
+    "descPlaceholder": "Space purpose or scope...",
+    "newFolder": "New folder",
+    "folderNamePlaceholder": "e.g. Q1 Sprint",
+    "newProject": "New project",
+    "newTemplate": "New template",
+    "projectNamePlaceholder": "e.g. Client Portal Redesign",
+    "folderOptional": "Folder (optional)",
+    "noFolder": "Space root",
+    "startDate": "Start date",
+    "dueDate": "Target due date",
+    "markAsTemplate": "Save as reusable template",
+    "membersTitle": "Space members & permissions",
+    "membersSubtitle": "Permissions set here apply by default to all projects in the space (can be overridden per project).",
+    "addMember": "Assign role",
+    "selectUser": "Select a user",
+    "removeMember": "Remove",
+    "deleteSpaceConfirm": "Delete this space and all its projects?",
+    "foldersTitle": "Folders",
+    "projectsTitle": "Projects"
+  },
+  "projects": {
+    "templateBadge": "Template",
+    "useTemplate": "Use template",
+    "tabs": {
+      "overview": "Overview",
+      "statuses": "Custom Statuses",
+      "fields": "Custom Fields",
+      "members": "Project Permissions (RBAC)"
+    },
+    "overviewReadyTitle": "Structure ready for List & Kanban views",
+    "overviewReadyDesc": "The statuses and custom fields configured here will directly power Tasks, List View, and Kanban (Batch 1C).",
+    "statuses": {
+      "title": "On-the-fly Custom Statuses",
+      "subtitle": "Tailor this project's workflow: names, colors, categories, and display order.",
+      "addTitle": "Add a status",
+      "namePlaceholder": "e.g. QA Review",
+      "category": "Category",
+      "categories": {
+        "todo": "To Do",
+        "in_progress": "In Progress",
+        "done": "Done"
+      },
+      "moveUp": "Move up",
+      "moveDown": "Move down"
+    },
+    "fields": {
+      "title": "On-the-fly Custom Fields",
+      "subtitle": "Extend tasks in this project with your own domain columns.",
+      "addTitle": "Add a custom field",
+      "namePlaceholder": "e.g. Budget, Client, Environment...",
+      "type": "Field type",
+      "optionsLabel": "Dropdown options (comma-separated)",
+      "optionsPlaceholder": "e.g. Web, Mobile, API",
+      "requiredLabel": "Required field",
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "date": "Date",
+        "select": "Dropdown",
+        "checkbox": "Checkbox",
+        "user": "User",
+        "url": "URL",
+        "currency": "Currency"
+      }
+    },
+    "members": {
+      "title": "Project-level permission overrides",
+      "subtitle": "By default, members inherit permissions from the parent space. Add an override here to refine access."
+    }
+  },
+  "templates": {
+    "title": "Template Library",
+    "subtitle": "Create reusable project blueprints and deep-clone them into any space (statuses, custom fields, tasks, checklists, dependencies, and automatic date shifting).",
+    "createButton": "Create template",
+    "emptyTitle": "No templates yet",
+    "emptyDesc": "Create your first template or mark an existing project as a template.",
+    "cloneTitle": "Clone from template",
+    "cloneSubtitle": "Deep clones statuses, custom fields, tasks, subtasks, checklists, and dependencies.",
+    "targetSpace": "Target space",
+    "targetFolder": "Target folder (optional)",
+    "newProjectName": "New project name",
+    "newStartDate": "New start date (auto-shifts dates)",
+    "cloneAction": "Create project from template",
+    "openTemplate": "Configure"
+  },
+  "admin": {
+    "title": "Administration & RBAC Matrix",
+    "subtitle": "Manage user accounts and fine-grained permissions per Space and Project.",
+    "tabs": {
+      "users": "User accounts",
+      "rbac": "Permissions Matrix (RBAC)"
+    },
+    "createUser": "Create user",
+    "createUserTitle": "New user account",
+    "createUserDesc": "Password is hashed locally with Argon2id.",
+    "displayName": "Full name",
+    "email": "Email address",
+    "password": "Initial password (≥ 8 chars)",
+    "globalRole": "Global role",
+    "status": "Status",
+    "active": "Active",
+    "inactive": "Disabled",
+    "toggleActive": "Toggle active",
+    "resetPassword": "Reset password",
+    "resetPasswordTitle": "Reset password",
+    "newPassword": "New password (≥ 8 chars)",
+    "rbacSelectSpace": "Select a space",
+    "rbacSelectProject": "Refine on a project (optional)",
+    "rbacSpaceLevel": "Space-level permissions",
+    "rbacProjectLevel": "Project-level overrides"
   }
 }

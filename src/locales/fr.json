@@ -2,7 +2,22 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "Jalon 1 — Lot 1A"
+    "milestoneBadge": "Jalon 1 — Lot 1B"
+  },
+  "common": {
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "create": "Créer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "name": "Nom",
+    "description": "Description",
+    "color": "Couleur",
+    "actions": "Actions",
+    "empty": "Aucun élément pour le moment.",
+    "required": "Requis",
+    "optional": "Optionnel",
+    "loading": "Chargement..."
   },
   "theme": {
     "label": "Thème",
@@ -14,6 +29,13 @@
     "label": "Langue",
     "fr": "Français",
     "en": "English"
+  },
+  "roles": {
+    "globalAdmin": "Administrateur global",
+    "globalMember": "Membre",
+    "ADMIN": "Administrateur",
+    "CONTRIBUTOR": "Contributeur",
+    "READER": "Lecteur"
   },
   "launcher": {
     "title": "Choisissez votre mode de travail",
@@ -81,20 +103,138 @@
     "searchShortcut": "Recherche globale...",
     "nav": {
       "home": "Accueil",
-      "spaces": "Espaces & Projets",
+      "templates": "Templates de projets",
       "admin": "Administration & Droits",
-      "soon": "Lot 1B"
+      "spaces": "Espaces",
+      "newSpace": "Nouvel espace",
+      "noSpaces": "Aucun espace accessible.",
+      "rootProjects": "Projets"
     },
     "welcome": "Bonjour, {{name}}",
-    "welcomeSubtitle": "Votre session sécurisée est active. Le socle de chiffrement et d'authentification est opérationnel.",
+    "welcomeSubtitle": "Organisez vos espaces, dossiers, projets, templates et droits granulaires en toute sécurité.",
+    "quickStats": {
+      "spaces": "Espaces accessibles",
+      "projects": "Projets actifs",
+      "templates": "Templates disponibles"
+    },
     "securityCardTitle": "Sécurité active de la session",
     "securityVaultLabel": "Coffre actif",
     "securityCipher": "AES-256-GCM + Windows Credential Manager",
-    "securityAuth": "Argon2id + Contrôle RBAC côté Rust",
-    "nextStepsTitle": "Prochains lots du Jalon 1",
-    "lot1bTitle": "Lot 1B — Administration, Espaces, Projets & Templates",
-    "lot1bDesc": "Gestion des utilisateurs, matrice RBAC par Espace/Projet, dossiers, templates clonables, statuts & champs personnalisés.",
-    "lot1cTitle": "Lot 1C — Tâches, Vues Liste/Kanban & Ctrl+K",
-    "lot1cDesc": "Sous-tâches, checklists, commentaires @mentions, pièces jointes, chronomètre, Vue Liste, Vue Kanban drag & drop et filtres sauvegardés."
+    "securityAuth": "Argon2id + Contrôle RBAC côté Rust"
+  },
+  "spaces": {
+    "createTitle": "Nouvel espace",
+    "createSubtitle": "Un espace regroupe vos dossiers, projets et règles de droits par équipe ou département.",
+    "namePlaceholder": "Ex. Produit & R&D",
+    "descPlaceholder": "Objectif ou périmètre de l'espace...",
+    "newFolder": "Nouveau dossier",
+    "folderNamePlaceholder": "Ex. Sprint Q1",
+    "newProject": "Nouveau projet",
+    "newTemplate": "Nouveau template",
+    "projectNamePlaceholder": "Ex. Refonte Portail Client",
+    "folderOptional": "Dossier (optionnel)",
+    "noFolder": "À la racine de l'espace",
+    "startDate": "Date de début",
+    "dueDate": "Échéance cible",
+    "markAsTemplate": "Enregistrer comme template réutilisable",
+    "membersTitle": "Membres et droits de l'espace",
+    "membersSubtitle": "Les droits définis ici s'appliquent par défaut à tous les projets de l'espace (surcharge possible par projet).",
+    "addMember": "Attribuer un rôle",
+    "selectUser": "Sélectionner un utilisateur",
+    "removeMember": "Retirer",
+    "deleteSpaceConfirm": "Supprimer cet espace et tous ses projets ?",
+    "foldersTitle": "Dossiers",
+    "projectsTitle": "Projets"
+  },
+  "projects": {
+    "templateBadge": "Template",
+    "useTemplate": "Utiliser ce template",
+    "tabs": {
+      "overview": "Vue d'ensemble",
+      "statuses": "Statuts personnalisés",
+      "fields": "Champs personnalisés",
+      "members": "Droits projet (RBAC)"
+    },
+    "overviewReadyTitle": "Structure prête pour les vues Liste & Kanban",
+    "overviewReadyDesc": "Vos statuts et champs personnalisés configurés ici alimenteront directement les tâches, la Vue Liste et le Kanban (Lot 1C).",
+    "statuses": {
+      "title": "Statuts personnalisés à la volée",
+      "subtitle": "Personnalisez le workflow de ce projet : noms, couleurs, catégories et ordre d'affichage.",
+      "addTitle": "Ajouter un statut",
+      "namePlaceholder": "Ex. En recette",
+      "category": "Catégorie",
+      "categories": {
+        "todo": "À faire",
+        "in_progress": "En cours",
+        "done": "Terminé"
+      },
+      "moveUp": "Monter",
+      "moveDown": "Descendre"
+    },
+    "fields": {
+      "title": "Champs personnalisés à la volée",
+      "subtitle": "Enrichissez les tâches de ce projet avec vos propres colonnes métier.",
+      "addTitle": "Ajouter un champ personnalisé",
+      "namePlaceholder": "Ex. Budget estimé, Client, Environnement...",
+      "type": "Type de champ",
+      "optionsLabel": "Options de la liste (séparées par des virgules)",
+      "optionsPlaceholder": "Ex. Web, Mobile, API",
+      "requiredLabel": "Champ obligatoire",
+      "types": {
+        "text": "Texte",
+        "number": "Nombre",
+        "date": "Date",
+        "select": "Liste déroulante",
+        "checkbox": "Case à cocher",
+        "user": "Utilisateur",
+        "url": "URL",
+        "currency": "Devise"
+      }
+    },
+    "members": {
+      "title": "Surcharge des droits sur ce projet",
+      "subtitle": "Par défaut, les membres héritent des droits de l'espace parent. Ajoutez une surcharge ici pour affiner un accès."
+    }
+  },
+  "templates": {
+    "title": "Bibliothèque de Templates",
+    "subtitle": "Créez des modèles de projets réutilisables et dupliquez-les dans n'importe quel espace avec clonage profond (statuts, champs, tâches, checklists, dépendances et décalage de dates).",
+    "createButton": "Créer un template",
+    "emptyTitle": "Aucun template créé",
+    "emptyDesc": "Créez votre premier modèle ou marquez un projet existant comme template.",
+    "cloneTitle": "Dupliquer depuis le template",
+    "cloneSubtitle": "Clonage profond des statuts, champs personnalisés, tâches, sous-tâches, checklists et dépendances.",
+    "targetSpace": "Espace cible",
+    "targetFolder": "Dossier cible (optionnel)",
+    "newProjectName": "Nom du nouveau projet",
+    "newStartDate": "Nouvelle date de début (décalage auto des dates)",
+    "cloneAction": "Créer le projet depuis le template",
+    "openTemplate": "Configurer"
+  },
+  "admin": {
+    "title": "Administration & Matrice RBAC",
+    "subtitle": "Gérez les comptes utilisateurs et contrôlez finement les droits par Espace et par Projet.",
+    "tabs": {
+      "users": "Comptes utilisateurs",
+      "rbac": "Matrice des droits (RBAC)"
+    },
+    "createUser": "Créer un utilisateur",
+    "createUserTitle": "Nouveau compte utilisateur",
+    "createUserDesc": "Le mot de passe est haché localement en Argon2id.",
+    "displayName": "Nom complet",
+    "email": "Adresse email",
+    "password": "Mot de passe initial (≥ 8 car.)",
+    "globalRole": "Rôle global",
+    "status": "Statut",
+    "active": "Actif",
+    "inactive": "Désactivé",
+    "toggleActive": "Activer / Désactiver",
+    "resetPassword": "Réinitialiser MDP",
+    "resetPasswordTitle": "Réinitialiser le mot de passe",
+    "newPassword": "Nouveau mot de passe (≥ 8 car.)",
+    "rbacSelectSpace": "Sélectionner un espace",
+    "rbacSelectProject": "Affiner sur un projet (optionnel)",
+    "rbacSpaceLevel": "Droits au niveau de l'Espace",
+    "rbacProjectLevel": "Surcharges au niveau du Projet"
   }
 }
