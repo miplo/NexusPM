@@ -1,0 +1,66 @@
+{
+  "app": {
+    "name": "NexusPM",
+    "tagline": "Modern, secure hybrid project management (Encrypted Local & Online PostgreSQL)",
+    "milestoneBadge": "Milestone 0 — Technical Foundation Ready"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "locale": {
+    "label": "Language",
+    "fr": "Français",
+    "en": "English"
+  },
+  "system": {
+    "ipcTitle": "Tauri v2 ↔ Rust IPC Bridge",
+    "ipcConnected": "Rust core connected",
+    "ipcBrowserFallback": "Browser preview mode (outside Tauri shell)",
+    "ipcChecking": "Checking Rust core...",
+    "version": "Version",
+    "platform": "Platform",
+    "defaultLocale": "Default locale",
+    "refresh": "Test IPC bridge"
+  },
+  "modes": {
+    "title": "Operating Modes",
+    "subtitle": "Two independent storage adapters sharing a unified Rust DataStore trait.",
+    "localTitle": "Local Mode (Offline)",
+    "localDesc": "AES-256 encrypted local SQLite database on disk, zero external server required.",
+    "localStatus": "Planned in Milestone 1",
+    "onlineTitle": "Online Mode (PostgreSQL)",
+    "onlineDesc": "Direct TLS-encrypted PostgreSQL connection with native LISTEN/NOTIFY realtime.",
+    "onlineStatus": "Planned in Milestone 4"
+  },
+  "designSystem": {
+    "title": "Design System Preview",
+    "subtitle": "Reusable components ready for List, Kanban, Gantt, Calendar, and Chat views.",
+    "primaryAction": "New project",
+    "secondaryAction": "Import template",
+    "ghostAction": "Settings",
+    "searchPlaceholder": "Global search (Ctrl+K)...",
+    "statusReady": "Ready",
+    "statusPlanned": "Planned",
+    "statusAlert": "High priority"
+  },
+  "modules": {
+    "title": "Modular Architecture",
+    "subtitle": "11 decoupled domain modules ready for incremental milestone delivery.",
+    "items": {
+      "launcher": "Launcher & DB Profiles",
+      "auth": "Argon2id Authentication",
+      "admin": "Administration & RBAC",
+      "spaces": "Spaces & Folders",
+      "projects": "Projects, Templates & Custom Fields",
+      "tasks": "Tasks, Checklists & Time Tracking",
+      "views": "Views (Dashboard, List, Kanban, Gantt, Calendar, MindMap, Workload)",
+      "chat": "Workspace Chat",
+      "notifications": "In-App & Windows Notifications",
+      "search": "Global Search Ctrl+K & Saved Filters",
+      "audit-export": "Audit Log & Import/Export"
+    }
+  }
+}

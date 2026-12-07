@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nexuspm-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${NEXUSPM_PG_DB:-nexuspm}
+      POSTGRES_USER: ${NEXUSPM_PG_USER:-nexuspm}
+      POSTGRES_PASSWORD: ${NEXUSPM_PG_PASSWORD:-nexuspm_dev_password}
+    ports:
+      - "${NEXUSPM_PG_PORT:-5432}:5432"
+    volumes:
+      - nexuspm_pg_data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NEXUSPM_PG_USER:-nexuspm} -d ${NEXUSPM_PG_DB:-nexuspm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  nexuspm_pg_data:

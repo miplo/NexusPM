@@ -1,0 +1,66 @@
+{
+  "app": {
+    "name": "NexusPM",
+    "tagline": "Gestion de projet moderne, sécurisée et hybride (Local chiffré & Online PostgreSQL)",
+    "milestoneBadge": "Jalon 0 — Socle Technique Opérationnel"
+  },
+  "theme": {
+    "label": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "locale": {
+    "label": "Langue",
+    "fr": "Français",
+    "en": "English"
+  },
+  "system": {
+    "ipcTitle": "Pont IPC Tauri v2 ↔ Rust",
+    "ipcConnected": "Noyau Rust connecté",
+    "ipcBrowserFallback": "Mode aperçu navigateur (hors shell Tauri)",
+    "ipcChecking": "Vérification du noyau Rust...",
+    "version": "Version",
+    "platform": "Plateforme",
+    "defaultLocale": "Langue par défaut",
+    "refresh": "Tester le pont IPC"
+  },
+  "modes": {
+    "title": "Modes de fonctionnement",
+    "subtitle": "Deux adaptateurs indépendants partageant le même trait DataStore côté Rust.",
+    "localTitle": "Mode Local (Offline)",
+    "localDesc": "Base SQLite locale chiffrée en AES-256 sur disque, sans serveur externe.",
+    "localStatus": "Prévu au Jalon 1",
+    "onlineTitle": "Mode Online (PostgreSQL)",
+    "onlineDesc": "Connexion directe chiffrée TLS à PostgreSQL avec temps réel natif LISTEN/NOTIFY.",
+    "onlineStatus": "Prévu au Jalon 4"
+  },
+  "designSystem": {
+    "title": "Aperçu du Design System",
+    "subtitle": "Composants réutilisables prêts pour les vues Liste, Kanban, Gantt, Calendrier et Chat.",
+    "primaryAction": "Nouveau projet",
+    "secondaryAction": "Importer un template",
+    "ghostAction": "Paramètres",
+    "searchPlaceholder": "Recherche globale (Ctrl+K)...",
+    "statusReady": "Opérationnel",
+    "statusPlanned": "Planifié",
+    "statusAlert": "Prioritaire"
+  },
+  "modules": {
+    "title": "Architecture Modulaire",
+    "subtitle": "11 modules métier découplés et prêts pour les livraisons incrémentales.",
+    "items": {
+      "launcher": "Lanceur & Profils BDD",
+      "auth": "Authentification Argon2id",
+      "admin": "Administration & RBAC",
+      "spaces": "Espaces & Dossiers",
+      "projects": "Projets, Templates & Champs Custom",
+      "tasks": "Tâches, Checklists & Suivi Temps",
+      "views": "Vues (Dashboard, Liste, Kanban, Gantt, Calendrier, MindMap, Charge)",
+      "chat": "Espace d'échange (Chat)",
+      "notifications": "Notifications In-App & Windows",
+      "search": "Recherche globale Ctrl+K & Filtres",
+      "audit-export": "Journal d'audit & Import/Export"
+    }
+  }
+}
