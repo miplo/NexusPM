@@ -1,6 +1,7 @@
 use super::{
     global_role_str, parse_dt_col, parse_global_role, parse_uuid_col, SqliteEncryptedStore,
 };
+use crate::domain::audit::{AuditLogEntry, AuditLogFilter};
 use crate::domain::error::{AppError, AppResult};
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use chrono::Utc;
@@ -267,5 +268,74 @@ impl SqliteEncryptedStore {
         .map_err(|e| AppError::Storage(format!("Écriture du journal d'audit échouée : {e}")))?;
         self.persist_locked(&conn)?;
         Ok(())
+    }
+
+    pub(super) fn audit_list(&self, filter: &AuditLogFilter) -> AppResult<Vec<AuditLogEntry>> {
+        let conn = self.lock_conn()?;
+        let limit = filter.limit.unwrap_or(150).min(500) as i64;
+        let entity_type = filter
+            .entity_type
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("");
+        let action_prefix = filter
+            .action_prefix
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("{s}%"))
+            .unwrap_or_default();
+        let search_pattern = filter
+            .search
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| format!("%{}%", s.to_lowercase()))
+            .unwrap_or_default();
+
+        let mut stmt = conn
+            .prepare(
+                "SELECT a.id, a.actor_id, u.display_name, u.email, a.action, a.entity_type, a.entity_id, a.before_json, a.after_json, a.created_at
+                 FROM audit_logs a
+                 LEFT JOIN users u ON u.id = a.actor_id
+                 WHERE (?1 = '' OR a.entity_type = ?1)
+                   AND (?2 = '' OR a.action LIKE ?2)
+                   AND (?3 = '' OR LOWER(a.action) LIKE ?3 OR LOWER(a.entity_id) LIKE ?3 OR LOWER(COALESCE(a.after_json, '')) LIKE ?3 OR LOWER(COALESCE(u.display_name, '')) LIKE ?3)
+                 ORDER BY a.created_at DESC
+                 LIMIT ?4",
+            )
+            .map_err(|e| AppError::Storage(format!("Lecture journal d'audit échouée : {e}")))?;
+
+        let rows = stmt
+            .query_map(
+                params![entity_type, action_prefix, search_pattern, limit],
+                |r| {
+                    let actor_str: Option<String> = r.get(1)?;
+                    let actor_id = match actor_str {
+                        Some(s) => Some(parse_uuid_col(1, &s)?),
+                        None => None,
+                    };
+                    Ok(AuditLogEntry {
+                        id: parse_uuid_col(0, &r.get::<_, String>(0)?)?,
+                        actor_id,
+                        actor_name: r.get(2)?,
+                        actor_email: r.get(3)?,
+                        action: r.get(4)?,
+                        entity_type: r.get(5)?,
+                        entity_id: r.get(6)?,
+                        before_json: r.get(7)?,
+                        after_json: r.get(8)?,
+                        created_at: parse_dt_col(9, &r.get::<_, String>(9)?)?,
+                    })
+                },
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| AppError::Storage(e.to_string()))?);
+        }
+        Ok(list)
     }
 }

@@ -2,8 +2,8 @@ use crate::domain::error::{AppError, AppResult};
 use crate::domain::rbac::{has_permission, Permission};
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDetail, TaskPriority, TaskSummary, TimeEntry,
-    UpdateTaskInput,
+    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority, TaskSummary,
+    TimeEntry, UpdateTaskInput,
 };
 use crate::domain::user::UserProfile;
 use crate::repositories::datastore::DataStore;
@@ -524,6 +524,51 @@ pub fn global_search(
         return Ok(Vec::new());
     }
     store.global_search(actor.id, actor.global_role, &query, 24)
+}
+
+pub fn list_project_dependencies(
+    store: &dyn DataStore,
+    actor: &UserProfile,
+    project_id: Uuid,
+) -> AppResult<Vec<TaskDependency>> {
+    require_project_perm(store, actor, project_id, Permission::ReadContent)?;
+    store.list_project_dependencies(project_id)
+}
+
+pub fn add_task_dependency(
+    store: &dyn DataStore,
+    actor: &UserProfile,
+    task_id: Uuid,
+    depends_on_task_id: Uuid,
+    dependency_type: Option<String>,
+) -> AppResult<TaskDependency> {
+    require_task_perm(store, actor, task_id, Permission::WriteTask)?;
+    let dep = store.add_task_dependency(
+        task_id,
+        depends_on_task_id,
+        dependency_type.as_deref().unwrap_or("finish_to_start"),
+    )?;
+    let _ = store.record_audit_log(
+        Some(actor.id),
+        "task.dependency_added",
+        "task",
+        &task_id.to_string(),
+        None,
+        Some(&format!(r#"{{"dependsOn":"{depends_on_task_id}"}}"#)),
+    );
+    Ok(dep)
+}
+
+pub fn delete_task_dependency(
+    store: &dyn DataStore,
+    actor: &UserProfile,
+    dependency_id: Uuid,
+) -> AppResult<()> {
+    let project_id = store
+        .get_dependency_project_id(dependency_id)?
+        .ok_or_else(|| AppError::NotFound("Dépendance introuvable.".into()))?;
+    require_project_perm(store, actor, project_id, Permission::WriteTask)?;
+    store.delete_task_dependency(dependency_id)
 }
 
 #[cfg(test)]

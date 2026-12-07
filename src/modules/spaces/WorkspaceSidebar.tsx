@@ -10,6 +10,7 @@ import {
   LogOut,
   Plus,
   Power,
+  ScrollText,
   Search,
   Shield,
 } from "lucide-react";
@@ -40,6 +41,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const openSpace = useWorkspaceNavStore((s) => s.openSpace);
   const openProject = useWorkspaceNavStore((s) => s.openProject);
   const openTemplates = useWorkspaceNavStore((s) => s.openTemplates);
+  const openAudit = useWorkspaceNavStore((s) => s.openAudit);
   const openAdmin = useWorkspaceNavStore((s) => s.openAdmin);
   const setCommandPaletteOpen = useWorkspaceNavStore((s) => s.setCommandPaletteOpen);
 
@@ -133,18 +135,33 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
           </button>
 
           {isGlobalAdmin ? (
-            <button
-              type="button"
-              onClick={openAdmin}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                route.kind === "admin"
-                  ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
-                  : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
-              }`}
-            >
-              <Shield className="h-4 w-4" />
-              <span>{t("workspace.nav.admin")}</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={openAudit}
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                  route.kind === "audit"
+                    ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+                    : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+                }`}
+              >
+                <ScrollText className="h-4 w-4" />
+                <span>{t("workspace.nav.audit")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={openAdmin}
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                  route.kind === "admin"
+                    ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+                    : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+                }`}
+              >
+                <Shield className="h-4 w-4" />
+                <span>{t("workspace.nav.admin")}</span>
+              </button>
+            </>
           ) : null}
 
           <div className="mt-4 flex items-center justify-between px-2">

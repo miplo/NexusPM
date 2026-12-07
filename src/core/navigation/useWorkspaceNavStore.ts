@@ -1,12 +1,21 @@
 import { create } from "zustand";
 
-export type ProjectTab = "list" | "kanban" | "statuses" | "fields" | "members";
+export type ProjectTab =
+  | "dashboard"
+  | "list"
+  | "kanban"
+  | "gantt"
+  | "calendar"
+  | "statuses"
+  | "fields"
+  | "members";
 
 export type WorkspaceRoute =
   | { kind: "home" }
   | { kind: "space"; spaceId: string }
   | { kind: "project"; projectId: string; tab: ProjectTab }
   | { kind: "templates" }
+  | { kind: "audit" }
   | { kind: "admin" };
 
 interface WorkspaceNavStore {
@@ -19,6 +28,7 @@ interface WorkspaceNavStore {
   setProjectTab: (tab: ProjectTab) => void;
   openTask: (taskId: string | null) => void;
   openTemplates: () => void;
+  openAudit: () => void;
   openAdmin: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
 }
@@ -29,7 +39,7 @@ export const useWorkspaceNavStore = create<WorkspaceNavStore>((set) => ({
   commandPaletteOpen: false,
   goHome: () => set({ route: { kind: "home" }, activeTaskId: null }),
   openSpace: (spaceId) => set({ route: { kind: "space", spaceId }, activeTaskId: null }),
-  openProject: (projectId, tab = "list", taskId = null) =>
+  openProject: (projectId, tab = "dashboard", taskId = null) =>
     set({ route: { kind: "project", projectId, tab }, activeTaskId: taskId }),
   setProjectTab: (tab) =>
     set((state) =>
@@ -37,6 +47,7 @@ export const useWorkspaceNavStore = create<WorkspaceNavStore>((set) => ({
     ),
   openTask: (taskId) => set({ activeTaskId: taskId }),
   openTemplates: () => set({ route: { kind: "templates" }, activeTaskId: null }),
+  openAudit: () => set({ route: { kind: "audit" }, activeTaskId: null }),
   openAdmin: () => set({ route: { kind: "admin" }, activeTaskId: null }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
 }));

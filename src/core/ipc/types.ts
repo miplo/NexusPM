@@ -428,3 +428,52 @@ export interface CreateSavedViewRequest {
   filtersJson: string;
   isShared: boolean;
 }
+
+export interface TaskDependency {
+  id: string;
+  taskId: string;
+  dependsOnTaskId: string;
+  dependencyType: "finish_to_start" | "blocks" | string;
+  createdAt: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  beforeJson: string | null;
+  afterJson: string | null;
+  createdAt: string;
+}
+
+export interface AuditLogFilter {
+  entityType?: string;
+  actionPrefix?: string;
+  search?: string;
+  limit?: number;
+}
+
+export interface ProjectExportBundle {
+  schemaVersion: number;
+  exportedAt: string;
+  project: Project;
+  statuses: ProjectStatus[];
+  customFields: CustomField[];
+  tasks: TaskSummary[];
+  dependencies: TaskDependency[];
+}
+
+export interface ImportedTaskRow {
+  title: string;
+  description?: string;
+  statusName?: string;
+  priority?: TaskPriority;
+  startDate?: string;
+  dueDate?: string;
+  estimatedMinutes?: number;
+  isMilestone?: boolean;
+}

@@ -1,3 +1,4 @@
+use crate::domain::audit::{AuditLogEntry, AuditLogFilter};
 use crate::domain::error::AppResult;
 use crate::domain::mode::StorageMode;
 use crate::domain::project::{
@@ -12,7 +13,8 @@ use crate::domain::space::{
 };
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDetail, TaskSummary, TimeEntry, UpdateTaskInput,
+    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskSummary, TimeEntry,
+    UpdateTaskInput,
 };
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use uuid::Uuid;
@@ -174,7 +176,19 @@ pub trait DataStore: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<GlobalSearchHit>>;
 
+    // Dépendances entre tâches (Gantt)
+    fn list_project_dependencies(&self, project_id: Uuid) -> AppResult<Vec<TaskDependency>>;
+    fn add_task_dependency(
+        &self,
+        task_id: Uuid,
+        depends_on_task_id: Uuid,
+        dependency_type: &str,
+    ) -> AppResult<TaskDependency>;
+    fn delete_task_dependency(&self, dependency_id: Uuid) -> AppResult<()>;
+    fn get_dependency_project_id(&self, dependency_id: Uuid) -> AppResult<Option<Uuid>>;
+
     // Journal d'audit
+    fn list_audit_logs(&self, filter: &AuditLogFilter) -> AppResult<Vec<AuditLogEntry>>;
     fn record_audit_log(
         &self,
         actor_id: Option<Uuid>,

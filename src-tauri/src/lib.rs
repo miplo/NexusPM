@@ -212,6 +212,13 @@ pub fn run() {
             commands::tasks::create_saved_view,
             commands::tasks::delete_saved_view,
             commands::tasks::global_search,
+            commands::tasks::list_project_dependencies,
+            commands::tasks::add_task_dependency,
+            commands::tasks::delete_task_dependency,
+            commands::audit_export::list_audit_logs,
+            commands::audit_export::export_project_json,
+            commands::audit_export::import_project_json,
+            commands::audit_export::import_tasks_batch,
         ])
         .run(tauri::generate_context!())
         .expect("Erreur critique lors du démarrage de NexusPM");

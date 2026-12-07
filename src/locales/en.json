@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "Milestone 1 — Complete"
+    "milestoneBadge": "Milestone 2 — Planning & Reporting"
   },
   "common": {
     "cancel": "Cancel",
@@ -104,6 +104,7 @@
     "nav": {
       "home": "Home",
       "templates": "Project Templates",
+      "audit": "Audit Log",
       "admin": "Admin & Permissions",
       "spaces": "Spaces",
       "newSpace": "New space",
@@ -150,8 +151,11 @@
     "templateBadge": "Template",
     "useTemplate": "Use template",
     "tabs": {
+      "dashboard": "Dashboard",
       "list": "List",
       "kanban": "Kanban",
+      "gantt": "Gantt",
+      "calendar": "Calendar",
       "statuses": "Statuses",
       "fields": "Custom Fields",
       "members": "Permissions (RBAC)"
@@ -307,5 +311,66 @@
       "project": "Project",
       "task": "Task"
     }
+  },
+  "dashboard": {
+    "progress": "Progress",
+    "overdue": "Overdue",
+    "milestones": "Milestones",
+    "timeVsEstimate": "Tracked / Estimated",
+    "byStatus": "Tasks by status",
+    "byPriority": "Tasks by priority",
+    "workloadByAssignee": "Workload by assignee (hours)",
+    "burndown": "Cumulative schedule trend",
+    "estimatedHours": "Estimated (h)",
+    "trackedHours": "Tracked (h)",
+    "planned": "Planned",
+    "completed": "Completed"
+  },
+  "gantt": {
+    "zoom": "Zoom",
+    "day": "Day",
+    "week": "Week",
+    "month": "Month",
+    "quarter": "Quarter",
+    "today": "Today",
+    "dependencies": "Dependencies",
+    "addDependency": "Link dependency",
+    "dependsOn": "Depends on",
+    "taskLabel": "Task",
+    "noDatedTasks": "Add start or due dates to tasks to schedule them on the Gantt timeline.",
+    "dragHint": "Drag any bar to shift dates or drag left/right edges to resize."
+  },
+  "calendar": {
+    "month": "Month",
+    "week": "Week",
+    "day": "Day",
+    "today": "Today",
+    "dropHint": "Drag any task onto another day to reschedule its due date.",
+    "addOnDate": "Add task on {{date}}",
+    "unscheduled": "Unscheduled"
+  },
+  "audit": {
+    "title": "Activity Audit Log",
+    "subtitle": "Immutable audit trail of business actions recorded by the Rust backend.",
+    "filterEntity": "All entities",
+    "searchPlaceholder": "Filter by action, author, ID, or payload...",
+    "date": "Date",
+    "actor": "Actor",
+    "action": "Action",
+    "entity": "Entity",
+    "details": "Details"
+  },
+  "export": {
+    "button": "Import / Export",
+    "title": "Project Import & Export",
+    "subtitle": "Export project data to CSV, Excel (.xlsx), PDF report, or JSON backup, and import tasks or backups.",
+    "exportCsv": "Export CSV",
+    "exportExcel": "Export Excel (.xlsx)",
+    "exportPdf": "PDF Report",
+    "exportJson": "JSON Backup",
+    "importCsvExcel": "Import CSV / Excel (.xlsx)",
+    "importJson": "Restore JSON Project",
+    "importSuccess": "{{count}} task(s) imported successfully.",
+    "restoreSuccess": "Project restored from JSON backup."
   }
 }

@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "Jalon 1 — Complet"
+    "milestoneBadge": "Jalon 2 — Pilotage & Reporting"
   },
   "common": {
     "cancel": "Annuler",
@@ -104,6 +104,7 @@
     "nav": {
       "home": "Accueil",
       "templates": "Templates de projets",
+      "audit": "Journal d'audit",
       "admin": "Administration & Droits",
       "spaces": "Espaces",
       "newSpace": "Nouvel espace",
@@ -150,8 +151,11 @@
     "templateBadge": "Template",
     "useTemplate": "Utiliser ce template",
     "tabs": {
+      "dashboard": "Tableau de bord",
       "list": "Liste",
       "kanban": "Kanban",
+      "gantt": "Gantt",
+      "calendar": "Calendrier",
       "statuses": "Statuts",
       "fields": "Champs custom",
       "members": "Droits (RBAC)"
@@ -307,5 +311,66 @@
       "project": "Projet",
       "task": "Tâche"
     }
+  },
+  "dashboard": {
+    "progress": "Avancement",
+    "overdue": "En retard",
+    "milestones": "Jalons",
+    "timeVsEstimate": "Passé / Estimé",
+    "byStatus": "Répartition par statut",
+    "byPriority": "Répartition par priorité",
+    "workloadByAssignee": "Charge par collaborateur (heures)",
+    "burndown": "Tendance & échéances cumulées",
+    "estimatedHours": "Estimé (h)",
+    "trackedHours": "Passé (h)",
+    "planned": "Planifiées",
+    "completed": "Terminées"
+  },
+  "gantt": {
+    "zoom": "Zoom",
+    "day": "Jour",
+    "week": "Semaine",
+    "month": "Mois",
+    "quarter": "Trimestre",
+    "today": "Aujourd'hui",
+    "dependencies": "Dépendances",
+    "addDependency": "Lier une dépendance",
+    "dependsOn": "Dépend de",
+    "taskLabel": "Tâche",
+    "noDatedTasks": "Ajoutez une date de début ou d'échéance à vos tâches pour les piloter sur la timeline Gantt.",
+    "dragHint": "Glissez une barre pour décaler ses dates ou étirez ses bords pour redimensionner."
+  },
+  "calendar": {
+    "month": "Mois",
+    "week": "Semaine",
+    "day": "Jour",
+    "today": "Aujourd'hui",
+    "dropHint": "Glissez une tâche vers un autre jour pour déplacer son échéance.",
+    "addOnDate": "Ajouter une tâche le {{date}}",
+    "unscheduled": "Sans échéance"
+  },
+  "audit": {
+    "title": "Journal d'activité (Audit Log)",
+    "subtitle": "Historique immuable des opérations métier enregistrées côté backend Rust.",
+    "filterEntity": "Toutes les entités",
+    "searchPlaceholder": "Filtrer par action, auteur, ID ou contenu...",
+    "date": "Date",
+    "actor": "Auteur",
+    "action": "Action",
+    "entity": "Entité",
+    "details": "Détails"
+  },
+  "export": {
+    "button": "Import / Export",
+    "title": "Import & Export du projet",
+    "subtitle": "Exportez vos données en CSV, Excel (.xlsx), rapport PDF ou sauvegarde JSON, et importez des tâches ou sauvegardes.",
+    "exportCsv": "Exporter CSV",
+    "exportExcel": "Exporter Excel (.xlsx)",
+    "exportPdf": "Rapport PDF",
+    "exportJson": "Sauvegarde JSON",
+    "importCsvExcel": "Importer CSV / Excel (.xlsx)",
+    "importJson": "Restaurer un projet JSON",
+    "importSuccess": "{{count}} tâche(s) importée(s) avec succès.",
+    "restoreSuccess": "Projet restauré depuis la sauvegarde JSON."
   }
 }
