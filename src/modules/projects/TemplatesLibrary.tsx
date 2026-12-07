@@ -94,7 +94,7 @@ export function TemplatesLibrary() {
       setCloneFolderId("");
       setCloneStartDate("");
       void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
-      openProject(created.id, "overview");
+      openProject(created.id, "list");
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });

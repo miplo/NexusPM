@@ -1,33 +1,48 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AddAttachmentRequest,
   AdminCreateUserRequest,
   AdminResetPasswordRequest,
   AdminUpdateUserRequest,
   AppInfo,
+  Attachment,
+  AttachmentPayload,
+  ChecklistItem,
   CloneTemplateRequest,
+  Comment,
   CreateCustomFieldRequest,
   CreateFolderRequest,
   CreateProjectRequest,
+  CreateSavedViewRequest,
   CreateSpaceRequest,
   CreateStatusRequest,
+  CreateTaskRequest,
   CustomField,
   Folder,
+  GlobalSearchHit,
   HealthStatus,
   LoginRequest,
+  MoveTaskRequest,
   Project,
   ProjectDetails,
   ProjectMember,
   ProjectStatus,
+  SavedView,
   ScopeRole,
   SessionStatus,
   SetupFirstAdminRequest,
   Space,
   SpaceMember,
   SpaceTreeNode,
+  Tag,
+  TaskDetail,
+  TaskSummary,
+  TimeEntry,
   UpdateCustomFieldRequest,
   UpdateProjectRequest,
   UpdateSpaceRequest,
   UpdateStatusRequest,
+  UpdateTaskRequest,
   UserProfile,
 } from "./types";
 
@@ -64,6 +79,13 @@ interface MockStore {
   projectMembers: ProjectMember[];
   statuses: ProjectStatus[];
   customFields: CustomField[];
+  tasks: TaskSummary[];
+  checklists: ChecklistItem[];
+  tags: Tag[];
+  comments: Comment[];
+  attachments: { meta: Attachment; dataBase64: string }[];
+  timeEntries: TimeEntry[];
+  savedViews: SavedView[];
 }
 
 const mock: MockStore = {
@@ -78,6 +100,13 @@ const mock: MockStore = {
   projectMembers: [],
   statuses: [],
   customFields: [],
+  tasks: [],
+  checklists: [],
+  tags: [],
+  comments: [],
+  attachments: [],
+  timeEntries: [],
+  savedViews: [],
 };
 
 export function resetBrowserMockSession(): void {
@@ -92,6 +121,13 @@ export function resetBrowserMockSession(): void {
   mock.projectMembers = [];
   mock.statuses = [];
   mock.customFields = [];
+  mock.tasks = [];
+  mock.checklists = [];
+  mock.tags = [];
+  mock.comments = [];
+  mock.attachments = [];
+  mock.timeEntries = [];
+  mock.savedViews = [];
 }
 
 function buildMockSession(): SessionStatus {
@@ -634,5 +670,429 @@ export const ipcClient = {
       return;
     }
     return invoke<void>("delete_custom_field", { fieldId });
+  },
+
+  // --- Tasks, Checklists, Tags, Comments, Attachments, Time, Saved Views & Ctrl+K ---
+  async listProjectTasks(projectId: string): Promise<TaskSummary[]> {
+    if (!isTauriRuntime()) {
+      return mock.tasks
+        .filter((t) => t.projectId === projectId && !t.parentTaskId)
+        .map((t) => ({
+          ...t,
+          subtaskCount: mock.tasks.filter((s) => s.parentTaskId === t.id).length,
+          checklistTotal: mock.checklists.filter((c) => c.taskId === t.id).length,
+          checklistDone: mock.checklists.filter((c) => c.taskId === t.id && c.isDone).length,
+          commentCount: mock.comments.filter((c) => c.taskId === t.id).length,
+          attachmentCount: mock.attachments.filter((a) => a.meta.taskId === t.id).length,
+          trackedSeconds: mock.timeEntries
+            .filter((te) => te.taskId === t.id)
+            .reduce((sum, te) => sum + te.durationSeconds, 0),
+          activeTimerStartedAt:
+            mock.timeEntries.find((te) => te.taskId === t.id && !te.endedAt)?.startedAt ?? null,
+        }))
+        .sort((a, b) => a.position - b.position);
+    }
+    return invoke<TaskSummary[]>("list_project_tasks", { projectId });
+  },
+
+  async getTaskDetail(taskId: string): Promise<TaskDetail> {
+    if (!isTauriRuntime()) {
+      const found = mock.tasks.find((t) => t.id === taskId);
+      if (!found) throw { code: "NOT_FOUND", message: "Tâche introuvable." };
+      const checklist = mock.checklists.filter((c) => c.taskId === taskId);
+      const comments = mock.comments.filter((c) => c.taskId === taskId);
+      const attachments = mock.attachments.filter((a) => a.meta.taskId === taskId).map((a) => a.meta);
+      const timeEntries = mock.timeEntries.filter((te) => te.taskId === taskId);
+      const subtasks = mock.tasks.filter((t) => t.parentTaskId === taskId);
+      const task: TaskSummary = {
+        ...found,
+        subtaskCount: subtasks.length,
+        checklistTotal: checklist.length,
+        checklistDone: checklist.filter((c) => c.isDone).length,
+        commentCount: comments.length,
+        attachmentCount: attachments.length,
+        trackedSeconds: timeEntries.reduce((s, te) => s + te.durationSeconds, 0),
+        activeTimerStartedAt: timeEntries.find((te) => !te.endedAt)?.startedAt ?? null,
+      };
+      return { task, subtasks, checklist, comments, attachments, timeEntries };
+    }
+    return invoke<TaskDetail>("get_task_detail", { taskId });
+  },
+
+  async createTask(request: CreateTaskRequest): Promise<TaskSummary> {
+    if (!isTauriRuntime()) {
+      const now = new Date().toISOString();
+      const defaultStatus =
+        request.statusId ??
+        mock.statuses.find((s) => s.projectId === request.projectId)?.id ??
+        nextMockId();
+      const task: TaskSummary = {
+        id: nextMockId(),
+        projectId: request.projectId,
+        parentTaskId: request.parentTaskId ?? null,
+        statusId: defaultStatus,
+        title: request.title.trim(),
+        description: request.description ?? "",
+        priority: request.priority ?? "normal",
+        assigneeId: request.assigneeId ?? null,
+        startDate: request.startDate ?? null,
+        dueDate: request.dueDate ?? null,
+        estimatedMinutes: request.estimatedMinutes ?? null,
+        position: mock.tasks.filter((t) => t.projectId === request.projectId).length,
+        isMilestone: request.isMilestone ?? false,
+        createdBy: mock.currentUser?.id ?? nextMockId(),
+        createdAt: now,
+        updatedAt: now,
+        subtaskCount: 0,
+        checklistTotal: 0,
+        checklistDone: 0,
+        commentCount: 0,
+        attachmentCount: 0,
+        trackedSeconds: 0,
+        activeTimerStartedAt: null,
+        tags: [],
+        customFieldValues: {},
+      };
+      mock.tasks.push(task);
+      return task;
+    }
+    return invoke<TaskSummary>("create_task", { request });
+  },
+
+  async updateTask(request: UpdateTaskRequest): Promise<TaskSummary> {
+    if (!isTauriRuntime()) {
+      const idx = mock.tasks.findIndex((t) => t.id === request.taskId);
+      if (idx < 0) throw { code: "NOT_FOUND", message: "Tâche introuvable." };
+      const updated = { ...mock.tasks[idx]!, ...request, updatedAt: new Date().toISOString() };
+      mock.tasks[idx] = updated;
+      return updated;
+    }
+    return invoke<TaskSummary>("update_task", { request });
+  },
+
+  async moveTask(request: MoveTaskRequest): Promise<TaskSummary> {
+    if (!isTauriRuntime()) {
+      const idx = mock.tasks.findIndex((t) => t.id === request.taskId);
+      if (idx < 0) throw { code: "NOT_FOUND", message: "Tâche introuvable." };
+      const updated = {
+        ...mock.tasks[idx]!,
+        statusId: request.statusId,
+        position: request.position,
+        updatedAt: new Date().toISOString(),
+      };
+      mock.tasks[idx] = updated;
+      return updated;
+    }
+    return invoke<TaskSummary>("move_task", { request });
+  },
+
+  async deleteTask(taskId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.tasks = mock.tasks.filter((t) => t.id !== taskId && t.parentTaskId !== taskId);
+      return;
+    }
+    return invoke<void>("delete_task", { taskId });
+  },
+
+  async addChecklistItem(taskId: string, title: string): Promise<ChecklistItem> {
+    if (!isTauriRuntime()) {
+      const item: ChecklistItem = {
+        id: nextMockId(),
+        taskId,
+        title: title.trim(),
+        isDone: false,
+        position: mock.checklists.filter((c) => c.taskId === taskId).length,
+        createdAt: new Date().toISOString(),
+      };
+      mock.checklists.push(item);
+      return item;
+    }
+    return invoke<ChecklistItem>("add_checklist_item", { taskId, title });
+  },
+
+  async toggleChecklistItem(itemId: string, isDone: boolean): Promise<ChecklistItem> {
+    if (!isTauriRuntime()) {
+      const item = mock.checklists.find((c) => c.id === itemId);
+      if (!item) throw { code: "NOT_FOUND", message: "Checklist introuvable." };
+      item.isDone = isDone;
+      return { ...item };
+    }
+    return invoke<ChecklistItem>("toggle_checklist_item", { itemId, isDone });
+  },
+
+  async deleteChecklistItem(itemId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.checklists = mock.checklists.filter((c) => c.id !== itemId);
+      return;
+    }
+    return invoke<void>("delete_checklist_item", { itemId });
+  },
+
+  async listSpaceTags(spaceId: string): Promise<Tag[]> {
+    if (!isTauriRuntime()) return mock.tags.filter((t) => t.spaceId === spaceId);
+    return invoke<Tag[]>("list_space_tags", { spaceId });
+  },
+
+  async createTag(spaceId: string, name: string, color: string): Promise<Tag> {
+    if (!isTauriRuntime()) {
+      const tag: Tag = { id: nextMockId(), spaceId, name: name.trim(), color };
+      mock.tags.push(tag);
+      return tag;
+    }
+    return invoke<Tag>("create_tag", { spaceId, name, color });
+  },
+
+  async attachTag(taskId: string, tagId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      const task = mock.tasks.find((t) => t.id === taskId);
+      const tag = mock.tags.find((t) => t.id === tagId);
+      if (task && tag && !task.tags.some((x) => x.id === tagId)) {
+        task.tags = [...task.tags, tag];
+      }
+      return;
+    }
+    return invoke<void>("attach_tag", { taskId, tagId });
+  },
+
+  async detachTag(taskId: string, tagId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      const task = mock.tasks.find((t) => t.id === taskId);
+      if (task) task.tags = task.tags.filter((x) => x.id !== tagId);
+      return;
+    }
+    return invoke<void>("detach_tag", { taskId, tagId });
+  },
+
+  async setCustomFieldValue(
+    taskId: string,
+    customFieldId: string,
+    value: unknown | null,
+  ): Promise<void> {
+    if (!isTauriRuntime()) {
+      const task = mock.tasks.find((t) => t.id === taskId);
+      if (task) {
+        if (value === null || value === undefined || value === "") {
+          const copy = { ...task.customFieldValues };
+          delete copy[customFieldId];
+          task.customFieldValues = copy;
+        } else {
+          task.customFieldValues = { ...task.customFieldValues, [customFieldId]: value };
+        }
+      }
+      return;
+    }
+    return invoke<void>("set_custom_field_value", { taskId, customFieldId, value });
+  },
+
+  async addComment(taskId: string, bodyMd: string): Promise<Comment> {
+    if (!isTauriRuntime()) {
+      const now = new Date().toISOString();
+      const comment: Comment = {
+        id: nextMockId(),
+        taskId,
+        authorId: mock.currentUser?.id ?? nextMockId(),
+        authorName: mock.currentUser?.displayName ?? "Utilisateur",
+        authorColor: mock.currentUser?.avatarColor ?? "#6366F1",
+        bodyMd: bodyMd.trim(),
+        mentions: bodyMd
+          .split(/\s+/)
+          .filter((w) => w.startsWith("@"))
+          .map((w) => w.slice(1)),
+        createdAt: now,
+        updatedAt: now,
+      };
+      mock.comments.push(comment);
+      return comment;
+    }
+    return invoke<Comment>("add_comment", { taskId, bodyMd });
+  },
+
+  async deleteComment(commentId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.comments = mock.comments.filter((c) => c.id !== commentId);
+      return;
+    }
+    return invoke<void>("delete_comment", { commentId });
+  },
+
+  async addAttachment(request: AddAttachmentRequest): Promise<Attachment> {
+    if (!isTauriRuntime()) {
+      const meta: Attachment = {
+        id: nextMockId(),
+        taskId: request.taskId,
+        uploaderId: mock.currentUser?.id ?? nextMockId(),
+        fileName: request.fileName,
+        mimeType: request.mimeType,
+        sizeBytes: Math.floor((request.dataBase64.length * 3) / 4),
+        createdAt: new Date().toISOString(),
+      };
+      mock.attachments.push({ meta, dataBase64: request.dataBase64 });
+      return meta;
+    }
+    return invoke<Attachment>("add_attachment", { request });
+  },
+
+  async readAttachment(attachmentId: string): Promise<AttachmentPayload> {
+    if (!isTauriRuntime()) {
+      const found = mock.attachments.find((a) => a.meta.id === attachmentId);
+      if (!found) throw { code: "NOT_FOUND", message: "Pièce jointe introuvable." };
+      return {
+        fileName: found.meta.fileName,
+        mimeType: found.meta.mimeType,
+        dataBase64: found.dataBase64,
+      };
+    }
+    return invoke<AttachmentPayload>("read_attachment", { attachmentId });
+  },
+
+  async deleteAttachment(attachmentId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.attachments = mock.attachments.filter((a) => a.meta.id !== attachmentId);
+      return;
+    }
+    return invoke<void>("delete_attachment", { attachmentId });
+  },
+
+  async startTimer(taskId: string, note?: string): Promise<TimeEntry> {
+    if (!isTauriRuntime()) {
+      const now = new Date().toISOString();
+      const entry: TimeEntry = {
+        id: nextMockId(),
+        taskId,
+        userId: mock.currentUser?.id ?? nextMockId(),
+        userName: mock.currentUser?.displayName ?? "Utilisateur",
+        startedAt: now,
+        endedAt: null,
+        durationSeconds: 0,
+        note: note ?? "",
+        createdAt: now,
+      };
+      mock.timeEntries.unshift(entry);
+      return entry;
+    }
+    return invoke<TimeEntry>("start_timer", { taskId, note: note ?? null });
+  },
+
+  async stopTimer(taskId: string): Promise<TimeEntry | null> {
+    if (!isTauriRuntime()) {
+      const active = mock.timeEntries.find((te) => te.taskId === taskId && !te.endedAt);
+      if (!active) return null;
+      active.endedAt = new Date().toISOString();
+      active.durationSeconds = Math.max(
+        1,
+        Math.round((Date.now() - Date.parse(active.startedAt)) / 1000),
+      );
+      return { ...active };
+    }
+    return invoke<TimeEntry | null>("stop_timer", { taskId });
+  },
+
+  async addManualTime(taskId: string, durationMinutes: number, note?: string): Promise<TimeEntry> {
+    if (!isTauriRuntime()) {
+      const now = new Date().toISOString();
+      const entry: TimeEntry = {
+        id: nextMockId(),
+        taskId,
+        userId: mock.currentUser?.id ?? nextMockId(),
+        userName: mock.currentUser?.displayName ?? "Utilisateur",
+        startedAt: now,
+        endedAt: now,
+        durationSeconds: durationMinutes * 60,
+        note: note ?? "",
+        createdAt: now,
+      };
+      mock.timeEntries.unshift(entry);
+      return entry;
+    }
+    return invoke<TimeEntry>("add_manual_time", { taskId, durationMinutes, note: note ?? null });
+  },
+
+  async deleteTimeEntry(entryId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.timeEntries = mock.timeEntries.filter((te) => te.id !== entryId);
+      return;
+    }
+    return invoke<void>("delete_time_entry", { entryId });
+  },
+
+  async listSavedViews(projectId: string): Promise<SavedView[]> {
+    if (!isTauriRuntime()) return mock.savedViews.filter((v) => v.projectId === projectId);
+    return invoke<SavedView[]>("list_saved_views", { projectId });
+  },
+
+  async createSavedView(request: CreateSavedViewRequest): Promise<SavedView> {
+    if (!isTauriRuntime()) {
+      const view: SavedView = {
+        id: nextMockId(),
+        projectId: request.projectId,
+        userId: mock.currentUser?.id ?? nextMockId(),
+        name: request.name.trim(),
+        viewType: request.viewType,
+        filtersJson: request.filtersJson,
+        isShared: request.isShared,
+        createdAt: new Date().toISOString(),
+      };
+      mock.savedViews.unshift(view);
+      return view;
+    }
+    return invoke<SavedView>("create_saved_view", { request });
+  },
+
+  async deleteSavedView(viewId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.savedViews = mock.savedViews.filter((v) => v.id !== viewId);
+      return;
+    }
+    return invoke<void>("delete_saved_view", { viewId });
+  },
+
+  async globalSearch(query: string): Promise<GlobalSearchHit[]> {
+    if (!isTauriRuntime()) {
+      const q = query.trim().toLowerCase();
+      if (!q) return [];
+      const hits: GlobalSearchHit[] = [];
+      for (const s of mock.spaces) {
+        if (s.name.toLowerCase().includes(q)) {
+          hits.push({
+            entityType: "space",
+            id: s.id,
+            title: s.name,
+            subtitle: s.description,
+            spaceId: s.id,
+            projectId: null,
+            color: s.color,
+          });
+        }
+      }
+      for (const p of mock.projects) {
+        if (p.name.toLowerCase().includes(q)) {
+          hits.push({
+            entityType: "project",
+            id: p.id,
+            title: p.name,
+            subtitle: mock.spaces.find((s) => s.id === p.spaceId)?.name ?? "",
+            spaceId: p.spaceId,
+            projectId: p.id,
+            color: p.color,
+          });
+        }
+      }
+      for (const t of mock.tasks) {
+        if (t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)) {
+          const p = mock.projects.find((x) => x.id === t.projectId);
+          hits.push({
+            entityType: "task",
+            id: t.id,
+            title: t.title,
+            subtitle: p?.name ?? "",
+            spaceId: p?.spaceId ?? nextMockId(),
+            projectId: t.projectId,
+            color: mock.statuses.find((st) => st.id === t.statusId)?.color ?? "#6366F1",
+          });
+        }
+      }
+      return hits;
+    }
+    return invoke<GlobalSearchHit[]>("global_search", { query });
   },
 };

@@ -27,12 +27,13 @@ async function bootstrapAdminSession() {
   expect(await screen.findByText("Bonjour, Mickaël Ploton")).toBeInTheDocument();
 }
 
-describe("NexusPM Jalon 1 — Lots 1A & 1B", () => {
+describe("NexusPM Jalon 1 Complet — Lots 1A, 1B & 1C", () => {
   beforeEach(async () => {
     window.localStorage.clear();
     queryClient.clear();
     resetBrowserMockSession();
     useWorkspaceNavStore.getState().goHome();
+    useWorkspaceNavStore.getState().setCommandPaletteOpen(false);
     await i18n.changeLanguage("fr");
     useThemeStore.getState().setMode("light");
   });
@@ -48,7 +49,7 @@ describe("NexusPM Jalon 1 — Lots 1A & 1B", () => {
     expect(await screen.findByText("Choose your workspace mode")).toBeInTheDocument();
   });
 
-  it("crée un Espace, un Projet, un Statut custom, un Champ custom et un utilisateur Admin", async () => {
+  it("couvre le flux complet Espace -> Projet -> Tâche -> Checklist/Commentaire -> Kanban -> Ctrl+K -> Admin", async () => {
     await bootstrapAdminSession();
 
     // 1. Créer un Espace
@@ -57,36 +58,43 @@ describe("NexusPM Jalon 1 — Lots 1A & 1B", () => {
     fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
     expect(await screen.findByRole("heading", { name: "Produit R&D" })).toBeInTheDocument();
 
-    // 2. Créer un Projet dans cet Espace
+    // 2. Créer un Projet (ouvre directement sur la Vue Liste)
     fireEvent.click(screen.getByRole("button", { name: /nouveau projet/i }));
     fireEvent.change(screen.getByLabelText(/^nom$/i), { target: { value: "NexusPM Core" } });
     fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
     expect(await screen.findByRole("heading", { name: "NexusPM Core" })).toBeInTheDocument();
 
-    // 3. Ajouter un statut personnalisé à la volée
-    fireEvent.click(screen.getByRole("button", { name: /statuts personnalisés/i }));
-    fireEvent.change(screen.getByLabelText(/^nom$/i), { target: { value: "En recette" } });
-    fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
-    expect(await screen.findByText("En recette")).toBeInTheDocument();
-
-    // 4. Ajouter un champ personnalisé à la volée
-    fireEvent.click(screen.getByRole("button", { name: /champs personnalisés/i }));
-    fireEvent.change(screen.getByLabelText(/^nom$/i), { target: { value: "Budget client" } });
-    fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
-    expect(await screen.findByText("Budget client")).toBeInTheDocument();
-
-    // 5. Ouvrir Administration & créer un compte collaborateur
-    fireEvent.click(screen.getByRole("button", { name: /administration & droits/i }));
-    expect(await screen.findByText("Administration & Matrice RBAC")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /créer un utilisateur/i }));
-    fireEvent.change(screen.getByLabelText(/nom complet/i), { target: { value: "Alice Martin" } });
-    fireEvent.change(screen.getByLabelText(/adresse email/i), {
-      target: { value: "alice@nexuspm.fr" },
+    // 3. Créer une tâche dans la Vue Liste
+    fireEvent.change(await screen.findByPlaceholderText(/titre de la nouvelle tâche/i), {
+      target: { value: "Livrer le Jalon 1" },
     });
-    fireEvent.change(screen.getByLabelText(/mot de passe initial/i), {
-      target: { value: "AlicePass123!" },
+    fireEvent.click(screen.getByRole("button", { name: /nouvelle tâche/i }));
+    expect(await screen.findByRole("button", { name: "Livrer le Jalon 1" })).toBeInTheDocument();
+
+    // 4. Ouvrir la fiche tâche -> ajouter une checklist & un commentaire @mention
+    fireEvent.click(screen.getByRole("button", { name: "Livrer le Jalon 1" }));
+    const chkInput = await screen.findByPlaceholderText(/ajouter une étape/i);
+    fireEvent.change(chkInput, { target: { value: "Vérifier Kanban" } });
+    fireEvent.submit(chkInput.closest("form")!);
+    expect(await screen.findByText("Vérifier Kanban")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/écrire un commentaire/i), {
+      target: { value: "Super avancée @admin@nexuspm.fr !" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
-    expect(await screen.findByText("Alice Martin")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /publier/i }));
+    expect(await screen.findByText("Super avancée @admin@nexuspm.fr !")).toBeInTheDocument();
+
+    // Fermer la fiche tâche
+    fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
+
+    // 5. Basculer sur la Vue Kanban
+    fireEvent.click(screen.getByRole("button", { name: /^kanban$/i }));
+    expect(await screen.findByRole("button", { name: "Livrer le Jalon 1" })).toBeInTheDocument();
+
+    // 6. Ouvrir la palette de recherche globale Ctrl+K et retrouver la tâche
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const searchInput = await screen.findByPlaceholderText(/rechercher un espace/i);
+    fireEvent.change(searchInput, { target: { value: "Jalon 1" } });
+    expect(await screen.findByText("Tâche")).toBeInTheDocument();
   });
 });

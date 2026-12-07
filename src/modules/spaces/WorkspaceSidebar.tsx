@@ -41,6 +41,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const openProject = useWorkspaceNavStore((s) => s.openProject);
   const openTemplates = useWorkspaceNavStore((s) => s.openTemplates);
   const openAdmin = useWorkspaceNavStore((s) => s.openAdmin);
+  const setCommandPaletteOpen = useWorkspaceNavStore((s) => s.setCommandPaletteOpen);
 
   const [collapsedSpaces, setCollapsedSpaces] = useState<Record<string, boolean>>({});
   const [spaceModalOpen, setSpaceModalOpen] = useState(false);
@@ -91,8 +92,8 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
         <div className="p-3 pb-2">
           <button
             type="button"
-            disabled
-            className="flex w-full items-center justify-between rounded-lg border border-border-default bg-bg-primary px-3 py-1.5 text-xs text-text-muted opacity-75"
+            onClick={() => setCommandPaletteOpen(true)}
+            className="flex w-full items-center justify-between rounded-lg border border-border-default bg-bg-primary px-3 py-1.5 text-xs text-text-secondary transition-colors hover:border-brand-500/50 hover:text-text-primary cursor-pointer"
           >
             <span className="flex items-center gap-2">
               <Search className="h-3.5 w-3.5" />

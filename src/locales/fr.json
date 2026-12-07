@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "Jalon 1 — Lot 1B"
+    "milestoneBadge": "Jalon 1 — Complet"
   },
   "common": {
     "cancel": "Annuler",
@@ -150,10 +150,11 @@
     "templateBadge": "Template",
     "useTemplate": "Utiliser ce template",
     "tabs": {
-      "overview": "Vue d'ensemble",
-      "statuses": "Statuts personnalisés",
-      "fields": "Champs personnalisés",
-      "members": "Droits projet (RBAC)"
+      "list": "Liste",
+      "kanban": "Kanban",
+      "statuses": "Statuts",
+      "fields": "Champs custom",
+      "members": "Droits (RBAC)"
     },
     "overviewReadyTitle": "Structure prête pour les vues Liste & Kanban",
     "overviewReadyDesc": "Vos statuts et champs personnalisés configurés ici alimenteront directement les tâches, la Vue Liste et le Kanban (Lot 1C).",
@@ -236,5 +237,75 @@
     "rbacSelectProject": "Affiner sur un projet (optionnel)",
     "rbacSpaceLevel": "Droits au niveau de l'Espace",
     "rbacProjectLevel": "Surcharges au niveau du Projet"
+  },
+  "tasks": {
+    "newTask": "Nouvelle tâche",
+    "quickAddPlaceholder": "Titre de la nouvelle tâche...",
+    "title": "Titre",
+    "description": "Description (Markdown)",
+    "descriptionPlaceholder": "Décrivez l'objectif, les critères d'acceptation...",
+    "status": "Statut",
+    "priority": "Priorité",
+    "priorities": {
+      "urgent": "Urgente",
+      "high": "Haute",
+      "normal": "Normale",
+      "low": "Basse"
+    },
+    "assignee": "Assigné à",
+    "unassigned": "Non assigné",
+    "startDate": "Début",
+    "dueDate": "Échéance",
+    "estimatedMinutes": "Estimation (min)",
+    "milestone": "Jalon (Milestone)",
+    "tags": "Tags",
+    "addTagPlaceholder": "Nouveau tag...",
+    "customFields": "Champs personnalisés",
+    "subtasks": "Sous-tâches",
+    "addSubtaskPlaceholder": "Ajouter une sous-tâche...",
+    "checklist": "Checklist",
+    "addChecklistPlaceholder": "Ajouter une étape...",
+    "timeTracking": "Suivi du temps",
+    "startTimer": "Démarrer chrono",
+    "stopTimer": "Arrêter chrono",
+    "manualMinutes": "Minutes",
+    "manualNote": "Note (optionnel)",
+    "addTime": "Ajouter",
+    "attachments": "Pièces jointes (chiffrées AES-256)",
+    "uploadAttachment": "Ajouter un fichier",
+    "downloadAttachment": "Télécharger",
+    "comments": "Commentaires & @mentions",
+    "commentPlaceholder": "Écrire un commentaire... utilisez @nom pour mentionner",
+    "postComment": "Publier",
+    "noTasks": "Aucune tâche dans ce projet pour le moment.",
+    "groupBy": "Grouper par",
+    "groupStatus": "Statut",
+    "groupPriority": "Priorité",
+    "groupNone": "Aucun",
+    "sortBy": "Trier par",
+    "sortPosition": "Ordre manuel",
+    "sortDueDate": "Échéance",
+    "sortPriority": "Priorité",
+    "sortTitle": "Titre",
+    "filterSearch": "Filtrer les tâches...",
+    "allStatuses": "Tous les statuts",
+    "allPriorities": "Toutes les priorités",
+    "allAssignees": "Tous les assignés",
+    "allTags": "Tous les tags",
+    "resetFilters": "Réinitialiser",
+    "saveView": "Sauvegarder la vue",
+    "savedViews": "Vues sauvegardées",
+    "savedViewName": "Nom de la vue filtrée",
+    "shareView": "Partager avec l'équipe du projet"
+  },
+  "search": {
+    "placeholder": "Rechercher un espace, un projet ou une tâche...",
+    "emptyPrompt": "Tapez pour rechercher dans tous vos espaces, projets et tâches accessibles.",
+    "noResults": "Aucun résultat trouvé.",
+    "types": {
+      "space": "Espace",
+      "project": "Projet",
+      "task": "Tâche"
+    }
   }
 }
