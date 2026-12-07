@@ -23,6 +23,14 @@ thiserror = "2"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 tokio = { version = "1", features = ["sync", "time"] }
+rusqlite = { version = "0.34", features = ["bundled", "serialize"] }
+aes-gcm = "0.10"
+argon2 = "0.5"
+keyring = { version = "3", features = ["windows-native"] }
+base64 = "0.22"
+directories = "6"
+zeroize = "1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tempfile = "3"

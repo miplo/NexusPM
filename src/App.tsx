@@ -1,8 +1,34 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { queryClient } from "@core/query/queryClient";
+import { useSessionStore } from "@core/session/useSessionStore";
 import { useThemeStore } from "@core/theme/useThemeStore";
-import { FoundationView } from "@modules/launcher";
+import { FirstAdminWizard, LoginScreen } from "@modules/auth";
+import { LauncherScreen } from "@modules/launcher";
+import { WorkspaceShell } from "@modules/spaces";
+
+function AppRouter() {
+  const status = useSessionStore((s) => s.status);
+  const refresh = useSessionStore((s) => s.refresh);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  if (!status || !status.connected) {
+    return <LauncherScreen />;
+  }
+
+  if (status.needsInitialSetup) {
+    return <FirstAdminWizard />;
+  }
+
+  if (!status.currentUser) {
+    return <LoginScreen />;
+  }
+
+  return <WorkspaceShell />;
+}
 
 export function App() {
   const initTheme = useThemeStore((s) => s.initTheme);
@@ -13,7 +39,7 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <FoundationView />
+      <AppRouter />
     </QueryClientProvider>
   );
 }

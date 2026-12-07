@@ -1,8 +1,8 @@
 {
   "app": {
     "name": "NexusPM",
-    "tagline": "Gestion de projet moderne, sécurisée et hybride (Local chiffré & Online PostgreSQL)",
-    "milestoneBadge": "Jalon 0 — Socle Technique Opérationnel"
+    "tagline": "Gestion de projet moderne, sécurisée et hybride",
+    "milestoneBadge": "Jalon 1 — Lot 1A"
   },
   "theme": {
     "label": "Thème",
@@ -15,52 +15,86 @@
     "fr": "Français",
     "en": "English"
   },
-  "system": {
-    "ipcTitle": "Pont IPC Tauri v2 ↔ Rust",
-    "ipcConnected": "Noyau Rust connecté",
-    "ipcBrowserFallback": "Mode aperçu navigateur (hors shell Tauri)",
-    "ipcChecking": "Vérification du noyau Rust...",
-    "version": "Version",
-    "platform": "Plateforme",
-    "defaultLocale": "Langue par défaut",
-    "refresh": "Tester le pont IPC"
-  },
-  "modes": {
-    "title": "Modes de fonctionnement",
-    "subtitle": "Deux adaptateurs indépendants partageant le même trait DataStore côté Rust.",
-    "localTitle": "Mode Local (Offline)",
-    "localDesc": "Base SQLite locale chiffrée en AES-256 sur disque, sans serveur externe.",
-    "localStatus": "Prévu au Jalon 1",
-    "onlineTitle": "Mode Online (PostgreSQL)",
-    "onlineDesc": "Connexion directe chiffrée TLS à PostgreSQL avec temps réel natif LISTEN/NOTIFY.",
-    "onlineStatus": "Prévu au Jalon 4"
-  },
-  "designSystem": {
-    "title": "Aperçu du Design System",
-    "subtitle": "Composants réutilisables prêts pour les vues Liste, Kanban, Gantt, Calendrier et Chat.",
-    "primaryAction": "Nouveau projet",
-    "secondaryAction": "Importer un template",
-    "ghostAction": "Paramètres",
-    "searchPlaceholder": "Recherche globale (Ctrl+K)...",
-    "statusReady": "Opérationnel",
-    "statusPlanned": "Planifié",
-    "statusAlert": "Prioritaire"
-  },
-  "modules": {
-    "title": "Architecture Modulaire",
-    "subtitle": "11 modules métier découplés et prêts pour les livraisons incrémentales.",
-    "items": {
-      "launcher": "Lanceur & Profils BDD",
-      "auth": "Authentification Argon2id",
-      "admin": "Administration & RBAC",
-      "spaces": "Espaces & Dossiers",
-      "projects": "Projets, Templates & Champs Custom",
-      "tasks": "Tâches, Checklists & Suivi Temps",
-      "views": "Vues (Dashboard, Liste, Kanban, Gantt, Calendrier, MindMap, Charge)",
-      "chat": "Espace d'échange (Chat)",
-      "notifications": "Notifications In-App & Windows",
-      "search": "Recherche globale Ctrl+K & Filtres",
-      "audit-export": "Journal d'audit & Import/Export"
+  "launcher": {
+    "title": "Choisissez votre mode de travail",
+    "subtitle": "NexusPM fonctionne en mode local chiffré hors ligne ou connecté directement à une base PostgreSQL.",
+    "local": {
+      "title": "Mode Local (Offline)",
+      "badgeReady": "AES-256-GCM",
+      "description": "Base SQLite locale chiffrée AES-256-GCM sur disque, clé maître protégée par le Gestionnaire d'identifiants Windows.",
+      "vaultExists": "Coffre chiffré détecté",
+      "vaultNew": "Nouveau coffre chiffré à initialiser",
+      "vaultPathLabel": "Emplacement du coffre",
+      "customPathToggle": "Personnaliser le chemin du fichier",
+      "customPathPlaceholder": "Laisser vide pour l'emplacement Windows par défaut",
+      "openAction": "Ouvrir le coffre local",
+      "createAction": "Initialiser le mode Local",
+      "connecting": "Ouverture du coffre chiffré..."
+    },
+    "online": {
+      "title": "Mode Online (PostgreSQL)",
+      "badgePlanned": "Jalon 4",
+      "description": "Connexion directe chiffrée TLS à PostgreSQL avec temps réel natif LISTEN/NOTIFY (chat & notifications sans serveur intermédiaire).",
+      "comingSoon": "L'adaptateur PostgreSQL sera activé au Jalon 4 sur le même trait DataStore.",
+      "action": "Bientôt disponible (Jalon 4)"
     }
+  },
+  "auth": {
+    "backToLauncher": "Changer de mode",
+    "adminNotice": "Les comptes utilisateurs sont créés exclusivement par un Administrateur.",
+    "securityBadge": "Mots de passe hachés Argon2id",
+    "setup": {
+      "badge": "Premier démarrage",
+      "title": "Créer le compte Administrateur",
+      "subtitle": "Votre coffre local chiffré est prêt. Créez le premier compte Administrateur global pour sécuriser NexusPM.",
+      "displayName": "Nom complet",
+      "displayNamePlaceholder": "Ex. Mickaël Ploton",
+      "email": "Adresse email",
+      "emailPlaceholder": "admin@entreprise.fr",
+      "password": "Mot de passe (8 caractères minimum)",
+      "passwordPlaceholder": "••••••••••••",
+      "confirmPassword": "Confirmer le mot de passe",
+      "submit": "Créer l'Administrateur et entrer",
+      "submitting": "Chiffrement et création...",
+      "passwordMismatch": "Les mots de passe ne correspondent pas.",
+      "passwordTooShort": "Le mot de passe doit contenir au moins 8 caractères."
+    },
+    "login": {
+      "badge": "Connexion sécurisée",
+      "title": "Connexion à NexusPM",
+      "subtitle": "Saisissez vos identifiants pour accéder à votre espace de travail.",
+      "email": "Adresse email",
+      "emailPlaceholder": "utilisateur@entreprise.fr",
+      "password": "Mot de passe",
+      "passwordPlaceholder": "••••••••••••",
+      "submit": "Se connecter",
+      "submitting": "Vérification Argon2id..."
+    }
+  },
+  "workspace": {
+    "roleAdmin": "Administrateur",
+    "roleMember": "Membre",
+    "modeLocal": "Local AES-256",
+    "modeOnline": "Online PostgreSQL",
+    "logout": "Déconnexion",
+    "switchMode": "Launcher",
+    "searchShortcut": "Recherche globale...",
+    "nav": {
+      "home": "Accueil",
+      "spaces": "Espaces & Projets",
+      "admin": "Administration & Droits",
+      "soon": "Lot 1B"
+    },
+    "welcome": "Bonjour, {{name}}",
+    "welcomeSubtitle": "Votre session sécurisée est active. Le socle de chiffrement et d'authentification est opérationnel.",
+    "securityCardTitle": "Sécurité active de la session",
+    "securityVaultLabel": "Coffre actif",
+    "securityCipher": "AES-256-GCM + Windows Credential Manager",
+    "securityAuth": "Argon2id + Contrôle RBAC côté Rust",
+    "nextStepsTitle": "Prochains lots du Jalon 1",
+    "lot1bTitle": "Lot 1B — Administration, Espaces, Projets & Templates",
+    "lot1bDesc": "Gestion des utilisateurs, matrice RBAC par Espace/Projet, dossiers, templates clonables, statuts & champs personnalisés.",
+    "lot1cTitle": "Lot 1C — Tâches, Vues Liste/Kanban & Ctrl+K",
+    "lot1cDesc": "Sous-tâches, checklists, commentaires @mentions, pièces jointes, chronomètre, Vue Liste, Vue Kanban drag & drop et filtres sauvegardés."
   }
 }
