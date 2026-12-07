@@ -1,6 +1,6 @@
 # NexusPM
 
-Application bureautique Windows (`.exe`) de gestion de projet inspirée de ClickUp, bâtie sur **Tauri v2**, **Rust**, **React 19**, **TypeScript** et **Tailwind CSS v4**.
+Application bureautique Windows (`.exe`) de gestion de projet inspirée des applications modernes et récentes de gestion de projet, bâtie sur **Tauri v2**, **Rust**, **React 19**, **TypeScript** et **Tailwind CSS v4**.
 
 ## Architecture
 
