@@ -10,15 +10,7 @@ import { AuditLogView } from "@modules/audit-export";
 import { NotificationCenter } from "@modules/notifications";
 import { ProjectWorkspaceView, TemplatesLibrary } from "@modules/projects";
 import { CommandPalette } from "@modules/search";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  LocaleToggle,
-  ThemeToggle,
-} from "@shared/index";
+import { Card, CardContent, LocaleToggle, ThemeToggle } from "@shared/index";
 import { SpaceOverviewView } from "./SpaceOverviewView";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 
@@ -56,8 +48,8 @@ export function WorkspaceShell() {
     <div className="flex h-full bg-bg-primary text-text-primary transition-colors">
       <WorkspaceSidebar tree={tree} />
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-auto">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-border-default bg-bg-elevated/85 px-6 py-3 backdrop-blur-md">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="z-10 flex shrink-0 items-center justify-between gap-4 border-b border-border-default bg-bg-elevated/85 px-6 py-3 backdrop-blur-md">
           <div>
             <h1 className="text-base font-bold tracking-tight">
               {t("workspace.welcome", { name: user.displayName })}
@@ -81,7 +73,7 @@ export function WorkspaceShell() {
           </div>
         </header>
 
-        <div className="flex-1">
+        <div className="flex-1 overflow-auto">
           {route.kind === "admin" && user.globalRole === "ADMIN" ? (
             <AdminPanel />
           ) : route.kind === "audit" && user.globalRole === "ADMIN" ? (
@@ -138,64 +130,70 @@ export function WorkspaceShell() {
 
               {tree.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {tree.map((node) => (
-                    <button
-                      key={node.space.id}
-                      type="button"
-                      onClick={() => openSpace(node.space.id)}
-                      className="flex items-center justify-between rounded-xl border border-border-default bg-bg-elevated p-4 text-left transition-colors hover:border-brand-500/50 cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className="h-3.5 w-3.5 rounded-sm"
-                          style={{ backgroundColor: node.space.color }}
-                        />
-                        <div>
-                          <p className="text-sm font-semibold">{node.space.name}</p>
-                          <p className="text-xs text-text-muted">
-                            {node.projects.length} {t("spaces.projectsTitle").toLowerCase()}
-                          </p>
+                  {tree.map((node) => {
+                    const activeCount = node.projects.filter((p) => !p.isTemplate).length;
+                    const tplCount = node.projects.filter((p) => p.isTemplate).length;
+                    return (
+                      <button
+                        key={node.space.id}
+                        type="button"
+                        onClick={() => openSpace(node.space.id)}
+                        className="flex items-center justify-between rounded-xl border border-border-default bg-bg-elevated p-4 text-left transition-colors hover:border-brand-500/50 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="h-3.5 w-3.5 rounded-sm"
+                            style={{ backgroundColor: node.space.color }}
+                          />
+                          <div>
+                            <p className="text-sm font-semibold">{node.space.name}</p>
+                            <p className="text-xs text-text-muted">
+                              {t("workspace.spaceActiveProjectsCount", { count: activeCount })}
+                              {tplCount > 0
+                                ? ` · ${t("workspace.spaceTemplatesCount", { count: tplCount })}`
+                                : ""}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
               ) : null}
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <ShieldCheck className="h-4 w-4 text-status-success" />
-                    {t("workspace.securityCardTitle")}
-                  </CardTitle>
-                  <CardDescription>{user.email}</CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-3 md:grid-cols-3">
-                  <div className="rounded-lg border border-border-default bg-bg-primary p-3">
-                    <p className="text-xs text-text-muted">{t("workspace.securityVaultLabel")}</p>
-                    <p className="mt-1 break-all font-mono text-[11px] font-medium">
-                      {status?.storageLabel ?? "—"}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-border-default bg-bg-primary p-3">
-                    <p className="text-xs text-text-muted">Chiffrement</p>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-status-success" />
-                      {t("workspace.securityCipher")}
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-border-default bg-bg-primary p-3">
-                    <p className="text-xs text-text-muted">Authentification</p>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-status-success" />
-                      {t("workspace.securityAuth")}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
             </main>
           )}
         </div>
+
+        {/* Barre compacte de sécurité active alignée en bas de l'écran */}
+        <footer
+          aria-label={t("workspace.securityCardTitle")}
+          className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border-default bg-bg-elevated/90 px-4 py-2 text-[11px] text-text-secondary"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-status-success" />
+            <span className="font-semibold text-text-primary">
+              {t("workspace.securityCardTitle")}
+            </span>
+            <span className="text-text-muted">({user.email})</span>
+          </div>
+
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-4 overflow-hidden">
+            <span
+              className="hidden max-w-xs truncate font-mono text-[10px] text-text-muted lg:inline"
+              title={`${isOnlineMode ? t("workspace.securityServerLabel") : t("workspace.securityVaultLabel")} : ${status?.storageLabel ?? "—"}`}
+            >
+              {status?.storageLabel ?? "—"}
+            </span>
+            <span className="flex shrink-0 items-center gap-1 font-medium text-text-primary">
+              <CheckCircle2 className="h-3 w-3 text-status-success" />
+              {isOnlineMode ? t("workspace.securityCipherOnline") : t("workspace.securityCipher")}
+            </span>
+            <span className="hidden shrink-0 items-center gap-1 font-medium text-text-primary md:flex">
+              <CheckCircle2 className="h-3 w-3 text-status-success" />
+              {t("workspace.securityAuth")}
+            </span>
+          </div>
+        </footer>
       </div>
       <CommandPalette />
     </div>
