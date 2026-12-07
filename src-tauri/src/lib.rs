@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 struct SessionContext {
     store: Option<Arc<dyn DataStore>>,
     current_user: Option<UserProfile>,
+    realtime_handle: Option<tauri::async_runtime::JoinHandle<()>>,
 }
 
 /// État applicatif partagé injecté dans les commandes Tauri IPC.
@@ -32,6 +33,7 @@ impl AppState {
             session: Mutex::new(SessionContext {
                 store: None,
                 current_user: None,
+                realtime_handle: None,
             }),
         }
     }
@@ -41,8 +43,25 @@ impl AppState {
             .session
             .lock()
             .map_err(|_| AppError::Internal("Verrou de session indisponible.".into()))?;
+        if let Some(handle) = guard.realtime_handle.take() {
+            handle.abort();
+        }
         guard.store = Some(store);
         guard.current_user = None;
+        Ok(())
+    }
+
+    pub fn set_realtime_handle(
+        &self,
+        handle: tauri::async_runtime::JoinHandle<()>,
+    ) -> AppResult<()> {
+        let mut guard = self
+            .session
+            .lock()
+            .map_err(|_| AppError::Internal("Verrou de session indisponible.".into()))?;
+        if let Some(prev) = guard.realtime_handle.replace(handle) {
+            prev.abort();
+        }
         Ok(())
     }
 
@@ -60,6 +79,9 @@ impl AppState {
             .session
             .lock()
             .map_err(|_| AppError::Internal("Verrou de session indisponible.".into()))?;
+        if let Some(handle) = guard.realtime_handle.take() {
+            handle.abort();
+        }
         guard.store = None;
         guard.current_user = None;
         Ok(())
@@ -151,6 +173,11 @@ pub fn run() {
             commands::system::health_check,
             commands::launcher::get_session_status,
             commands::launcher::connect_local_mode,
+            commands::launcher::list_online_profiles,
+            commands::launcher::save_online_profile,
+            commands::launcher::delete_online_profile,
+            commands::launcher::test_online_connection,
+            commands::launcher::connect_online_mode,
             commands::launcher::disconnect_workspace,
             commands::auth::setup_first_admin,
             commands::auth::login,

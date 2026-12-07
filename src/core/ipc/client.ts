@@ -31,11 +31,14 @@ import type {
   MoveTaskRequest,
   NotificationItem,
   NotificationPreferences,
+  PgConnectionProfile,
+  PgConnectionTestResult,
   Project,
   ProjectDetails,
   ProjectExportBundle,
   ProjectMember,
   ProjectStatus,
+  SavePgProfileRequest,
   SavedView,
   ScopeRole,
   SendChatMessageRequest,
@@ -44,10 +47,12 @@ import type {
   Space,
   SpaceMember,
   SpaceTreeNode,
+  StorageMode,
   Tag,
   TaskDependency,
   TaskDetail,
   TaskSummary,
+  TestPgConnectionRequest,
   TimeEntry,
   UpdateCustomFieldRequest,
   UpdateFolderRequest,
@@ -82,7 +87,10 @@ function nextMockId(): string {
 
 interface MockStore {
   connected: boolean;
+  mode: StorageMode | null;
+  storageLabel: string | null;
   vaultPath: string;
+  pgProfiles: PgConnectionProfile[];
   users: { profile: UserProfile; password: string }[];
   currentUser: UserProfile | null;
   spaces: Space[];
@@ -109,7 +117,10 @@ interface MockStore {
 
 const mock: MockStore = {
   connected: false,
+  mode: null,
+  storageLabel: null,
   vaultPath: "C:\\Users\\Demo\\AppData\\Local\\miplo\\NexusPM\\data\\nexuspm.nxdb",
+  pgProfiles: [],
   users: [],
   currentUser: null,
   spaces: [],
@@ -137,6 +148,9 @@ const mock: MockStore = {
 export function resetBrowserMockSession(): void {
   mockSeq = 1;
   mock.connected = false;
+  mock.mode = null;
+  mock.storageLabel = null;
+  mock.pgProfiles = [];
   mock.users = [];
   mock.currentUser = null;
   mock.spaces = [];
@@ -164,8 +178,8 @@ export function resetBrowserMockSession(): void {
 function buildMockSession(): SessionStatus {
   return {
     connected: mock.connected,
-    mode: mock.connected ? "local_offline" : null,
-    storageLabel: mock.connected ? mock.vaultPath : null,
+    mode: mock.connected ? (mock.mode ?? "local_offline") : null,
+    storageLabel: mock.connected ? (mock.storageLabel ?? mock.vaultPath) : null,
     needsInitialSetup: mock.connected && mock.users.length === 0,
     currentUser: mock.currentUser,
     defaultVaultPath: mock.vaultPath,
@@ -222,7 +236,9 @@ export const ipcClient = {
   async connectLocalMode(customPath?: string): Promise<SessionStatus> {
     if (!isTauriRuntime()) {
       mock.connected = true;
+      mock.mode = "local_offline";
       if (customPath?.trim()) mock.vaultPath = customPath.trim();
+      mock.storageLabel = mock.vaultPath;
       mock.currentUser = null;
       return buildMockSession();
     }
@@ -231,9 +247,98 @@ export const ipcClient = {
     });
   },
 
+  async listOnlineProfiles(): Promise<PgConnectionProfile[]> {
+    if (!isTauriRuntime()) return [...mock.pgProfiles];
+    return invoke<PgConnectionProfile[]>("list_online_profiles");
+  },
+
+  async saveOnlineProfile(request: SavePgProfileRequest): Promise<PgConnectionProfile> {
+    if (!isTauriRuntime()) {
+      if (
+        !request.name.trim() ||
+        !request.host.trim() ||
+        !request.database.trim() ||
+        !request.username.trim()
+      ) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message: "Nom, hôte, base de données et utilisateur sont requis.",
+        };
+      }
+      if (!request.id && !request.password) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message: "Le mot de passe PostgreSQL est requis pour un nouveau profil.",
+        };
+      }
+      const id = request.id ?? nextMockId();
+      const existing = mock.pgProfiles.find((p) => p.id === id);
+      const profile: PgConnectionProfile = {
+        id,
+        name: request.name.trim(),
+        host: request.host.trim(),
+        port: request.port || 5432,
+        database: request.database.trim(),
+        username: request.username.trim(),
+        sslMode: request.sslMode,
+        createdAt: existing?.createdAt ?? new Date().toISOString(),
+      };
+      mock.pgProfiles = [...mock.pgProfiles.filter((p) => p.id !== id), profile].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+      return profile;
+    }
+    return invoke<PgConnectionProfile>("save_online_profile", { request });
+  },
+
+  async deleteOnlineProfile(profileId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.pgProfiles = mock.pgProfiles.filter((p) => p.id !== profileId);
+      return;
+    }
+    return invoke<void>("delete_online_profile", { profileId });
+  },
+
+  async testOnlineConnection(request: TestPgConnectionRequest): Promise<PgConnectionTestResult> {
+    if (!isTauriRuntime()) {
+      const profile = request.profileId
+        ? mock.pgProfiles.find((p) => p.id === request.profileId)
+        : undefined;
+      const host = request.host?.trim() || profile?.host;
+      if (!host) {
+        throw { code: "VALIDATION_ERROR", message: "L'adresse de l'hôte PostgreSQL est requise." };
+      }
+      const sslMode = request.sslMode ?? profile?.sslMode ?? "prefer";
+      return {
+        ok: true,
+        serverVersion: "PostgreSQL 16.4 (simulation navigateur)",
+        latencyMs: 12,
+        tlsUsed: sslMode !== "disable",
+      };
+    }
+    return invoke<PgConnectionTestResult>("test_online_connection", { request });
+  },
+
+  async connectOnlineMode(profileId: string): Promise<SessionStatus> {
+    if (!isTauriRuntime()) {
+      const profile = mock.pgProfiles.find((p) => p.id === profileId);
+      if (!profile) {
+        throw { code: "NOT_FOUND", message: "Profil PostgreSQL introuvable." };
+      }
+      mock.connected = true;
+      mock.mode = "online_postgres";
+      mock.storageLabel = `${profile.name} (${profile.host}:${profile.port}/${profile.database} · ${profile.sslMode !== "disable" ? "TLS" : "local"})`;
+      mock.currentUser = null;
+      return buildMockSession();
+    }
+    return invoke<SessionStatus>("connect_online_mode", { profileId });
+  },
+
   async disconnectWorkspace(): Promise<SessionStatus> {
     if (!isTauriRuntime()) {
       mock.connected = false;
+      mock.mode = null;
+      mock.storageLabel = null;
       mock.currentUser = null;
       return buildMockSession();
     }
