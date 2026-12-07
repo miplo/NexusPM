@@ -27,6 +27,7 @@ import {
 } from "@core/ipc/client";
 import { useSessionStore } from "@core/session/useSessionStore";
 import {
+  AboutHelpButton,
   Badge,
   BrandLogo,
   Button,
@@ -195,6 +196,7 @@ export function LauncherScreen() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <AboutHelpButton />
             <LocaleToggle />
             <ThemeToggle />
           </div>

@@ -6,10 +6,20 @@ export interface ModalProps {
   onClose: () => void;
   title: string;
   description?: string;
+  maxWidthClass?: string;
+  bodyClassName?: string;
   children: ReactNode;
 }
 
-export function Modal({ open, onClose, title, description, children }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  maxWidthClass = "max-w-lg",
+  bodyClassName = "p-5",
+  children,
+}: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -31,8 +41,10 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-lg rounded-2xl border border-border-default bg-bg-elevated shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-border-default px-5 py-4">
+      <div
+        className={`flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-border-default bg-bg-elevated shadow-2xl`}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-default px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-text-primary">{title}</h2>
             {description ? (
@@ -48,7 +60,7 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="p-5">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName}`}>{children}</div>
       </div>
     </div>
   );

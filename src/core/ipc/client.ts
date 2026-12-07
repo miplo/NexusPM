@@ -626,6 +626,16 @@ export const ipcClient = {
 
   async createProject(request: CreateProjectRequest): Promise<Project> {
     if (!isTauriRuntime()) {
+      const normalized = request.name.trim().toLowerCase();
+      if (!normalized) {
+        throw { code: "VALIDATION_ERROR", message: "Le nom du projet est requis." };
+      }
+      if (mock.projects.some((p) => p.name.trim().toLowerCase() === normalized)) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message: "Un projet portant ce nom existe déjà. Veuillez choisir un nom unique.",
+        };
+      }
       const now = new Date().toISOString();
       const project: Project = {
         id: nextMockId(),
@@ -654,7 +664,26 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       const idx = mock.projects.findIndex((p) => p.id === request.projectId);
       if (idx < 0) throw { code: "NOT_FOUND", message: "Projet introuvable." };
-      const updated = { ...mock.projects[idx]!, ...request, updatedAt: new Date().toISOString() };
+      const normalized = request.name.trim().toLowerCase();
+      if (!normalized) {
+        throw { code: "VALIDATION_ERROR", message: "Le nom du projet est requis." };
+      }
+      if (
+        mock.projects.some(
+          (p) => p.id !== request.projectId && p.name.trim().toLowerCase() === normalized,
+        )
+      ) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message: "Un projet portant ce nom existe déjà. Veuillez choisir un nom unique.",
+        };
+      }
+      const updated = {
+        ...mock.projects[idx]!,
+        ...request,
+        name: request.name.trim(),
+        updatedAt: new Date().toISOString(),
+      };
       mock.projects[idx] = updated;
       return updated;
     }
@@ -673,6 +702,13 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       const tpl = mock.projects.find((p) => p.id === request.templateId);
       if (!tpl) throw { code: "NOT_FOUND", message: "Template introuvable." };
+      const normalized = request.newName.trim().toLowerCase();
+      if (mock.projects.some((p) => p.name.trim().toLowerCase() === normalized)) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message: "Un projet portant ce nom existe déjà. Veuillez choisir un nom unique.",
+        };
+      }
       const now = new Date().toISOString();
       const cloned: Project = {
         ...tpl,

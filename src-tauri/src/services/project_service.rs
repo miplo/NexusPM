@@ -159,6 +159,33 @@ pub fn list_templates(store: &dyn DataStore, actor: &UserProfile) -> AppResult<V
     store.list_templates_for_user(actor.id, actor.global_role)
 }
 
+fn ensure_unique_project_name(
+    store: &dyn DataStore,
+    actor_id: Uuid,
+    candidate_name: &str,
+    exclude_project_id: Option<Uuid>,
+) -> AppResult<()> {
+    let target = candidate_name.trim().to_lowercase();
+    let spaces = store.list_spaces_for_user(actor_id, crate::domain::rbac::GlobalRole::Admin)?;
+    for space in spaces {
+        let projects = store.list_projects_for_user(
+            space.id,
+            actor_id,
+            crate::domain::rbac::GlobalRole::Admin,
+            true,
+        )?;
+        if projects
+            .iter()
+            .any(|p| Some(p.id) != exclude_project_id && p.name.trim().to_lowercase() == target)
+        {
+            return Err(AppError::Validation(
+                "Un projet portant ce nom existe déjà. Veuillez choisir un nom unique.".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn create_project(
     store: &dyn DataStore,
     actor: &UserProfile,
@@ -168,6 +195,7 @@ pub fn create_project(
     if req.name.trim().is_empty() {
         return Err(AppError::Validation("Le nom du projet est requis.".into()));
     }
+    ensure_unique_project_name(store, actor.id, &req.name, None)?;
 
     let project = store.create_project(CreateProjectInput {
         space_id: req.space_id,
@@ -212,6 +240,7 @@ pub fn update_project(
     if req.name.trim().is_empty() {
         return Err(AppError::Validation("Le nom du projet est requis.".into()));
     }
+    ensure_unique_project_name(store, actor.id, &req.name, Some(req.project_id))?;
 
     let project = store.update_project(
         req.project_id,
@@ -275,6 +304,7 @@ pub fn clone_template(
             "Le nom du nouveau projet est requis.".into(),
         ));
     }
+    ensure_unique_project_name(store, actor.id, &req.new_name, None)?;
 
     let parsed_start = match req.new_start_date.filter(|s| !s.trim().is_empty()) {
         Some(raw) => Some(NaiveDate::parse_from_str(raw.trim(), "%Y-%m-%d").map_err(|_| {

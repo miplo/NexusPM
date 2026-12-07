@@ -8,13 +8,11 @@ export type ProjectTab =
   | "calendar"
   | "mindmap"
   | "workload"
-  | "chat"
-  | "statuses"
-  | "fields"
-  | "members";
+  | "chat";
 
 export type WorkspaceRoute =
   | { kind: "home" }
+  | { kind: "home-customize" }
   | { kind: "space"; spaceId: string }
   | { kind: "project"; projectId: string; tab: ProjectTab }
   | { kind: "templates" }
@@ -26,6 +24,7 @@ interface WorkspaceNavStore {
   activeTaskId: string | null;
   commandPaletteOpen: boolean;
   goHome: () => void;
+  openHomeCustomize: () => void;
   openSpace: (spaceId: string) => void;
   openProject: (projectId: string, tab?: ProjectTab, taskId?: string | null) => void;
   setProjectTab: (tab: ProjectTab) => void;
@@ -41,6 +40,7 @@ export const useWorkspaceNavStore = create<WorkspaceNavStore>((set) => ({
   activeTaskId: null,
   commandPaletteOpen: false,
   goHome: () => set({ route: { kind: "home" }, activeTaskId: null }),
+  openHomeCustomize: () => set({ route: { kind: "home-customize" }, activeTaskId: null }),
   openSpace: (spaceId) => set({ route: { kind: "space", spaceId }, activeTaskId: null }),
   openProject: (projectId, tab = "dashboard", taskId = null) =>
     set({ route: { kind: "project", projectId, tab }, activeTaskId: taskId }),

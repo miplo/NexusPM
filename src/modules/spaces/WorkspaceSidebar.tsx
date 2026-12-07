@@ -12,6 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertCircle,
   Briefcase,
   ChevronDown,
   ChevronRight,
@@ -21,6 +22,7 @@ import {
   Layers,
   Lock,
   LogOut,
+  Pencil,
   Plus,
   Power,
   ScrollText,
@@ -29,7 +31,7 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ipcClient, type Project, type SpaceTreeNode } from "@core/ipc/client";
+import { extractErrorMessage, ipcClient, type Project, type SpaceTreeNode } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { Badge, BrandLogo, Button, ColorPicker, Input, Modal } from "@shared/index";
@@ -56,11 +58,13 @@ function DraggableSidebarProject({
   canDrag,
   isActive,
   onOpen,
+  onRename,
 }: {
   project: Project;
   canDrag: boolean;
   isActive: boolean;
   onOpen: () => void;
+  onRename: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `sidebar-project:${project.id}`,
@@ -99,7 +103,22 @@ function DraggableSidebarProject({
       ) : (
         <Briefcase className="h-3.5 w-3.5 shrink-0" style={{ color: project.color }} />
       )}
-      <span className="truncate">{project.name}</span>
+      <span className="min-w-0 flex-1 truncate">{project.name}</span>
+      {canDrag ? (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRename();
+          }}
+          aria-label={`Renommer ${project.name}`}
+          title="Renommer le projet"
+          className="shrink-0 rounded p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-bg-primary hover:text-text-primary group-hover:opacity-100 cursor-pointer"
+        >
+          <Pencil className="h-3 w-3" />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -155,6 +174,9 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const [spaceDesc, setSpaceDesc] = useState("");
   const [spaceColor, setSpaceColor] = useState("#6366F1");
   const [draggingProject, setDraggingProject] = useState<Project | null>(null);
+  const [renamingProject, setRenamingProject] = useState<Project | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -199,6 +221,35 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
       void qc.invalidateQueries({ queryKey: ["project", vars.project.id, "details"] });
     },
   });
+
+  const renameProjectMut = useMutation({
+    mutationFn: (vars: { project: Project; name: string }) =>
+      ipcClient.updateProject({
+        projectId: vars.project.id,
+        folderId: vars.project.folderId,
+        name: vars.name.trim(),
+        description: vars.project.description,
+        color: vars.project.color,
+        icon: vars.project.icon,
+        isTemplate: vars.project.isTemplate,
+        startDate: vars.project.startDate,
+        dueDate: vars.project.dueDate,
+      }),
+    onSuccess: (_, vars) => {
+      setRenamingProject(null);
+      setRenameValue("");
+      setRenameError(null);
+      void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
+      void qc.invalidateQueries({ queryKey: ["project", vars.project.id, "details"] });
+    },
+    onError: (err) => setRenameError(extractErrorMessage(err)),
+  });
+
+  const openRenameProject = (project: Project) => {
+    setRenamingProject(project);
+    setRenameValue(project.name);
+    setRenameError(null);
+  };
 
   if (!user) return null;
 
@@ -451,6 +502,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                                           route.projectId === project.id
                                         }
                                         onOpen={() => openProject(project.id)}
+                                        onRename={() => openRenameProject(project)}
                                       />
                                     ))}
                                   </div>
@@ -472,6 +524,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                                 route.kind === "project" && route.projectId === project.id
                               }
                               onOpen={() => openProject(project.id)}
+                              onRename={() => openRenameProject(project)}
                             />
                           ))}
                         </div>
@@ -577,6 +630,48 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
             </Button>
             <Button type="submit" disabled={createSpaceMut.isPending}>
               {t("common.create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(renamingProject)}
+        onClose={() => setRenamingProject(null)}
+        title={t("projects.renameTitle")}
+        description={t("projects.renameSubtitle")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            if (!renamingProject) return;
+            renameProjectMut.mutate({ project: renamingProject, name: renameValue });
+          }}
+          className="flex flex-col gap-4"
+        >
+          {renameError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{renameError}</span>
+            </div>
+          ) : null}
+          <Input
+            id="sidebar-rename-project-name"
+            label={t("common.name")}
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setRenamingProject(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={renameProjectMut.isPending}>
+              {t("common.save")}
             </Button>
           </div>
         </form>

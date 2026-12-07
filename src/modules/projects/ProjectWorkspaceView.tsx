@@ -14,8 +14,10 @@ import {
   ListChecks,
   MessageSquare,
   Network,
+  Pencil,
   Plus,
   RotateCcw,
+  Settings,
   Shield,
   SlidersHorizontal,
   Trash2,
@@ -97,6 +99,17 @@ export function ProjectWorkspaceView({
   const [saveViewName, setSaveViewName] = useState("");
   const [saveViewShared, setSaveViewShared] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+
+  // Modale Paramètres projet (roue crantée : Statuts / Champs custom / Droits RBAC)
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<"statuses" | "fields" | "members">(
+    "statuses",
+  );
+
+  // Modale Renommage projet
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   // Ajout statut
   const [statusName, setStatusName] = useState("");
@@ -424,6 +437,31 @@ export function ProjectWorkspaceView({
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const renameProjectMut = useMutation({
+    mutationFn: (newName: string) => {
+      const p = detailsQuery.data?.project;
+      if (!p) throw new Error("Projet introuvable.");
+      return ipcClient.updateProject({
+        projectId: p.id,
+        folderId: p.folderId,
+        name: newName.trim(),
+        description: p.description,
+        color: p.color,
+        icon: p.icon,
+        isTemplate: p.isTemplate,
+        startDate: p.startDate,
+        dueDate: p.dueDate,
+      });
+    },
+    onSuccess: () => {
+      setRenameOpen(false);
+      setRenameError(null);
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setRenameError(extractErrorMessage(err)),
+  });
+
   const filteredTasks = useMemo(
     () => filterAndSortTasks(tasksQuery.data ?? [], filters),
     [tasksQuery.data, filters],
@@ -488,6 +526,21 @@ export function ProjectWorkspaceView({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight">{project.name}</h1>
+              {canManage ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRenameValue(project.name);
+                    setRenameError(null);
+                    setRenameOpen(true);
+                  }}
+                  aria-label={t("projects.renameTitle")}
+                  title={t("projects.renameTitle")}
+                  className="rounded-md p-1 text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
               {project.isTemplate ? (
                 <Badge variant="brand">{t("projects.templateBadge")}</Badge>
               ) : null}
@@ -570,9 +623,6 @@ export function ProjectWorkspaceView({
             ["mindmap", Network, "projects.tabs.mindmap"],
             ["workload", Users, "projects.tabs.workload"],
             ["chat", MessageSquare, "projects.tabs.chat"],
-            ["statuses", ListChecks, "projects.tabs.statuses"],
-            ["fields", SlidersHorizontal, "projects.tabs.fields"],
-            ["members", Shield, "projects.tabs.members"],
           ] as const
         ).map(([id, Icon, labelKey]) => (
           <button
@@ -589,6 +639,17 @@ export function ProjectWorkspaceView({
             {t(labelKey)}
           </button>
         ))}
+
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          aria-label={t("projects.settingsTitle")}
+          title={t("projects.settingsTitle")}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+        >
+          <Settings className="h-4 w-4" />
+          <span className="hidden sm:inline">{t("projects.settingsButton")}</span>
+        </button>
       </div>
 
       {isTaskView ? (
@@ -856,8 +917,45 @@ export function ProjectWorkspaceView({
         />
       ) : null}
 
-      {activeTab === "statuses" ? (
-        <div className="grid gap-5 lg:grid-cols-3">
+      <Modal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        title={`${t("projects.settingsTitle")} — ${project.name}`}
+        description={t("projects.settingsSubtitle")}
+        maxWidthClass="max-w-5xl"
+        bodyClassName="p-0"
+      >
+        <div className="flex min-h-[460px] flex-col md:flex-row">
+          <nav
+            aria-label={t("projects.settingsTitle")}
+            className="flex shrink-0 flex-row gap-1 border-b border-border-default bg-bg-primary/60 p-3 md:w-56 md:flex-col md:border-r md:border-b-0"
+          >
+            {(
+              [
+                ["statuses", ListChecks, "projects.tabs.statuses"],
+                ["fields", SlidersHorizontal, "projects.tabs.fields"],
+                ["members", Shield, "projects.tabs.members"],
+              ] as const
+            ).map(([secId, Icon, labelKey]) => (
+              <button
+                key={secId}
+                type="button"
+                onClick={() => setSettingsSection(secId)}
+                className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer ${
+                  settingsSection === secId
+                    ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+                    : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{t(labelKey)}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="min-w-0 flex-1 overflow-y-auto p-5">
+            {settingsSection === "statuses" ? (
+              <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle className="text-base">{t("projects.statuses.title")}</CardTitle>
@@ -968,8 +1066,8 @@ export function ProjectWorkspaceView({
         </div>
       ) : null}
 
-      {activeTab === "fields" ? (
-        <div className="grid gap-5 lg:grid-cols-3">
+            {settingsSection === "fields" ? (
+              <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle className="text-base">{t("projects.fields.title")}</CardTitle>
@@ -1081,8 +1179,8 @@ export function ProjectWorkspaceView({
         </div>
       ) : null}
 
-      {activeTab === "members" ? (
-        <div className="grid gap-5 lg:grid-cols-3">
+            {settingsSection === "members" ? (
+              <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle className="text-base">{t("projects.members.title")}</CardTitle>
@@ -1165,8 +1263,52 @@ export function ProjectWorkspaceView({
               </CardContent>
             </Card>
           ) : null}
+                </div>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+      </Modal>
+
+      <Modal
+        open={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        title={t("projects.renameTitle")}
+        description={t("projects.renameSubtitle")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            renameProjectMut.mutate(renameValue);
+          }}
+          className="flex flex-col gap-4"
+        >
+          {renameError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{renameError}</span>
+            </div>
+          ) : null}
+          <Input
+            id="project-header-rename-name"
+            label={t("common.name")}
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setRenameOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={renameProjectMut.isPending}>
+              {t("common.save")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {activeTaskId ? (
         <TaskDetailDrawer

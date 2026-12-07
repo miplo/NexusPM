@@ -1,3 +1,4 @@
+export { AboutHelpButton } from "./components/AboutReadmeModal";
 export { Badge, type BadgeProps, type BadgeVariant } from "./components/Badge";
 export { BrandLogo } from "./components/BrandLogo";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
