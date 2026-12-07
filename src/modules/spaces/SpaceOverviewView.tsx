@@ -1,0 +1,454 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  Briefcase,
+  Folder as FolderIcon,
+  FolderPlus,
+  Layers,
+  Plus,
+  Shield,
+  Trash2,
+} from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { extractErrorMessage, ipcClient, type ScopeRole, type SpaceTreeNode } from "@core/ipc/client";
+import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
+import { useSessionStore } from "@core/session/useSessionStore";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ColorPicker,
+  Input,
+  Modal,
+  Select,
+} from "@shared/index";
+
+export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const currentUser = useSessionStore((s) => s.status?.currentUser);
+  const openProject = useWorkspaceNavStore((s) => s.openProject);
+  const goHome = useWorkspaceNavStore((s) => s.goHome);
+
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Modal nouveau dossier
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const [folderColor, setFolderColor] = useState("#64748B");
+
+  // Modal nouveau projet / template
+  const [projectOpen, setProjectOpen] = useState(false);
+  const [projectName, setProjectName] = useState("");
+  const [projectDesc, setProjectDesc] = useState("");
+  const [projectFolderId, setProjectFolderId] = useState("");
+  const [projectColor, setProjectColor] = useState("#6366F1");
+  const [projectIsTemplate, setProjectIsTemplate] = useState(false);
+
+  // Ajout membre espace
+  const [memberUserId, setMemberUserId] = useState("");
+  const [memberRole, setMemberRole] = useState<ScopeRole>("CONTRIBUTOR");
+
+  const isSpaceAdmin = node.space.effectiveRole === "ADMIN";
+  const isGlobalAdmin = currentUser?.globalRole === "ADMIN";
+
+  const membersQuery = useQuery({
+    queryKey: ["space", node.space.id, "members"],
+    queryFn: () => ipcClient.listSpaceMembers(node.space.id),
+  });
+
+  const directoryQuery = useQuery({
+    queryKey: ["directory", "users"],
+    queryFn: () => ipcClient.listDirectoryUsers(),
+  });
+
+  const refreshTree = () => {
+    void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
+    void qc.invalidateQueries({ queryKey: ["projects", "templates"] });
+    void qc.invalidateQueries({ queryKey: ["space", node.space.id, "members"] });
+  };
+
+  const createFolderMut = useMutation({
+    mutationFn: () =>
+      ipcClient.createFolder({
+        spaceId: node.space.id,
+        name: folderName,
+        color: folderColor,
+      }),
+    onSuccess: () => {
+      setErrorMsg(null);
+      setFolderOpen(false);
+      setFolderName("");
+      refreshTree();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const deleteFolderMut = useMutation({
+    mutationFn: (folderId: string) => ipcClient.deleteFolder(folderId),
+    onSuccess: () => {
+      setErrorMsg(null);
+      refreshTree();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const createProjectMut = useMutation({
+    mutationFn: () =>
+      ipcClient.createProject({
+        spaceId: node.space.id,
+        folderId: projectFolderId || null,
+        name: projectName,
+        description: projectDesc,
+        color: projectColor,
+        isTemplate: projectIsTemplate,
+      }),
+    onSuccess: (created) => {
+      setErrorMsg(null);
+      setProjectOpen(false);
+      setProjectName("");
+      setProjectDesc("");
+      setProjectFolderId("");
+      setProjectIsTemplate(false);
+      refreshTree();
+      openProject(created.id, "overview");
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const deleteSpaceMut = useMutation({
+    mutationFn: () => ipcClient.deleteSpace(node.space.id),
+    onSuccess: () => {
+      refreshTree();
+      goHome();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const upsertMemberMut = useMutation({
+    mutationFn: () => ipcClient.upsertSpaceMember(node.space.id, memberUserId, memberRole),
+    onSuccess: () => {
+      setErrorMsg(null);
+      setMemberUserId("");
+      refreshTree();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const removeMemberMut = useMutation({
+    mutationFn: (userId: string) => ipcClient.removeSpaceMember(node.space.id, userId),
+    onSuccess: () => {
+      setErrorMsg(null);
+      refreshTree();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span
+            className="mt-1.5 h-4 w-4 shrink-0 rounded-md"
+            style={{ backgroundColor: node.space.color }}
+          />
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold tracking-tight">{node.space.name}</h1>
+              <Badge variant="neutral">{t(`roles.${node.space.effectiveRole}`)}</Badge>
+            </div>
+            {node.space.description ? (
+              <p className="mt-0.5 text-sm text-text-secondary">{node.space.description}</p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isSpaceAdmin ? (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setFolderOpen(true)}
+                leftIcon={<FolderPlus className="h-3.5 w-3.5" />}
+              >
+                {t("spaces.newFolder")}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setProjectIsTemplate(false);
+                  setProjectOpen(true);
+                }}
+                leftIcon={<Plus className="h-3.5 w-3.5" />}
+              >
+                {t("spaces.newProject")}
+              </Button>
+            </>
+          ) : null}
+          {isGlobalAdmin ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => deleteSpaceMut.mutate()}
+              leftIcon={<Trash2 className="h-3.5 w-3.5 text-status-danger" />}
+            >
+              {t("common.delete")}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {errorMsg ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-300"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      ) : null}
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">{t("spaces.projectsTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {node.folders.length > 0 ? (
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  {t("spaces.foldersTitle")}
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {node.folders.map((folder) => (
+                    <div
+                      key={folder.id}
+                      className="flex items-center justify-between rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-xs"
+                    >
+                      <span className="flex items-center gap-2 font-medium">
+                        <FolderIcon className="h-4 w-4" style={{ color: folder.color }} />
+                        {folder.name}
+                      </span>
+                      {isSpaceAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => deleteFolderMut.mutate(folder.id)}
+                          className="text-text-muted hover:text-status-danger cursor-pointer"
+                          aria-label={t("common.delete")}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {node.projects.length === 0 ? (
+              <p className="text-xs text-text-muted">{t("common.empty")}</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {node.projects.map((project) => (
+                  <button
+                    key={project.id}
+                    type="button"
+                    onClick={() => openProject(project.id, "overview")}
+                    className="flex flex-col items-start gap-2 rounded-xl border border-border-default bg-bg-primary p-4 text-left transition-colors hover:border-brand-500/50 cursor-pointer"
+                  >
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-sm font-semibold">
+                        {project.isTemplate ? (
+                          <Layers className="h-4 w-4" style={{ color: project.color }} />
+                        ) : (
+                          <Briefcase className="h-4 w-4" style={{ color: project.color }} />
+                        )}
+                        {project.name}
+                      </span>
+                      {project.isTemplate ? (
+                        <Badge variant="brand">{t("projects.templateBadge")}</Badge>
+                      ) : null}
+                    </div>
+                    {project.description ? (
+                      <p className="line-clamp-2 text-xs text-text-secondary">
+                        {project.description}
+                      </p>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Shield className="h-4 w-4 text-brand-600 dark:text-brand-500" />
+              {t("spaces.membersTitle")}
+            </CardTitle>
+            <CardDescription>{t("spaces.membersSubtitle")}</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-2">
+              {(membersQuery.data ?? []).map((m) => (
+                <li
+                  key={m.userId}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-border-default bg-bg-primary px-2.5 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{m.displayName}</p>
+                    <p className="truncate text-[11px] text-text-muted">{t(`roles.${m.role}`)}</p>
+                  </div>
+                  {isSpaceAdmin ? (
+                    <button
+                      type="button"
+                      onClick={() => removeMemberMut.mutate(m.userId)}
+                      className="text-text-muted hover:text-status-danger cursor-pointer"
+                      aria-label={t("spaces.removeMember")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+
+            {isSpaceAdmin ? (
+              <form
+                onSubmit={(e: FormEvent) => {
+                  e.preventDefault();
+                  if (!memberUserId) return;
+                  upsertMemberMut.mutate();
+                }}
+                className="flex flex-col gap-2.5 border-t border-border-default pt-3"
+              >
+                <Select
+                  id="space-member-user"
+                  value={memberUserId}
+                  onChange={(e) => setMemberUserId(e.target.value)}
+                >
+                  <option value="">— {t("spaces.selectUser")} —</option>
+                  {(directoryQuery.data ?? []).map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.displayName}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  id="space-member-role"
+                  value={memberRole}
+                  onChange={(e) => setMemberRole(e.target.value as ScopeRole)}
+                >
+                  <option value="ADMIN">{t("roles.ADMIN")}</option>
+                  <option value="CONTRIBUTOR">{t("roles.CONTRIBUTOR")}</option>
+                  <option value="READER">{t("roles.READER")}</option>
+                </Select>
+                <Button size="sm" type="submit" disabled={!memberUserId}>
+                  {t("spaces.addMember")}
+                </Button>
+              </form>
+            ) : null}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Modal
+        open={folderOpen}
+        onClose={() => setFolderOpen(false)}
+        title={t("spaces.newFolder")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            createFolderMut.mutate();
+          }}
+          className="flex flex-col gap-4"
+        >
+          <Input
+            id="new-folder-name"
+            label={t("common.name")}
+            placeholder={t("spaces.folderNamePlaceholder")}
+            value={folderName}
+            onChange={(e) => setFolderName(e.target.value)}
+            required
+          />
+          <ColorPicker label={t("common.color")} value={folderColor} onChange={setFolderColor} />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setFolderOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={createFolderMut.isPending}>
+              {t("common.create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={projectOpen}
+        onClose={() => setProjectOpen(false)}
+        title={projectIsTemplate ? t("spaces.newTemplate") : t("spaces.newProject")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            createProjectMut.mutate();
+          }}
+          className="flex flex-col gap-4"
+        >
+          <Input
+            id="new-project-name"
+            label={t("common.name")}
+            placeholder={t("spaces.projectNamePlaceholder")}
+            value={projectName}
+            onChange={(e) => setProjectName(e.target.value)}
+            required
+          />
+          <Input
+            id="new-project-desc"
+            label={t("common.description")}
+            value={projectDesc}
+            onChange={(e) => setProjectDesc(e.target.value)}
+          />
+          <Select
+            id="new-project-folder"
+            label={t("spaces.folderOptional")}
+            value={projectFolderId}
+            onChange={(e) => setProjectFolderId(e.target.value)}
+          >
+            <option value="">{t("spaces.noFolder")}</option>
+            {node.folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </Select>
+          <ColorPicker label={t("common.color")} value={projectColor} onChange={setProjectColor} />
+          <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
+            <input
+              type="checkbox"
+              checked={projectIsTemplate}
+              onChange={(e) => setProjectIsTemplate(e.target.checked)}
+            />
+            {t("spaces.markAsTemplate")}
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setProjectOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={createProjectMut.isPending}>
+              {t("common.create")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

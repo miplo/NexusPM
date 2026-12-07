@@ -1,3 +1,6 @@
+pub mod admin;
 pub mod auth;
 pub mod launcher;
+pub mod projects;
+pub mod spaces;
 pub mod system;

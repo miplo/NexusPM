@@ -1,12 +1,25 @@
+mod projects;
+mod spaces;
+mod users;
+
 use crate::domain::error::{AppError, AppResult};
 use crate::domain::mode::StorageMode;
-use crate::domain::rbac::GlobalRole;
-use crate::domain::user::{CreateUserInput, UserProfile, UserRecord};
+use crate::domain::project::{
+    CloneTemplateInput, CreateCustomFieldInput, CreateProjectInput, CreateStatusInput, CustomField,
+    Project, ProjectMember, ProjectStatus, UpdateCustomFieldInput, UpdateProjectInput,
+    UpdateStatusInput,
+};
+use crate::domain::rbac::{GlobalRole, ScopeRole};
+use crate::domain::space::{
+    CreateFolderInput, CreateSpaceInput, Folder, Space, SpaceMember, UpdateFolderInput,
+    UpdateSpaceInput,
+};
+use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use crate::migrations::run_sqlite_migrations;
 use crate::repositories::datastore::DataStore;
 use crate::security::crypto::{decrypt_bytes, encrypt_bytes, MasterKey};
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection, DatabaseName, OptionalExtension};
+use rusqlite::{Connection, DatabaseName};
 use std::fs::{self, File};
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
@@ -23,8 +36,6 @@ pub struct SqliteEncryptedStore {
 }
 
 impl SqliteEncryptedStore {
-    /// Ouvre un coffre existant (déchiffrement AES-256-GCM) ou initialise un nouveau coffre,
-    /// puis applique automatiquement les migrations SQL versionnées.
     pub fn open(vault_path: PathBuf, master_key: MasterKey) -> AppResult<Self> {
         if let Some(parent) = vault_path.parent() {
             fs::create_dir_all(parent).map_err(|e| {
@@ -66,10 +77,7 @@ impl SqliteEncryptedStore {
         };
 
         if !existed || applied > 0 {
-            let guard = store
-                .conn
-                .lock()
-                .map_err(|_| AppError::Internal("Verrou SQLite corrompu.".into()))?;
+            let guard = store.lock_conn()?;
             store.persist_locked(&guard)?;
         }
 
@@ -80,8 +88,7 @@ impl SqliteEncryptedStore {
         &self.vault_path
     }
 
-    /// Sérialise SQLite en mémoire, chiffre en AES-256-GCM et remplace le fichier atomiquement.
-    fn persist_locked(&self, conn: &Connection) -> AppResult<()> {
+    pub(super) fn persist_locked(&self, conn: &Connection) -> AppResult<()> {
         let serialized = conn
             .serialize(DatabaseName::Main)
             .map_err(|e| AppError::Storage(format!("Sérialisation SQLite échouée : {e}")))?;
@@ -108,14 +115,14 @@ impl SqliteEncryptedStore {
         Ok(())
     }
 
-    fn lock_conn(&self) -> AppResult<std::sync::MutexGuard<'_, Connection>> {
+    pub(super) fn lock_conn(&self) -> AppResult<std::sync::MutexGuard<'_, Connection>> {
         self.conn
             .lock()
             .map_err(|_| AppError::Internal("Verrou interne de la base locale indisponible.".into()))
     }
 }
 
-fn parse_global_role(raw: &str) -> AppResult<GlobalRole> {
+pub(super) fn parse_global_role(raw: &str) -> AppResult<GlobalRole> {
     match raw {
         "ADMIN" => Ok(GlobalRole::Admin),
         "MEMBER" => Ok(GlobalRole::Member),
@@ -123,60 +130,44 @@ fn parse_global_role(raw: &str) -> AppResult<GlobalRole> {
     }
 }
 
-fn global_role_str(role: GlobalRole) -> &'static str {
+pub(super) fn global_role_str(role: GlobalRole) -> &'static str {
     match role {
         GlobalRole::Admin => "ADMIN",
         GlobalRole::Member => "MEMBER",
     }
 }
 
-fn parse_dt(raw: &str) -> AppResult<DateTime<Utc>> {
+pub(super) fn parse_scope_role(raw: &str) -> AppResult<ScopeRole> {
+    match raw {
+        "ADMIN" => Ok(ScopeRole::Admin),
+        "CONTRIBUTOR" => Ok(ScopeRole::Contributor),
+        "READER" => Ok(ScopeRole::Reader),
+        other => Err(AppError::Storage(format!("Rôle de périmètre inconnu en BDD : {other}"))),
+    }
+}
+
+pub(super) fn scope_role_str(role: ScopeRole) -> &'static str {
+    match role {
+        ScopeRole::Admin => "ADMIN",
+        ScopeRole::Contributor => "CONTRIBUTOR",
+        ScopeRole::Reader => "READER",
+    }
+}
+
+pub(super) fn parse_dt(raw: &str) -> AppResult<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(raw)
         .map(|dt| dt.with_timezone(&Utc))
         .map_err(|e| AppError::Storage(format!("Horodatage ISO invalide en BDD ({raw}) : {e}")))
 }
 
-fn map_user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<(UserProfile, String)> {
-    let id_str: String = row.get(0)?;
-    let email: String = row.get(1)?;
-    let display_name: String = row.get(2)?;
-    let password_hash: String = row.get(3)?;
-    let role_str: String = row.get(4)?;
-    let is_active: i64 = row.get(5)?;
-    let avatar_color: String = row.get(6)?;
-    let locale: String = row.get(7)?;
-    let created_str: String = row.get(8)?;
-    let last_login_str: Option<String> = row.get(9)?;
+pub(super) fn parse_uuid_col(col: usize, raw: &str) -> rusqlite::Result<Uuid> {
+    Uuid::parse_str(raw)
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(col, rusqlite::types::Type::Text, Box::new(e)))
+}
 
-    let id = Uuid::parse_str(&id_str)
-        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(e)))?;
-    let global_role = parse_global_role(&role_str).map_err(|e| {
-        rusqlite::Error::FromSqlConversionFailure(4, rusqlite::types::Type::Text, Box::new(e))
-    })?;
-    let created_at = parse_dt(&created_str).map_err(|e| {
-        rusqlite::Error::FromSqlConversionFailure(8, rusqlite::types::Type::Text, Box::new(e))
-    })?;
-    let last_login_at = match last_login_str {
-        Some(s) => Some(parse_dt(&s).map_err(|e| {
-            rusqlite::Error::FromSqlConversionFailure(9, rusqlite::types::Type::Text, Box::new(e))
-        })?),
-        None => None,
-    };
-
-    Ok((
-        UserProfile {
-            id,
-            email,
-            display_name,
-            global_role,
-            is_active: is_active != 0,
-            avatar_color,
-            locale,
-            created_at,
-            last_login_at,
-        },
-        password_hash,
-    ))
+pub(super) fn parse_dt_col(col: usize, raw: &str) -> rusqlite::Result<DateTime<Utc>> {
+    parse_dt(raw)
+        .map_err(|e| rusqlite::Error::FromSqlConversionFailure(col, rusqlite::types::Type::Text, Box::new(e)))
 }
 
 impl DataStore for SqliteEncryptedStore {
@@ -201,100 +192,234 @@ impl DataStore for SqliteEncryptedStore {
     }
 
     fn count_users(&self) -> AppResult<i64> {
-        let conn = self.lock_conn()?;
-        conn.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))
-            .map_err(|e| AppError::Storage(format!("Comptage utilisateurs échoué : {e}")))
+        self.users_count()
+    }
+
+    fn count_active_admins(&self) -> AppResult<i64> {
+        self.users_count_active_admins()
+    }
+
+    fn list_users(&self) -> AppResult<Vec<UserProfile>> {
+        self.users_list()
     }
 
     fn create_user(&self, input: CreateUserInput) -> AppResult<UserProfile> {
-        let conn = self.lock_conn()?;
-        let id = Uuid::new_v4();
-        let now = Utc::now();
-        let now_str = now.to_rfc3339();
-        let email = input.email.trim().to_lowercase();
+        self.users_create(input)
+    }
 
-        conn.execute(
-            "INSERT INTO users (id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9)",
-            params![
-                id.to_string(),
-                email,
-                input.display_name.trim(),
-                input.password_hash,
-                global_role_str(input.global_role),
-                input.avatar_color,
-                input.locale,
-                now_str,
-                now_str,
-            ],
-        )
-        .map_err(|e| {
-            let msg = e.to_string();
-            if msg.contains("UNIQUE") {
-                AppError::Validation("Un compte existe déjà avec cette adresse email.".into())
-            } else {
-                AppError::Storage(format!("Création du compte utilisateur échouée : {e}"))
-            }
-        })?;
+    fn update_user(&self, user_id: Uuid, input: UpdateUserInput) -> AppResult<UserProfile> {
+        self.users_update(user_id, input)
+    }
 
-        self.persist_locked(&conn)?;
-
-        Ok(UserProfile {
-            id,
-            email,
-            display_name: input.display_name.trim().to_string(),
-            global_role: input.global_role,
-            is_active: true,
-            avatar_color: input.avatar_color,
-            locale: input.locale,
-            created_at: now,
-            last_login_at: None,
-        })
+    fn update_user_password(&self, user_id: Uuid, password_hash: String) -> AppResult<()> {
+        self.users_update_password(user_id, password_hash)
     }
 
     fn find_user_by_email(&self, email: &str) -> AppResult<Option<UserRecord>> {
-        let conn = self.lock_conn()?;
-        let row = conn
-            .query_row(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users WHERE email = ?1",
-                [email.trim().to_lowercase()],
-                map_user_row,
-            )
-            .optional()
-            .map_err(|e| AppError::Storage(format!("Recherche utilisateur par email échouée : {e}")))?;
-
-        Ok(row.map(|(profile, password_hash)| UserRecord {
-            profile,
-            password_hash,
-        }))
+        self.users_find_by_email(email)
     }
 
     fn find_user_by_id(&self, id: Uuid) -> AppResult<Option<UserProfile>> {
-        let conn = self.lock_conn()?;
-        let row = conn
-            .query_row(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users WHERE id = ?1",
-                [id.to_string()],
-                map_user_row,
-            )
-            .optional()
-            .map_err(|e| AppError::Storage(format!("Recherche utilisateur par ID échouée : {e}")))?;
-
-        Ok(row.map(|(profile, _)| profile))
+        self.users_find_by_id(id)
     }
 
     fn update_last_login(&self, user_id: Uuid) -> AppResult<()> {
-        let conn = self.lock_conn()?;
-        let now_str = Utc::now().to_rfc3339();
-        conn.execute(
-            "UPDATE users SET last_login_at = ?1, updated_at = ?1 WHERE id = ?2",
-            params![now_str, user_id.to_string()],
-        )
-        .map_err(|e| AppError::Storage(format!("Mise à jour last_login échouée : {e}")))?;
-        self.persist_locked(&conn)?;
-        Ok(())
+        self.users_update_last_login(user_id)
+    }
+
+    fn get_space_role(
+        &self,
+        space_id: Uuid,
+        user_id: Uuid,
+        global_role: GlobalRole,
+    ) -> AppResult<Option<ScopeRole>> {
+        self.spaces_get_role(space_id, user_id, global_role)
+    }
+
+    fn list_spaces_for_user(&self, user_id: Uuid, global_role: GlobalRole) -> AppResult<Vec<Space>> {
+        self.spaces_list_for_user(user_id, global_role)
+    }
+
+    fn get_space(
+        &self,
+        space_id: Uuid,
+        user_id: Uuid,
+        global_role: GlobalRole,
+    ) -> AppResult<Option<Space>> {
+        self.spaces_get(space_id, user_id, global_role)
+    }
+
+    fn create_space(&self, input: CreateSpaceInput) -> AppResult<Space> {
+        self.spaces_create(input)
+    }
+
+    fn update_space(&self, space_id: Uuid, input: UpdateSpaceInput) -> AppResult<Space> {
+        self.spaces_update(space_id, input)
+    }
+
+    fn delete_space(&self, space_id: Uuid) -> AppResult<()> {
+        self.spaces_delete(space_id)
+    }
+
+    fn list_space_members(&self, space_id: Uuid) -> AppResult<Vec<SpaceMember>> {
+        self.spaces_list_members(space_id)
+    }
+
+    fn upsert_space_member(&self, space_id: Uuid, user_id: Uuid, role: ScopeRole) -> AppResult<()> {
+        self.spaces_upsert_member(space_id, user_id, role)
+    }
+
+    fn remove_space_member(&self, space_id: Uuid, user_id: Uuid) -> AppResult<()> {
+        self.spaces_remove_member(space_id, user_id)
+    }
+
+    fn list_folders(&self, space_id: Uuid) -> AppResult<Vec<Folder>> {
+        self.folders_list(space_id)
+    }
+
+    fn get_folder(&self, folder_id: Uuid) -> AppResult<Option<Folder>> {
+        self.folders_get(folder_id)
+    }
+
+    fn create_folder(&self, input: CreateFolderInput) -> AppResult<Folder> {
+        self.folders_create(input)
+    }
+
+    fn update_folder(&self, folder_id: Uuid, input: UpdateFolderInput) -> AppResult<Folder> {
+        self.folders_update(folder_id, input)
+    }
+
+    fn delete_folder(&self, folder_id: Uuid) -> AppResult<()> {
+        self.folders_delete(folder_id)
+    }
+
+    fn get_effective_project_role(
+        &self,
+        project_id: Uuid,
+        user_id: Uuid,
+        global_role: GlobalRole,
+    ) -> AppResult<Option<ScopeRole>> {
+        self.projects_get_effective_role(project_id, user_id, global_role)
+    }
+
+    fn list_projects_for_user(
+        &self,
+        space_id: Uuid,
+        user_id: Uuid,
+        global_role: GlobalRole,
+        include_templates: bool,
+    ) -> AppResult<Vec<Project>> {
+        self.projects_list_for_user(space_id, user_id, global_role, include_templates)
+    }
+
+    fn list_templates_for_user(
+        &self,
+        user_id: Uuid,
+        global_role: GlobalRole,
+    ) -> AppResult<Vec<Project>> {
+        self.projects_list_templates(user_id, global_role)
+    }
+
+    fn get_project(
+        &self,
+        project_id: Uuid,
+        user_id: Uuid,
+        global_role: GlobalRole,
+    ) -> AppResult<Option<Project>> {
+        self.projects_get(project_id, user_id, global_role)
+    }
+
+    fn create_project(&self, input: CreateProjectInput) -> AppResult<Project> {
+        self.projects_create(input)
+    }
+
+    fn update_project(&self, project_id: Uuid, input: UpdateProjectInput) -> AppResult<Project> {
+        self.projects_update(project_id, input)
+    }
+
+    fn delete_project(&self, project_id: Uuid) -> AppResult<()> {
+        self.projects_delete(project_id)
+    }
+
+    fn clone_project_from_template(&self, input: CloneTemplateInput) -> AppResult<Project> {
+        self.projects_clone_from_template(input)
+    }
+
+    fn list_project_members(&self, project_id: Uuid) -> AppResult<Vec<ProjectMember>> {
+        self.projects_list_members(project_id)
+    }
+
+    fn upsert_project_member(
+        &self,
+        project_id: Uuid,
+        user_id: Uuid,
+        role: ScopeRole,
+    ) -> AppResult<()> {
+        self.projects_upsert_member(project_id, user_id, role)
+    }
+
+    fn remove_project_member(&self, project_id: Uuid, user_id: Uuid) -> AppResult<()> {
+        self.projects_remove_member(project_id, user_id)
+    }
+
+    fn list_project_statuses(&self, project_id: Uuid) -> AppResult<Vec<ProjectStatus>> {
+        self.statuses_list(project_id)
+    }
+
+    fn get_project_status(&self, status_id: Uuid) -> AppResult<Option<ProjectStatus>> {
+        self.statuses_get(status_id)
+    }
+
+    fn create_project_status(&self, input: CreateStatusInput) -> AppResult<ProjectStatus> {
+        self.statuses_create(input)
+    }
+
+    fn update_project_status(
+        &self,
+        status_id: Uuid,
+        input: UpdateStatusInput,
+    ) -> AppResult<ProjectStatus> {
+        self.statuses_update(status_id, input)
+    }
+
+    fn reorder_project_statuses(
+        &self,
+        project_id: Uuid,
+        ordered_ids: &[Uuid],
+    ) -> AppResult<Vec<ProjectStatus>> {
+        self.statuses_reorder(project_id, ordered_ids)
+    }
+
+    fn delete_project_status(
+        &self,
+        status_id: Uuid,
+        fallback_status_id: Option<Uuid>,
+    ) -> AppResult<()> {
+        self.statuses_delete(status_id, fallback_status_id)
+    }
+
+    fn list_custom_fields(&self, project_id: Uuid) -> AppResult<Vec<CustomField>> {
+        self.custom_fields_list(project_id)
+    }
+
+    fn get_custom_field(&self, field_id: Uuid) -> AppResult<Option<CustomField>> {
+        self.custom_fields_get(field_id)
+    }
+
+    fn create_custom_field(&self, input: CreateCustomFieldInput) -> AppResult<CustomField> {
+        self.custom_fields_create(input)
+    }
+
+    fn update_custom_field(
+        &self,
+        field_id: Uuid,
+        input: UpdateCustomFieldInput,
+    ) -> AppResult<CustomField> {
+        self.custom_fields_update(field_id, input)
+    }
+
+    fn delete_custom_field(&self, field_id: Uuid) -> AppResult<()> {
+        self.custom_fields_delete(field_id)
     }
 
     fn record_audit_log(
@@ -306,33 +431,16 @@ impl DataStore for SqliteEncryptedStore {
         before_json: Option<&str>,
         after_json: Option<&str>,
     ) -> AppResult<()> {
-        let conn = self.lock_conn()?;
-        let id = Uuid::new_v4().to_string();
-        let now_str = Utc::now().to_rfc3339();
-        conn.execute(
-            "INSERT INTO audit_logs (id, actor_id, action, entity_type, entity_id, before_json, after_json, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![
-                id,
-                actor_id.map(|u| u.to_string()),
-                action,
-                entity_type,
-                entity_id,
-                before_json,
-                after_json,
-                now_str,
-            ],
-        )
-        .map_err(|e| AppError::Storage(format!("Écriture du journal d'audit échouée : {e}")))?;
-        self.persist_locked(&conn)?;
-        Ok(())
+        self.audit_record(actor_id, action, entity_type, entity_id, before_json, after_json)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::project::{CustomFieldType, StatusCategory};
     use crate::security::password::hash_password;
+    use chrono::NaiveDate;
     use tempfile::tempdir;
 
     #[test]
@@ -359,13 +467,11 @@ mod tests {
             assert_eq!(user.global_role, GlobalRole::Admin);
         }
 
-        // Vérifie qu'aucune donnée en clair ni en-tête SQLite n'apparaît sur disque
         let raw_on_disk = fs::read(&path).expect("read vault file");
         assert!(raw_on_disk.starts_with(b"NXPM"));
         assert!(!raw_on_disk.windows(15).any(|w| w == b"SQLite format 3"));
         assert!(!raw_on_disk.windows(19).any(|w| w == b"admin@nexuspm.local"));
 
-        // Réouverture avec la bonne clé
         let reopened = SqliteEncryptedStore::open(path.clone(), key).expect("reopen");
         assert_eq!(reopened.count_users().expect("count 1"), 1);
         let found = reopened
@@ -374,8 +480,104 @@ mod tests {
             .expect("some user");
         assert_eq!(found.profile.display_name, "Chef de Projet");
 
-        // Réouverture avec une mauvaise clé -> échec garanti
         let wrong_key = MasterKey::generate();
         assert!(SqliteEncryptedStore::open(path, wrong_key).is_err());
+    }
+
+    #[test]
+    fn deep_clones_template_with_statuses_fields_and_date_shift() {
+        let dir = tempdir().expect("tempdir");
+        let store = SqliteEncryptedStore::open(dir.path().join("tpl.nxdb"), MasterKey::generate())
+            .expect("open");
+
+        let admin = store
+            .create_user(CreateUserInput {
+                email: "admin@nexus.fr".into(),
+                display_name: "Admin".into(),
+                password_hash: hash_password("AdminPass123!").expect("hash"),
+                global_role: GlobalRole::Admin,
+                avatar_color: "#4F46E5".into(),
+                locale: "fr".into(),
+            })
+            .expect("admin");
+
+        let space_a = store
+            .create_space(CreateSpaceInput {
+                name: "Templates".into(),
+                description: "".into(),
+                color: "#6366F1".into(),
+                icon: "layers".into(),
+                created_by: admin.id,
+            })
+            .expect("space a");
+
+        let space_b = store
+            .create_space(CreateSpaceInput {
+                name: "Clients".into(),
+                description: "".into(),
+                color: "#10B981".into(),
+                icon: "briefcase".into(),
+                created_by: admin.id,
+            })
+            .expect("space b");
+
+        let template = store
+            .create_project(CreateProjectInput {
+                space_id: space_a.id,
+                folder_id: None,
+                name: "Modèle Déploiement".into(),
+                description: "Processus standard".into(),
+                color: "#6366F1".into(),
+                icon: "rocket".into(),
+                is_template: true,
+                start_date: Some("2026-01-01".into()),
+                due_date: Some("2026-01-15".into()),
+                created_by: admin.id,
+            })
+            .expect("template");
+
+        store
+            .create_project_status(CreateStatusInput {
+                project_id: template.id,
+                name: "Recette".into(),
+                color: "#F59E0B".into(),
+                category: StatusCategory::InProgress,
+            })
+            .expect("custom status");
+
+        store
+            .create_custom_field(CreateCustomFieldInput {
+                project_id: template.id,
+                name: "Budget".into(),
+                field_type: CustomFieldType::Currency,
+                options: vec![],
+                is_required: true,
+            })
+            .expect("custom field");
+
+        let cloned = store
+            .clone_project_from_template(CloneTemplateInput {
+                template_id: template.id,
+                target_space_id: space_b.id,
+                target_folder_id: None,
+                new_name: "Déploiement Client Acme".into(),
+                new_start_date: Some(NaiveDate::from_ymd_opt(2026, 2, 1).unwrap()),
+                created_by: admin.id,
+            })
+            .expect("clone");
+
+        assert!(!cloned.is_template);
+        assert_eq!(cloned.space_id, space_b.id);
+        assert_eq!(cloned.start_date.as_deref(), Some("2026-02-01"));
+        assert_eq!(cloned.due_date.as_deref(), Some("2026-02-15"));
+
+        let statuses = store.list_project_statuses(cloned.id).expect("statuses");
+        assert_eq!(statuses.len(), 4);
+        assert!(statuses.iter().any(|s| s.name == "Recette"));
+
+        let fields = store.list_custom_fields(cloned.id).expect("fields");
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].name, "Budget");
+        assert_eq!(fields[0].field_type, CustomFieldType::Currency);
     }
 }
