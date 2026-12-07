@@ -1,9 +1,14 @@
+mod collaboration;
 mod projects;
 mod spaces;
 mod tasks;
 mod users;
 
 use crate::domain::audit::{AuditLogEntry, AuditLogFilter};
+use crate::domain::collaboration::{
+    ChatChannel, ChatMessage, CreateChannelInput, CreateChatMessageInput, CreateNotificationInput,
+    NotificationItem, NotificationPreferences,
+};
 use crate::domain::error::{AppError, AppResult};
 use crate::domain::mode::StorageMode;
 use crate::domain::project::{
@@ -437,6 +442,10 @@ impl DataStore for SqliteEncryptedStore {
         self.tasks_list_by_project(project_id)
     }
 
+    fn list_project_all_tasks(&self, project_id: Uuid) -> AppResult<Vec<TaskSummary>> {
+        self.tasks_list_all_by_project(project_id)
+    }
+
     fn get_task_detail(&self, task_id: Uuid) -> AppResult<Option<TaskDetail>> {
         self.tasks_get_detail(task_id)
     }
@@ -451,6 +460,10 @@ impl DataStore for SqliteEncryptedStore {
 
     fn move_task(&self, task_id: Uuid, status_id: Uuid, position: i64) -> AppResult<TaskSummary> {
         self.tasks_move(task_id, status_id, position)
+    }
+
+    fn reparent_task(&self, task_id: Uuid, new_parent_id: Option<Uuid>) -> AppResult<TaskSummary> {
+        self.tasks_reparent(task_id, new_parent_id)
     }
 
     fn delete_task(&self, task_id: Uuid) -> AppResult<()> {
@@ -610,6 +623,87 @@ impl DataStore for SqliteEncryptedStore {
 
     fn get_dependency_project_id(&self, dependency_id: Uuid) -> AppResult<Option<Uuid>> {
         self.dependencies_project_id(dependency_id)
+    }
+
+    fn list_channels(
+        &self,
+        space_id: Uuid,
+        project_id: Option<Uuid>,
+    ) -> AppResult<Vec<ChatChannel>> {
+        self.collab_list_channels(space_id, project_id)
+    }
+
+    fn get_channel(&self, channel_id: Uuid) -> AppResult<Option<ChatChannel>> {
+        self.collab_get_channel(channel_id)
+    }
+
+    fn create_channel(&self, input: CreateChannelInput) -> AppResult<ChatChannel> {
+        self.collab_create_channel(input)
+    }
+
+    fn delete_channel(&self, channel_id: Uuid) -> AppResult<()> {
+        self.collab_delete_channel(channel_id)
+    }
+
+    fn list_chat_messages(
+        &self,
+        channel_id: Uuid,
+        search: Option<&str>,
+    ) -> AppResult<Vec<ChatMessage>> {
+        self.collab_list_messages(channel_id, search)
+    }
+
+    fn add_chat_message(&self, input: CreateChatMessageInput) -> AppResult<ChatMessage> {
+        self.collab_add_message(input)
+    }
+
+    fn read_chat_attachment(
+        &self,
+        message_id: Uuid,
+    ) -> AppResult<Option<(Uuid, AttachmentPayload)>> {
+        self.collab_read_attachment(message_id)
+    }
+
+    fn delete_chat_message(&self, message_id: Uuid) -> AppResult<()> {
+        self.collab_delete_message(message_id)
+    }
+
+    fn get_chat_message_meta(&self, message_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>> {
+        self.collab_message_meta(message_id)
+    }
+
+    fn list_notifications(&self, user_id: Uuid, limit: usize) -> AppResult<Vec<NotificationItem>> {
+        self.notif_list(user_id, limit)
+    }
+
+    fn create_notification(
+        &self,
+        input: CreateNotificationInput,
+    ) -> AppResult<Option<NotificationItem>> {
+        self.notif_create(input)
+    }
+
+    fn mark_notification_read(&self, user_id: Uuid, notification_id: Uuid) -> AppResult<()> {
+        self.notif_mark_read(user_id, notification_id)
+    }
+
+    fn mark_all_notifications_read(&self, user_id: Uuid) -> AppResult<()> {
+        self.notif_mark_all_read(user_id)
+    }
+
+    fn get_notification_preferences(&self, user_id: Uuid) -> AppResult<NotificationPreferences> {
+        self.notif_get_prefs(user_id)
+    }
+
+    fn save_notification_preferences(
+        &self,
+        prefs: NotificationPreferences,
+    ) -> AppResult<NotificationPreferences> {
+        self.notif_save_prefs(prefs)
+    }
+
+    fn list_user_due_tasks(&self, user_id: Uuid) -> AppResult<Vec<(Uuid, Uuid, String, String)>> {
+        self.notif_list_user_due_tasks(user_id)
     }
 
     fn list_audit_logs(&self, filter: &AuditLogFilter) -> AppResult<Vec<AuditLogEntry>> {

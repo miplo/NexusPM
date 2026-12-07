@@ -12,11 +12,14 @@ import {
   GanttChartSquare,
   List,
   ListChecks,
+  MessageSquare,
+  Network,
   Plus,
   RotateCcw,
   Shield,
   SlidersHorizontal,
   Trash2,
+  Users,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,6 +35,7 @@ import {
 } from "@core/ipc/client";
 import { useWorkspaceNavStore, type ProjectTab } from "@core/navigation/useWorkspaceNavStore";
 import { ImportExportModal } from "@modules/audit-export";
+import { ChatView } from "@modules/chat";
 import { TaskDetailDrawer } from "@modules/tasks";
 import {
   CalendarView,
@@ -41,6 +45,8 @@ import {
   GanttView,
   KanbanView,
   ListView,
+  MindMapView,
+  WorkloadView,
   type TaskFilterState,
 } from "@modules/views";
 import {
@@ -123,6 +129,12 @@ export function ProjectWorkspaceView({
     queryFn: () => ipcClient.listProjectTasks(projectId),
   });
 
+  const allTasksQuery = useQuery({
+    queryKey: ["project", projectId, "allTasks"],
+    queryFn: () => ipcClient.listProjectAllTasks(projectId),
+    enabled: activeTab === "mindmap",
+  });
+
   const depsQuery = useQuery({
     queryKey: ["project", projectId, "dependencies"],
     queryFn: () => ipcClient.listProjectDependencies(projectId),
@@ -154,19 +166,36 @@ export function ProjectWorkspaceView({
   const invalidateProject = () => {
     void qc.invalidateQueries({ queryKey: ["project", projectId, "details"] });
     void qc.invalidateQueries({ queryKey: ["project", projectId, "tasks"] });
+    void qc.invalidateQueries({ queryKey: ["project", projectId, "allTasks"] });
     void qc.invalidateQueries({ queryKey: ["project", projectId, "dependencies"] });
     void qc.invalidateQueries({ queryKey: ["project", projectId, "savedViews"] });
     void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
   };
 
   const createTaskMut = useMutation({
-    mutationFn: (vars: { title: string; statusId?: string; dueDate?: string }) =>
+    mutationFn: (vars: {
+      title: string;
+      statusId?: string;
+      dueDate?: string;
+      parentTaskId?: string | null;
+    }) =>
       ipcClient.createTask({
         projectId,
         title: vars.title,
         statusId: vars.statusId,
         dueDate: vars.dueDate,
+        parentTaskId: vars.parentTaskId ?? null,
       }),
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const reparentTaskMut = useMutation({
+    mutationFn: (vars: { taskId: string; newParentId: string | null }) =>
+      ipcClient.reparentTask(vars.taskId, vars.newParentId),
     onSuccess: () => {
       setErrorMsg(null);
       invalidateProject();
@@ -499,6 +528,9 @@ export function ProjectWorkspaceView({
             ["kanban", Columns3, "projects.tabs.kanban"],
             ["gantt", GanttChartSquare, "projects.tabs.gantt"],
             ["calendar", CalendarIcon, "projects.tabs.calendar"],
+            ["mindmap", Network, "projects.tabs.mindmap"],
+            ["workload", Users, "projects.tabs.workload"],
+            ["chat", MessageSquare, "projects.tabs.chat"],
             ["statuses", ListChecks, "projects.tabs.statuses"],
             ["fields", SlidersHorizontal, "projects.tabs.fields"],
             ["members", Shield, "projects.tabs.members"],
@@ -748,6 +780,40 @@ export function ProjectWorkspaceView({
           onCreateTaskOnDate={(title, dueDate) =>
             createTaskMut.mutate({ title, dueDate })
           }
+        />
+      ) : null}
+
+      {activeTab === "mindmap" ? (
+        <MindMapView
+          project={project}
+          allTasks={allTasksQuery.data ?? tasksQuery.data ?? []}
+          statuses={statuses}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
+          onCreateTask={(title, parentTaskId) =>
+            createTaskMut.mutate({ title, parentTaskId })
+          }
+          onReparentTask={(taskId, newParentId) =>
+            reparentTaskMut.mutate({ taskId, newParentId })
+          }
+        />
+      ) : null}
+
+      {activeTab === "workload" ? (
+        <WorkloadView
+          tasks={tasksQuery.data ?? []}
+          users={users}
+          onSelectTask={(id) => openTask(id)}
+        />
+      ) : null}
+
+      {activeTab === "chat" ? (
+        <ChatView
+          spaceId={project.spaceId}
+          projectId={project.id}
+          users={users}
+          canPost={canWrite}
+          canManage={canManage}
         />
       ) : null}
 

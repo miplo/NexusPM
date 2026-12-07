@@ -9,9 +9,12 @@ import type {
   AttachmentPayload,
   AuditLogEntry,
   AuditLogFilter,
+  ChatChannel,
+  ChatMessage,
   ChecklistItem,
   CloneTemplateRequest,
   Comment,
+  CreateChannelRequest,
   CreateCustomFieldRequest,
   CreateFolderRequest,
   CreateProjectRequest,
@@ -26,6 +29,8 @@ import type {
   ImportedTaskRow,
   LoginRequest,
   MoveTaskRequest,
+  NotificationItem,
+  NotificationPreferences,
   Project,
   ProjectDetails,
   ProjectExportBundle,
@@ -33,6 +38,7 @@ import type {
   ProjectStatus,
   SavedView,
   ScopeRole,
+  SendChatMessageRequest,
   SessionStatus,
   SetupFirstAdminRequest,
   Space,
@@ -44,6 +50,7 @@ import type {
   TaskSummary,
   TimeEntry,
   UpdateCustomFieldRequest,
+  UpdateNotificationPrefsRequest,
   UpdateProjectRequest,
   UpdateSpaceRequest,
   UpdateStatusRequest,
@@ -93,6 +100,10 @@ interface MockStore {
   savedViews: SavedView[];
   dependencies: TaskDependency[];
   auditLogs: AuditLogEntry[];
+  channels: ChatChannel[];
+  messages: { msg: ChatMessage; attachmentBase64?: string }[];
+  notifications: NotificationItem[];
+  notifPrefs: NotificationPreferences | null;
 }
 
 const mock: MockStore = {
@@ -116,6 +127,10 @@ const mock: MockStore = {
   savedViews: [],
   dependencies: [],
   auditLogs: [],
+  channels: [],
+  messages: [],
+  notifications: [],
+  notifPrefs: null,
 };
 
 export function resetBrowserMockSession(): void {
@@ -139,6 +154,10 @@ export function resetBrowserMockSession(): void {
   mock.savedViews = [];
   mock.dependencies = [];
   mock.auditLogs = [];
+  mock.channels = [];
+  mock.messages = [];
+  mock.notifications = [];
+  mock.notifPrefs = null;
 }
 
 function buildMockSession(): SessionStatus {
@@ -1246,5 +1265,202 @@ export const ipcClient = {
       return created;
     }
     return invoke<TaskSummary[]>("import_tasks_batch", { projectId, rows });
+  },
+
+  // --- Mind Map hierarchy, Chat & Notifications (Jalon 3) ---
+  async listProjectAllTasks(projectId: string): Promise<TaskSummary[]> {
+    if (!isTauriRuntime()) {
+      return mock.tasks
+        .filter((t) => t.projectId === projectId)
+        .sort((a, b) => a.position - b.position);
+    }
+    return invoke<TaskSummary[]>("list_project_all_tasks", { projectId });
+  },
+
+  async reparentTask(taskId: string, newParentId: string | null): Promise<TaskSummary> {
+    if (!isTauriRuntime()) {
+      const idx = mock.tasks.findIndex((t) => t.id === taskId);
+      if (idx < 0) throw { code: "NOT_FOUND", message: "Tâche introuvable." };
+      const updated = { ...mock.tasks[idx]!, parentTaskId: newParentId };
+      mock.tasks[idx] = updated;
+      return updated;
+    }
+    return invoke<TaskSummary>("reparent_task", { taskId, newParentId });
+  },
+
+  async listChatChannels(spaceId: string, projectId?: string | null): Promise<ChatChannel[]> {
+    if (!isTauriRuntime()) {
+      const pid = projectId ?? null;
+      let list = mock.channels.filter((c) => c.spaceId === spaceId && c.projectId === pid);
+      if (list.length === 0) {
+        const general: ChatChannel = {
+          id: nextMockId(),
+          spaceId,
+          projectId: pid,
+          name: "général",
+          description: "Canal principal d'équipe",
+          createdBy: mock.currentUser?.id ?? nextMockId(),
+          createdAt: new Date().toISOString(),
+          messageCount: 0,
+        };
+        mock.channels.push(general);
+        list = [general];
+      }
+      return list;
+    }
+    return invoke<ChatChannel[]>("list_chat_channels", { spaceId, projectId: projectId ?? null });
+  },
+
+  async createChatChannel(request: CreateChannelRequest): Promise<ChatChannel> {
+    if (!isTauriRuntime()) {
+      const ch: ChatChannel = {
+        id: nextMockId(),
+        spaceId: request.spaceId,
+        projectId: request.projectId ?? null,
+        name: request.name.trim().replace(/^#/, ""),
+        description: request.description ?? "",
+        createdBy: mock.currentUser?.id ?? nextMockId(),
+        createdAt: new Date().toISOString(),
+        messageCount: 0,
+      };
+      mock.channels.push(ch);
+      return ch;
+    }
+    return invoke<ChatChannel>("create_chat_channel", { request });
+  },
+
+  async deleteChatChannel(channelId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.channels = mock.channels.filter((c) => c.id !== channelId);
+      mock.messages = mock.messages.filter((m) => m.msg.channelId !== channelId);
+      return;
+    }
+    return invoke<void>("delete_chat_channel", { channelId });
+  },
+
+  async listChatMessages(channelId: string, search?: string): Promise<ChatMessage[]> {
+    if (!isTauriRuntime()) {
+      const q = search?.trim().toLowerCase() ?? "";
+      return mock.messages
+        .filter(
+          (m) =>
+            m.msg.channelId === channelId &&
+            (!q ||
+              m.msg.bodyMd.toLowerCase().includes(q) ||
+              m.msg.authorName.toLowerCase().includes(q)),
+        )
+        .map((m) => m.msg);
+    }
+    return invoke<ChatMessage[]>("list_chat_messages", {
+      channelId,
+      search: search?.trim() ? search.trim() : null,
+    });
+  },
+
+  async sendChatMessage(request: SendChatMessageRequest): Promise<ChatMessage> {
+    if (!isTauriRuntime()) {
+      const msg: ChatMessage = {
+        id: nextMockId(),
+        channelId: request.channelId,
+        authorId: mock.currentUser?.id ?? nextMockId(),
+        authorName: mock.currentUser?.displayName ?? "Utilisateur",
+        authorColor: mock.currentUser?.avatarColor ?? "#6366F1",
+        parentMessageId: request.parentMessageId ?? null,
+        bodyMd: request.bodyMd.trim(),
+        mentions: request.bodyMd
+          .split(/\s+/)
+          .filter((w) => w.startsWith("@"))
+          .map((w) => w.slice(1)),
+        attachmentName: request.attachmentName ?? null,
+        attachmentMime: request.attachmentMime ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      mock.messages.push({ msg, attachmentBase64: request.attachmentBase64 ?? undefined });
+      return msg;
+    }
+    return invoke<ChatMessage>("send_chat_message", { request });
+  },
+
+  async readChatAttachment(messageId: string): Promise<AttachmentPayload> {
+    if (!isTauriRuntime()) {
+      const found = mock.messages.find((m) => m.msg.id === messageId);
+      if (!found || !found.attachmentBase64) {
+        throw { code: "NOT_FOUND", message: "Pièce jointe introuvable." };
+      }
+      return {
+        fileName: found.msg.attachmentName ?? "fichier",
+        mimeType: found.msg.attachmentMime ?? "application/octet-stream",
+        dataBase64: found.attachmentBase64,
+      };
+    }
+    return invoke<AttachmentPayload>("read_chat_attachment", { messageId });
+  },
+
+  async deleteChatMessage(messageId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.messages = mock.messages.filter((m) => m.msg.id !== messageId);
+      return;
+    }
+    return invoke<void>("delete_chat_message", { messageId });
+  },
+
+  async listNotifications(): Promise<NotificationItem[]> {
+    if (!isTauriRuntime()) {
+      return mock.notifications.filter((n) => n.userId === mock.currentUser?.id);
+    }
+    return invoke<NotificationItem[]>("list_notifications");
+  },
+
+  async markNotificationRead(notificationId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      const item = mock.notifications.find((n) => n.id === notificationId);
+      if (item) item.isRead = true;
+      return;
+    }
+    return invoke<void>("mark_notification_read", { notificationId });
+  },
+
+  async markAllNotificationsRead(): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.notifications.forEach((n) => {
+        if (n.userId === mock.currentUser?.id) n.isRead = true;
+      });
+      return;
+    }
+    return invoke<void>("mark_all_notifications_read");
+  },
+
+  async getNotificationPreferences(): Promise<NotificationPreferences> {
+    if (!isTauriRuntime()) {
+      return (
+        mock.notifPrefs ?? {
+          userId: mock.currentUser?.id ?? nextMockId(),
+          inAppEnabled: true,
+          windowsNativeEnabled: true,
+          dueReminderHours: 24,
+          mentionsEnabled: true,
+          chatEnabled: true,
+        }
+      );
+    }
+    return invoke<NotificationPreferences>("get_notification_preferences");
+  },
+
+  async updateNotificationPreferences(
+    request: UpdateNotificationPrefsRequest,
+  ): Promise<NotificationPreferences> {
+    if (!isTauriRuntime()) {
+      mock.notifPrefs = {
+        userId: mock.currentUser?.id ?? nextMockId(),
+        ...request,
+      };
+      return mock.notifPrefs;
+    }
+    return invoke<NotificationPreferences>("update_notification_preferences", { request });
+  },
+
+  async checkDueReminders(): Promise<NotificationItem[]> {
+    if (!isTauriRuntime()) return [];
+    return invoke<NotificationItem[]>("check_due_reminders");
   },
 };

@@ -8,11 +8,18 @@ struct SqliteMigration {
     sql: &'static str,
 }
 
-const SQLITE_MIGRATIONS: &[SqliteMigration] = &[SqliteMigration {
-    version: 1,
-    name: "001_initial_schema",
-    sql: include_str!("sqlite/001_initial_schema.sql"),
-}];
+const SQLITE_MIGRATIONS: &[SqliteMigration] = &[
+    SqliteMigration {
+        version: 1,
+        name: "001_initial_schema",
+        sql: include_str!("sqlite/001_initial_schema.sql"),
+    },
+    SqliteMigration {
+        version: 2,
+        name: "002_chat_and_notifications",
+        sql: include_str!("sqlite/002_chat_and_notifications.sql"),
+    },
+];
 
 /// Applique les migrations SQLite non encore exécutées de façon idempotente.
 /// Retourne le nombre de nouvelles migrations appliquées.

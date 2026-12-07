@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "Milestone 2 — Planning & Reporting"
+    "milestoneBadge": "Milestone 3 — Collaboration & Alerts"
   },
   "common": {
     "cancel": "Cancel",
@@ -156,6 +156,9 @@
       "kanban": "Kanban",
       "gantt": "Gantt",
       "calendar": "Calendar",
+      "mindmap": "Mind Map",
+      "workload": "Workload",
+      "chat": "Chat",
       "statuses": "Statuses",
       "fields": "Custom Fields",
       "members": "Permissions (RBAC)"
@@ -372,5 +375,47 @@
     "importJson": "Restore JSON Project",
     "importSuccess": "{{count}} task(s) imported successfully.",
     "restoreSuccess": "Project restored from JSON backup."
+  },
+  "mindmap": {
+    "hint": "Click a node to select it, add child subtasks, or reorganize hierarchy directly on the mind map.",
+    "addRootTask": "Add root branch",
+    "addChildTo": "Add subtask under \"{{title}}\"",
+    "reparentLabel": "Move under",
+    "rootNode": "Project root",
+    "openDetail": "Open task drawer"
+  },
+  "workload": {
+    "title": "Team Workload",
+    "weeklyCapacity": "Weekly capacity (h)",
+    "overload": "Overloaded",
+    "nearLimit": "High load",
+    "healthy": "Balanced",
+    "member": "Team member",
+    "weekPrefix": "Wk"
+  },
+  "chat": {
+    "channels": "Channels",
+    "newChannel": "New channel",
+    "channelPlaceholder": "e.g. design, release...",
+    "searchPlaceholder": "Search in this channel...",
+    "messagePlaceholder": "Message #{{channel}}... (@mentions supported)",
+    "reply": "Reply",
+    "replyingTo": "Replying to {{author}}",
+    "attachFile": "Attach file",
+    "send": "Send",
+    "emptyChannel": "No messages in this channel yet. Start the conversation!",
+    "spaceChatTitle": "Workspace Chat"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications yet.",
+    "preferences": "Preferences",
+    "inApp": "In-app notifications (toasts & center)",
+    "windowsNative": "Native Windows notifications",
+    "mentions": "@mention alerts",
+    "chat": "Chat message alerts",
+    "dueReminderHours": "Due date reminder window (hours)",
+    "checkReminders": "Check due reminders"
   }
 }

@@ -1,4 +1,5 @@
 pub mod audit;
+pub mod collaboration;
 pub mod error;
 pub mod mode;
 pub mod project;

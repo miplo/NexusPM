@@ -186,6 +186,8 @@ pub fn run() {
             commands::projects::update_custom_field,
             commands::projects::delete_custom_field,
             commands::tasks::list_project_tasks,
+            commands::tasks::list_project_all_tasks,
+            commands::tasks::reparent_task,
             commands::tasks::get_task_detail,
             commands::tasks::create_task,
             commands::tasks::update_task,
@@ -219,6 +221,19 @@ pub fn run() {
             commands::audit_export::export_project_json,
             commands::audit_export::import_project_json,
             commands::audit_export::import_tasks_batch,
+            commands::collaboration::list_chat_channels,
+            commands::collaboration::create_chat_channel,
+            commands::collaboration::delete_chat_channel,
+            commands::collaboration::list_chat_messages,
+            commands::collaboration::send_chat_message,
+            commands::collaboration::read_chat_attachment,
+            commands::collaboration::delete_chat_message,
+            commands::collaboration::list_notifications,
+            commands::collaboration::mark_notification_read,
+            commands::collaboration::mark_all_notifications_read,
+            commands::collaboration::get_notification_preferences,
+            commands::collaboration::update_notification_preferences,
+            commands::collaboration::check_due_reminders,
         ])
         .run(tauri::generate_context!())
         .expect("Erreur critique lors du démarrage de NexusPM");

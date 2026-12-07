@@ -5,6 +5,7 @@ import {
   Folder as FolderIcon,
   FolderPlus,
   Layers,
+  MessageSquare,
   Plus,
   Shield,
   Trash2,
@@ -14,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { extractErrorMessage, ipcClient, type ScopeRole, type SpaceTreeNode } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
+import { ChatView } from "@modules/chat";
 import {
   Badge,
   Button,
@@ -55,6 +57,8 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
   const [memberRole, setMemberRole] = useState<ScopeRole>("CONTRIBUTOR");
 
   const isSpaceAdmin = node.space.effectiveRole === "ADMIN";
+  const canPostChat =
+    node.space.effectiveRole === "ADMIN" || node.space.effectiveRole === "CONTRIBUTOR";
   const isGlobalAdmin = currentUser?.globalRole === "ADMIN";
 
   const membersQuery = useQuery({
@@ -357,6 +361,20 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
             ) : null}
           </CardContent>
         </Card>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-text-secondary">
+          <MessageSquare className="h-4 w-4 text-brand-600 dark:text-brand-500" />
+          {t("chat.spaceChatTitle")} — {node.space.name}
+        </h2>
+        <ChatView
+          spaceId={node.space.id}
+          projectId={null}
+          users={directoryQuery.data ?? []}
+          canPost={canPostChat}
+          canManage={isSpaceAdmin}
+        />
       </div>
 
       <Modal
