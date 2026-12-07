@@ -1,4 +1,6 @@
 export const VIEWS_MODULE_ID = "views" as const;
+export { CalendarView } from "./CalendarView";
+export { DashboardView } from "./DashboardView";
 export {
   DEFAULT_TASK_FILTERS,
   filterAndSortTasks,
@@ -6,5 +8,6 @@ export {
   PRIORITY_COLORS,
   type TaskFilterState,
 } from "./filterUtils";
+export { GanttView } from "./GanttView";
 export { KanbanView } from "./KanbanView";
 export { ListView } from "./ListView";

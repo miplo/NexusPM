@@ -3,9 +3,13 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  BarChart3,
   Bookmark,
+  Calendar as CalendarIcon,
   Columns3,
   Copy,
+  Download,
+  GanttChartSquare,
   List,
   ListChecks,
   Plus,
@@ -27,10 +31,14 @@ import {
   type TaskSummary,
 } from "@core/ipc/client";
 import { useWorkspaceNavStore, type ProjectTab } from "@core/navigation/useWorkspaceNavStore";
+import { ImportExportModal } from "@modules/audit-export";
 import { TaskDetailDrawer } from "@modules/tasks";
 import {
+  CalendarView,
+  DashboardView,
   DEFAULT_TASK_FILTERS,
   filterAndSortTasks,
+  GanttView,
   KanbanView,
   ListView,
   type TaskFilterState,
@@ -82,6 +90,7 @@ export function ProjectWorkspaceView({
   const [saveViewOpen, setSaveViewOpen] = useState(false);
   const [saveViewName, setSaveViewName] = useState("");
   const [saveViewShared, setSaveViewShared] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   // Ajout statut
   const [statusName, setStatusName] = useState("");
@@ -114,6 +123,11 @@ export function ProjectWorkspaceView({
     queryFn: () => ipcClient.listProjectTasks(projectId),
   });
 
+  const depsQuery = useQuery({
+    queryKey: ["project", projectId, "dependencies"],
+    queryFn: () => ipcClient.listProjectDependencies(projectId),
+  });
+
   const savedViewsQuery = useQuery({
     queryKey: ["project", projectId, "savedViews"],
     queryFn: () => ipcClient.listSavedViews(projectId),
@@ -140,17 +154,38 @@ export function ProjectWorkspaceView({
   const invalidateProject = () => {
     void qc.invalidateQueries({ queryKey: ["project", projectId, "details"] });
     void qc.invalidateQueries({ queryKey: ["project", projectId, "tasks"] });
+    void qc.invalidateQueries({ queryKey: ["project", projectId, "dependencies"] });
     void qc.invalidateQueries({ queryKey: ["project", projectId, "savedViews"] });
     void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
   };
 
   const createTaskMut = useMutation({
-    mutationFn: (vars: { title: string; statusId?: string }) =>
+    mutationFn: (vars: { title: string; statusId?: string; dueDate?: string }) =>
       ipcClient.createTask({
         projectId,
         title: vars.title,
         statusId: vars.statusId,
+        dueDate: vars.dueDate,
       }),
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const addDependencyMut = useMutation({
+    mutationFn: (vars: { taskId: string; dependsOnTaskId: string }) =>
+      ipcClient.addTaskDependency(vars.taskId, vars.dependsOnTaskId),
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const deleteDependencyMut = useMutation({
+    mutationFn: (dependencyId: string) => ipcClient.deleteTaskDependency(dependencyId),
     onSuccess: () => {
       setErrorMsg(null);
       invalidateProject();
@@ -165,6 +200,7 @@ export function ProjectWorkspaceView({
         statusId: string;
         priority: TaskPriority;
         assigneeId: string | null;
+        startDate: string | null;
         dueDate: string | null;
       }>;
     }) =>
@@ -176,7 +212,8 @@ export function ProjectWorkspaceView({
         priority: vars.patch.priority ?? vars.task.priority,
         assigneeId:
           vars.patch.assigneeId !== undefined ? vars.patch.assigneeId : vars.task.assigneeId,
-        startDate: vars.task.startDate,
+        startDate:
+          vars.patch.startDate !== undefined ? vars.patch.startDate : vars.task.startDate,
         dueDate: vars.patch.dueDate !== undefined ? vars.patch.dueDate : vars.task.dueDate,
         estimatedMinutes: vars.task.estimatedMinutes,
         position: vars.task.position,
@@ -381,7 +418,11 @@ export function ProjectWorkspaceView({
     }
   };
 
-  const isTaskView = activeTab === "list" || activeTab === "kanban";
+  const isTaskView =
+    activeTab === "list" ||
+    activeTab === "kanban" ||
+    activeTab === "gantt" ||
+    activeTab === "calendar";
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-6">
@@ -406,6 +447,14 @@ export function ProjectWorkspaceView({
         </div>
 
         <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setExportOpen(true)}
+            leftIcon={<Download className="h-3.5 w-3.5" />}
+          >
+            {t("export.button")}
+          </Button>
           {project.isTemplate && adminSpaces.length > 0 ? (
             <Button
               size="sm"
@@ -445,8 +494,11 @@ export function ProjectWorkspaceView({
       <div className="flex flex-wrap items-center gap-1 border-b border-border-default">
         {(
           [
+            ["dashboard", BarChart3, "projects.tabs.dashboard"],
             ["list", List, "projects.tabs.list"],
             ["kanban", Columns3, "projects.tabs.kanban"],
+            ["gantt", GanttChartSquare, "projects.tabs.gantt"],
+            ["calendar", CalendarIcon, "projects.tabs.calendar"],
             ["statuses", ListChecks, "projects.tabs.statuses"],
             ["fields", SlidersHorizontal, "projects.tabs.fields"],
             ["members", Shield, "projects.tabs.members"],
@@ -635,6 +687,10 @@ export function ProjectWorkspaceView({
         </div>
       ) : null}
 
+      {activeTab === "dashboard" ? (
+        <DashboardView tasks={tasksQuery.data ?? []} statuses={statuses} users={users} />
+      ) : null}
+
       {activeTab === "list" ? (
         <ListView
           tasks={filteredTasks}
@@ -659,6 +715,38 @@ export function ProjectWorkspaceView({
           onQuickCreate={(title, statusId) => createTaskMut.mutate({ title, statusId })}
           onMoveTask={(taskId, statusId, position) =>
             moveTaskMut.mutate({ taskId, statusId, position })
+          }
+        />
+      ) : null}
+
+      {activeTab === "gantt" ? (
+        <GanttView
+          tasks={filteredTasks}
+          statuses={statuses}
+          dependencies={depsQuery.data ?? []}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
+          onUpdateDates={(task, startDate, dueDate) =>
+            updateTaskMut.mutate({ task, patch: { startDate, dueDate } })
+          }
+          onAddDependency={(taskId, dependsOnTaskId) =>
+            addDependencyMut.mutate({ taskId, dependsOnTaskId })
+          }
+          onDeleteDependency={(depId) => deleteDependencyMut.mutate(depId)}
+        />
+      ) : null}
+
+      {activeTab === "calendar" ? (
+        <CalendarView
+          tasks={filteredTasks}
+          statuses={statuses}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
+          onRescheduleTask={(task, dueDate) =>
+            updateTaskMut.mutate({ task, patch: { dueDate } })
+          }
+          onCreateTaskOnDate={(title, dueDate) =>
+            createTaskMut.mutate({ title, dueDate })
           }
         />
       ) : null}
@@ -988,6 +1076,18 @@ export function ProjectWorkspaceView({
           onSelectTask={(id) => openTask(id)}
         />
       ) : null}
+
+      <ImportExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        project={project}
+        tasks={tasksQuery.data ?? []}
+        statuses={statuses}
+        customFields={customFields}
+        users={users}
+        canWrite={canWrite}
+        canManage={canManage}
+      />
 
       <Modal
         open={saveViewOpen}

@@ -7,6 +7,8 @@ import type {
   AppInfo,
   Attachment,
   AttachmentPayload,
+  AuditLogEntry,
+  AuditLogFilter,
   ChecklistItem,
   CloneTemplateRequest,
   Comment,
@@ -21,10 +23,12 @@ import type {
   Folder,
   GlobalSearchHit,
   HealthStatus,
+  ImportedTaskRow,
   LoginRequest,
   MoveTaskRequest,
   Project,
   ProjectDetails,
+  ProjectExportBundle,
   ProjectMember,
   ProjectStatus,
   SavedView,
@@ -35,6 +39,7 @@ import type {
   SpaceMember,
   SpaceTreeNode,
   Tag,
+  TaskDependency,
   TaskDetail,
   TaskSummary,
   TimeEntry,
@@ -86,6 +91,8 @@ interface MockStore {
   attachments: { meta: Attachment; dataBase64: string }[];
   timeEntries: TimeEntry[];
   savedViews: SavedView[];
+  dependencies: TaskDependency[];
+  auditLogs: AuditLogEntry[];
 }
 
 const mock: MockStore = {
@@ -107,6 +114,8 @@ const mock: MockStore = {
   attachments: [],
   timeEntries: [],
   savedViews: [],
+  dependencies: [],
+  auditLogs: [],
 };
 
 export function resetBrowserMockSession(): void {
@@ -128,6 +137,8 @@ export function resetBrowserMockSession(): void {
   mock.attachments = [];
   mock.timeEntries = [];
   mock.savedViews = [];
+  mock.dependencies = [];
+  mock.auditLogs = [];
 }
 
 function buildMockSession(): SessionStatus {
@@ -1094,5 +1105,146 @@ export const ipcClient = {
       return hits;
     }
     return invoke<GlobalSearchHit[]>("global_search", { query });
+  },
+
+  // --- Dependencies (Gantt), Audit Log & Import/Export (Jalon 2) ---
+  async listProjectDependencies(projectId: string): Promise<TaskDependency[]> {
+    if (!isTauriRuntime()) {
+      const ids = new Set(mock.tasks.filter((t) => t.projectId === projectId).map((t) => t.id));
+      return mock.dependencies.filter((d) => ids.has(d.taskId));
+    }
+    return invoke<TaskDependency[]>("list_project_dependencies", { projectId });
+  },
+
+  async addTaskDependency(
+    taskId: string,
+    dependsOnTaskId: string,
+    dependencyType = "finish_to_start",
+  ): Promise<TaskDependency> {
+    if (!isTauriRuntime()) {
+      if (taskId === dependsOnTaskId) {
+        throw { code: "VALIDATION_ERROR", message: "Une tâche ne peut pas dépendre d'elle-même." };
+      }
+      const dep: TaskDependency = {
+        id: nextMockId(),
+        taskId,
+        dependsOnTaskId,
+        dependencyType,
+        createdAt: new Date().toISOString(),
+      };
+      mock.dependencies.push(dep);
+      return dep;
+    }
+    return invoke<TaskDependency>("add_task_dependency", {
+      taskId,
+      dependsOnTaskId,
+      dependencyType,
+    });
+  },
+
+  async deleteTaskDependency(dependencyId: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      mock.dependencies = mock.dependencies.filter((d) => d.id !== dependencyId);
+      return;
+    }
+    return invoke<void>("delete_task_dependency", { dependencyId });
+  },
+
+  async listAuditLogs(filter?: AuditLogFilter): Promise<AuditLogEntry[]> {
+    if (!isTauriRuntime()) {
+      const q = filter?.search?.trim().toLowerCase() ?? "";
+      return mock.auditLogs.filter((l) => {
+        if (filter?.entityType && l.entityType !== filter.entityType) return false;
+        if (q && !l.action.toLowerCase().includes(q) && !l.entityId.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+    }
+    return invoke<AuditLogEntry[]>("list_audit_logs", { filter: filter ?? null });
+  },
+
+  async exportProjectJson(projectId: string): Promise<ProjectExportBundle> {
+    if (!isTauriRuntime()) {
+      const details = await ipcClient.getProjectDetails(projectId);
+      const tasks = await ipcClient.listProjectTasks(projectId);
+      const dependencies = await ipcClient.listProjectDependencies(projectId);
+      mock.auditLogs.unshift({
+        id: nextMockId(),
+        actorId: mock.currentUser?.id ?? null,
+        actorName: mock.currentUser?.displayName ?? null,
+        actorEmail: mock.currentUser?.email ?? null,
+        action: "export.project_json",
+        entityType: "project",
+        entityId: projectId,
+        beforeJson: null,
+        afterJson: JSON.stringify({ tasksCount: tasks.length }),
+        createdAt: new Date().toISOString(),
+      });
+      return {
+        schemaVersion: 1,
+        exportedAt: new Date().toISOString(),
+        project: details.project,
+        statuses: details.statuses,
+        customFields: details.customFields,
+        tasks,
+        dependencies,
+      };
+    }
+    return invoke<ProjectExportBundle>("export_project_json", { projectId });
+  },
+
+  async importProjectJson(targetSpaceId: string, bundle: ProjectExportBundle): Promise<Project> {
+    if (!isTauriRuntime()) {
+      const created = await ipcClient.createProject({
+        spaceId: targetSpaceId,
+        name: `${bundle.project.name} (Import)`,
+        description: bundle.project.description,
+        color: bundle.project.color,
+      });
+      for (const t of bundle.tasks) {
+        await ipcClient.createTask({
+          projectId: created.id,
+          title: t.title,
+          description: t.description,
+          priority: t.priority,
+          startDate: t.startDate,
+          dueDate: t.dueDate,
+          estimatedMinutes: t.estimatedMinutes,
+          isMilestone: t.isMilestone,
+        });
+      }
+      return created;
+    }
+    return invoke<Project>("import_project_json", { targetSpaceId, bundle });
+  },
+
+  async importTasksBatch(projectId: string, rows: ImportedTaskRow[]): Promise<TaskSummary[]> {
+    if (!isTauriRuntime()) {
+      const created: TaskSummary[] = [];
+      for (const row of rows) {
+        if (!row.title.trim()) continue;
+        const st = mock.statuses.find(
+          (s) =>
+            s.projectId === projectId &&
+            row.statusName &&
+            s.name.toLowerCase() === row.statusName.trim().toLowerCase(),
+        );
+        const task = await ipcClient.createTask({
+          projectId,
+          statusId: st?.id,
+          title: row.title,
+          description: row.description,
+          priority: row.priority,
+          startDate: row.startDate,
+          dueDate: row.dueDate,
+          estimatedMinutes: row.estimatedMinutes,
+          isMilestone: row.isMilestone,
+        });
+        created.push(task);
+      }
+      return created;
+    }
+    return invoke<TaskSummary[]>("import_tasks_batch", { projectId, rows });
   },
 };

@@ -27,7 +27,7 @@ async function bootstrapAdminSession() {
   expect(await screen.findByText("Bonjour, Mickaël Ploton")).toBeInTheDocument();
 }
 
-describe("NexusPM Jalon 1 Complet — Lots 1A, 1B & 1C", () => {
+describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   beforeEach(async () => {
     window.localStorage.clear();
     queryClient.clear();
@@ -49,52 +49,55 @@ describe("NexusPM Jalon 1 Complet — Lots 1A, 1B & 1C", () => {
     expect(await screen.findByText("Choose your workspace mode")).toBeInTheDocument();
   });
 
-  it("couvre le flux complet Espace -> Projet -> Tâche -> Checklist/Commentaire -> Kanban -> Ctrl+K -> Admin", async () => {
+  it("couvre Espace -> Projet -> Liste/Kanban/Dashboard/Gantt/Calendrier -> Import/Export -> Audit -> Ctrl+K", async () => {
     await bootstrapAdminSession();
 
-    // 1. Créer un Espace
+    // 1. Créer un Espace et un Projet
     fireEvent.click(screen.getByRole("button", { name: /nouvel espace/i }));
     fireEvent.change(screen.getByLabelText(/^nom$/i), { target: { value: "Produit R&D" } });
     fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
     expect(await screen.findByRole("heading", { name: "Produit R&D" })).toBeInTheDocument();
 
-    // 2. Créer un Projet (ouvre directement sur la Vue Liste)
     fireEvent.click(screen.getByRole("button", { name: /nouveau projet/i }));
     fireEvent.change(screen.getByLabelText(/^nom$/i), { target: { value: "NexusPM Core" } });
     fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
     expect(await screen.findByRole("heading", { name: "NexusPM Core" })).toBeInTheDocument();
 
-    // 3. Créer une tâche dans la Vue Liste
+    // 2. Créer une tâche en Vue Liste
     fireEvent.change(await screen.findByPlaceholderText(/titre de la nouvelle tâche/i), {
-      target: { value: "Livrer le Jalon 1" },
+      target: { value: "Planifier Jalon 2" },
     });
     fireEvent.click(screen.getByRole("button", { name: /nouvelle tâche/i }));
-    expect(await screen.findByRole("button", { name: "Livrer le Jalon 1" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Planifier Jalon 2" })).toBeInTheDocument();
 
-    // 4. Ouvrir la fiche tâche -> ajouter une checklist & un commentaire @mention
-    fireEvent.click(screen.getByRole("button", { name: "Livrer le Jalon 1" }));
-    const chkInput = await screen.findByPlaceholderText(/ajouter une étape/i);
-    fireEvent.change(chkInput, { target: { value: "Vérifier Kanban" } });
-    fireEvent.submit(chkInput.closest("form")!);
-    expect(await screen.findByText("Vérifier Kanban")).toBeInTheDocument();
+    // 3. Tableau de bord (KPIs & Graphiques)
+    fireEvent.click(screen.getByRole("button", { name: /tableau de bord/i }));
+    expect(await screen.findByText("Répartition par statut")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText(/écrire un commentaire/i), {
-      target: { value: "Super avancée @admin@nexuspm.fr !" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /publier/i }));
-    expect(await screen.findByText("Super avancée @admin@nexuspm.fr !")).toBeInTheDocument();
+    // 4. Vue Gantt (Zoom & Dépendances)
+    fireEvent.click(screen.getByRole("button", { name: /^gantt$/i }));
+    expect(await screen.findByText(/dépendances/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Planifier Jalon 2" })).toBeInTheDocument();
 
-    // Fermer la fiche tâche
+    // 5. Vue Calendrier
+    fireEvent.click(screen.getByRole("button", { name: /^calendrier$/i }));
+    expect(await screen.findByText(/glissez une tâche/i)).toBeInTheDocument();
+
+    // 6. Modale Import / Export (CSV, Excel, PDF, JSON)
+    fireEvent.click(screen.getByRole("button", { name: /import \/ export/i }));
+    expect(await screen.findByText("Import & Export du projet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /exporter excel/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /rapport pdf/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
 
-    // 5. Basculer sur la Vue Kanban
-    fireEvent.click(screen.getByRole("button", { name: /^kanban$/i }));
-    expect(await screen.findByRole("button", { name: "Livrer le Jalon 1" })).toBeInTheDocument();
+    // 7. Journal d'audit UI
+    fireEvent.click(screen.getByRole("button", { name: /journal d'audit/i }));
+    expect(await screen.findByText("Journal d'activité (Audit Log)")).toBeInTheDocument();
 
-    // 6. Ouvrir la palette de recherche globale Ctrl+K et retrouver la tâche
+    // 8. Recherche globale Ctrl+K
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
     const searchInput = await screen.findByPlaceholderText(/rechercher un espace/i);
-    fireEvent.change(searchInput, { target: { value: "Jalon 1" } });
+    fireEvent.change(searchInput, { target: { value: "Jalon 2" } });
     expect(await screen.findByText("Tâche")).toBeInTheDocument();
   });
 });

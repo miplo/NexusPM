@@ -3,8 +3,8 @@ use crate::domain::error::{AppError, AppResult};
 use crate::domain::rbac::GlobalRole;
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDetail, TaskPriority, TaskSummary, TimeEntry,
-    UpdateTaskInput,
+    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority, TaskSummary,
+    TimeEntry, UpdateTaskInput,
 };
 use crate::security::crypto::{decrypt_bytes, encrypt_bytes};
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -1336,5 +1336,159 @@ impl SqliteEncryptedStore {
 
         hits.truncate(limit);
         Ok(hits)
+    }
+
+    pub(super) fn dependencies_list_project(&self, project_id: Uuid) -> AppResult<Vec<TaskDependency>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT td.id, td.task_id, td.depends_on_task_id, td.dependency_type, td.created_at
+                 FROM task_dependencies td
+                 JOIN tasks t ON t.id = td.task_id
+                 WHERE t.project_id = ?1
+                 ORDER BY td.created_at ASC",
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([project_id.to_string()], |r| {
+                Ok(TaskDependency {
+                    id: parse_uuid_col(0, &r.get::<_, String>(0)?)?,
+                    task_id: parse_uuid_col(1, &r.get::<_, String>(1)?)?,
+                    depends_on_task_id: parse_uuid_col(2, &r.get::<_, String>(2)?)?,
+                    dependency_type: r.get(3)?,
+                    created_at: parse_dt_col(4, &r.get::<_, String>(4)?)?,
+                })
+            })
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| AppError::Storage(e.to_string()))?);
+        }
+        Ok(list)
+    }
+
+    pub(super) fn dependencies_add(
+        &self,
+        task_id: Uuid,
+        depends_on_task_id: Uuid,
+        dependency_type: &str,
+    ) -> AppResult<TaskDependency> {
+        if task_id == depends_on_task_id {
+            return Err(AppError::Validation(
+                "Une tâche ne peut pas dépendre d'elle-même.".into(),
+            ));
+        }
+
+        let conn = self.lock_conn()?;
+        let proj_a: Option<String> = conn
+            .query_row("SELECT project_id FROM tasks WHERE id = ?1", [task_id.to_string()], |r| r.get(0))
+            .optional()
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+        let proj_b: Option<String> = conn
+            .query_row(
+                "SELECT project_id FROM tasks WHERE id = ?1",
+                [depends_on_task_id.to_string()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        if proj_a.is_none() || proj_a != proj_b {
+            return Err(AppError::Validation(
+                "Les deux tâches doivent appartenir au même projet.".into(),
+            ));
+        }
+
+        // Détection de cycle BFS : vérifier si `depends_on_task_id` atteint déjà `task_id`
+        let mut visited = std::collections::HashSet::new();
+        let mut queue = std::collections::VecDeque::new();
+        queue.push_back(depends_on_task_id.to_string());
+        let target_str = task_id.to_string();
+
+        while let Some(curr) = queue.pop_front() {
+            if curr == target_str {
+                return Err(AppError::Validation(
+                    "Dépendance circulaire détectée entre ces tâches.".into(),
+                ));
+            }
+            if !visited.insert(curr.clone()) {
+                continue;
+            }
+            let mut stmt = conn
+                .prepare("SELECT depends_on_task_id FROM task_dependencies WHERE task_id = ?1")
+                .map_err(|e| AppError::Storage(e.to_string()))?;
+            let nexts: Vec<String> = stmt
+                .query_map([&curr], |r| r.get(0))
+                .map_err(|e| AppError::Storage(e.to_string()))?
+                .collect::<Result<_, _>>()
+                .unwrap_or_default();
+            for n in nexts {
+                queue.push_back(n);
+            }
+        }
+
+        let id = Uuid::new_v4();
+        let now = Utc::now();
+        let dep_type = if dependency_type == "blocks" {
+            "blocks"
+        } else {
+            "finish_to_start"
+        };
+
+        conn.execute(
+            "INSERT INTO task_dependencies (id, task_id, depends_on_task_id, dependency_type, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                id.to_string(),
+                task_id.to_string(),
+                depends_on_task_id.to_string(),
+                dep_type,
+                now.to_rfc3339(),
+            ],
+        )
+        .map_err(|e| {
+            if e.to_string().contains("UNIQUE") {
+                AppError::Validation("Cette dépendance existe déjà.".into())
+            } else {
+                AppError::Storage(format!("Création dépendance échouée : {e}"))
+            }
+        })?;
+
+        self.persist_locked(&conn)?;
+
+        Ok(TaskDependency {
+            id,
+            task_id,
+            depends_on_task_id,
+            dependency_type: dep_type.to_string(),
+            created_at: now,
+        })
+    }
+
+    pub(super) fn dependencies_delete(&self, dependency_id: Uuid) -> AppResult<()> {
+        let conn = self.lock_conn()?;
+        conn.execute(
+            "DELETE FROM task_dependencies WHERE id = ?1",
+            [dependency_id.to_string()],
+        )
+        .map_err(|e| AppError::Storage(e.to_string()))?;
+        self.persist_locked(&conn)?;
+        Ok(())
+    }
+
+    pub(super) fn dependencies_project_id(&self, dependency_id: Uuid) -> AppResult<Option<Uuid>> {
+        let conn = self.lock_conn()?;
+        let pid: Option<String> = conn
+            .query_row(
+                "SELECT t.project_id FROM task_dependencies td JOIN tasks t ON t.id = td.task_id WHERE td.id = ?1",
+                [dependency_id.to_string()],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+        match pid {
+            Some(s) => Ok(Some(Uuid::parse_str(&s).map_err(|e| AppError::Storage(e.to_string()))?)),
+            None => Ok(None),
+        }
     }
 }

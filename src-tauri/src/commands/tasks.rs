@@ -1,7 +1,7 @@
 use crate::domain::error::AppResult;
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, GlobalSearchHit, SavedView, Tag,
-    TaskDetail, TaskSummary, TimeEntry,
+    TaskDependency, TaskDetail, TaskSummary, TimeEntry,
 };
 use crate::services::task_service::{
     self, AddAttachmentRequest, CreateSavedViewRequest, CreateTaskRequest, MoveTaskRequest,
@@ -253,4 +253,39 @@ pub fn global_search(
     let store = state.require_store()?;
     let actor = state.require_user()?;
     task_service::global_search(store.as_ref(), &actor, query)
+}
+
+#[tauri::command]
+pub fn list_project_dependencies(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> AppResult<Vec<TaskDependency>> {
+    let store = state.require_store()?;
+    let actor = state.require_user()?;
+    task_service::list_project_dependencies(store.as_ref(), &actor, project_id)
+}
+
+#[tauri::command]
+pub fn add_task_dependency(
+    state: State<'_, AppState>,
+    task_id: Uuid,
+    depends_on_task_id: Uuid,
+    dependency_type: Option<String>,
+) -> AppResult<TaskDependency> {
+    let store = state.require_store()?;
+    let actor = state.require_user()?;
+    task_service::add_task_dependency(
+        store.as_ref(),
+        &actor,
+        task_id,
+        depends_on_task_id,
+        dependency_type,
+    )
+}
+
+#[tauri::command]
+pub fn delete_task_dependency(state: State<'_, AppState>, dependency_id: Uuid) -> AppResult<()> {
+    let store = state.require_store()?;
+    let actor = state.require_user()?;
+    task_service::delete_task_dependency(store.as_ref(), &actor, dependency_id)
 }

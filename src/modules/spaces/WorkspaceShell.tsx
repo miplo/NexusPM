@@ -5,6 +5,7 @@ import { ipcClient } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { AdminPanel } from "@modules/admin";
+import { AuditLogView } from "@modules/audit-export";
 import { ProjectWorkspaceView, TemplatesLibrary } from "@modules/projects";
 import { CommandPalette } from "@modules/search";
 import {
@@ -67,6 +68,8 @@ export function WorkspaceShell() {
         <div className="flex-1">
           {route.kind === "admin" && user.globalRole === "ADMIN" ? (
             <AdminPanel />
+          ) : route.kind === "audit" && user.globalRole === "ADMIN" ? (
+            <AuditLogView />
           ) : route.kind === "templates" ? (
             <TemplatesLibrary />
           ) : route.kind === "project" ? (
