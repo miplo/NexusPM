@@ -1,8 +1,8 @@
 {
   "app": {
     "name": "NexusPM",
-    "tagline": "Modern, secure hybrid project management (Encrypted Local & Online PostgreSQL)",
-    "milestoneBadge": "Milestone 0 — Technical Foundation Ready"
+    "tagline": "Modern, secure hybrid project management",
+    "milestoneBadge": "Milestone 1 — Batch 1A"
   },
   "theme": {
     "label": "Theme",
@@ -15,52 +15,86 @@
     "fr": "Français",
     "en": "English"
   },
-  "system": {
-    "ipcTitle": "Tauri v2 ↔ Rust IPC Bridge",
-    "ipcConnected": "Rust core connected",
-    "ipcBrowserFallback": "Browser preview mode (outside Tauri shell)",
-    "ipcChecking": "Checking Rust core...",
-    "version": "Version",
-    "platform": "Platform",
-    "defaultLocale": "Default locale",
-    "refresh": "Test IPC bridge"
-  },
-  "modes": {
-    "title": "Operating Modes",
-    "subtitle": "Two independent storage adapters sharing a unified Rust DataStore trait.",
-    "localTitle": "Local Mode (Offline)",
-    "localDesc": "AES-256 encrypted local SQLite database on disk, zero external server required.",
-    "localStatus": "Planned in Milestone 1",
-    "onlineTitle": "Online Mode (PostgreSQL)",
-    "onlineDesc": "Direct TLS-encrypted PostgreSQL connection with native LISTEN/NOTIFY realtime.",
-    "onlineStatus": "Planned in Milestone 4"
-  },
-  "designSystem": {
-    "title": "Design System Preview",
-    "subtitle": "Reusable components ready for List, Kanban, Gantt, Calendar, and Chat views.",
-    "primaryAction": "New project",
-    "secondaryAction": "Import template",
-    "ghostAction": "Settings",
-    "searchPlaceholder": "Global search (Ctrl+K)...",
-    "statusReady": "Ready",
-    "statusPlanned": "Planned",
-    "statusAlert": "High priority"
-  },
-  "modules": {
-    "title": "Modular Architecture",
-    "subtitle": "11 decoupled domain modules ready for incremental milestone delivery.",
-    "items": {
-      "launcher": "Launcher & DB Profiles",
-      "auth": "Argon2id Authentication",
-      "admin": "Administration & RBAC",
-      "spaces": "Spaces & Folders",
-      "projects": "Projects, Templates & Custom Fields",
-      "tasks": "Tasks, Checklists & Time Tracking",
-      "views": "Views (Dashboard, List, Kanban, Gantt, Calendar, MindMap, Workload)",
-      "chat": "Workspace Chat",
-      "notifications": "In-App & Windows Notifications",
-      "search": "Global Search Ctrl+K & Saved Filters",
-      "audit-export": "Audit Log & Import/Export"
+  "launcher": {
+    "title": "Choose your workspace mode",
+    "subtitle": "NexusPM runs either in encrypted offline local mode or directly connected to a PostgreSQL database.",
+    "local": {
+      "title": "Local Mode (Offline)",
+      "badgeReady": "AES-256-GCM",
+      "description": "AES-256-GCM encrypted local SQLite database on disk, master key protected by Windows Credential Manager.",
+      "vaultExists": "Encrypted vault detected",
+      "vaultNew": "New encrypted vault ready to initialize",
+      "vaultPathLabel": "Vault location",
+      "customPathToggle": "Customize vault file path",
+      "customPathPlaceholder": "Leave empty for default Windows app data folder",
+      "openAction": "Open local vault",
+      "createAction": "Initialize Local Mode",
+      "connecting": "Opening encrypted vault..."
+    },
+    "online": {
+      "title": "Online Mode (PostgreSQL)",
+      "badgePlanned": "Milestone 4",
+      "description": "Direct TLS-encrypted PostgreSQL connection with native LISTEN/NOTIFY realtime (chat & notifications without any extra server).",
+      "comingSoon": "The PostgreSQL adapter will be enabled in Milestone 4 on the same DataStore trait.",
+      "action": "Coming in Milestone 4"
     }
+  },
+  "auth": {
+    "backToLauncher": "Switch mode",
+    "adminNotice": "User accounts are created exclusively by an Administrator.",
+    "securityBadge": "Argon2id hashed passwords",
+    "setup": {
+      "badge": "First launch",
+      "title": "Create the Administrator account",
+      "subtitle": "Your encrypted local vault is ready. Create the first global Administrator account to secure NexusPM.",
+      "displayName": "Full name",
+      "displayNamePlaceholder": "e.g. Jane Doe",
+      "email": "Email address",
+      "emailPlaceholder": "admin@company.com",
+      "password": "Password (at least 8 characters)",
+      "passwordPlaceholder": "••••••••••••",
+      "confirmPassword": "Confirm password",
+      "submit": "Create Administrator & enter",
+      "submitting": "Encrypting & creating...",
+      "passwordMismatch": "Passwords do not match.",
+      "passwordTooShort": "Password must be at least 8 characters long."
+    },
+    "login": {
+      "badge": "Secure sign-in",
+      "title": "Sign in to NexusPM",
+      "subtitle": "Enter your credentials to access your workspace.",
+      "email": "Email address",
+      "emailPlaceholder": "user@company.com",
+      "password": "Password",
+      "passwordPlaceholder": "••••••••••••",
+      "submit": "Sign in",
+      "submitting": "Verifying Argon2id..."
+    }
+  },
+  "workspace": {
+    "roleAdmin": "Administrator",
+    "roleMember": "Member",
+    "modeLocal": "Local AES-256",
+    "modeOnline": "Online PostgreSQL",
+    "logout": "Sign out",
+    "switchMode": "Launcher",
+    "searchShortcut": "Global search...",
+    "nav": {
+      "home": "Home",
+      "spaces": "Spaces & Projects",
+      "admin": "Admin & Permissions",
+      "soon": "Batch 1B"
+    },
+    "welcome": "Welcome, {{name}}",
+    "welcomeSubtitle": "Your secure session is active. Encrypted storage and authentication foundations are live.",
+    "securityCardTitle": "Active session security",
+    "securityVaultLabel": "Active vault",
+    "securityCipher": "AES-256-GCM + Windows Credential Manager",
+    "securityAuth": "Argon2id + Rust-side RBAC enforcement",
+    "nextStepsTitle": "Upcoming Milestone 1 batches",
+    "lot1bTitle": "Batch 1B — Admin, Spaces, Projects & Templates",
+    "lot1bDesc": "User management, per-Space/Project RBAC matrix, folders, deep-clonable templates, custom statuses & custom fields.",
+    "lot1cTitle": "Batch 1C — Tasks, List/Kanban Views & Ctrl+K",
+    "lot1cDesc": "Subtasks, checklists, @mention comments, attachments, time tracker, List View, drag & drop Kanban, and saved filters."
   }
 }
