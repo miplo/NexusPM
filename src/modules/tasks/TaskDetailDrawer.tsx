@@ -40,6 +40,7 @@ import {
   NEXUS_COLORS,
   RichTextEditor,
   Select,
+  requestDeleteConfirmation,
 } from "@shared/index";
 import { formatDuration } from "@modules/views/filterUtils";
 
@@ -482,7 +483,14 @@ export function TaskDetailDrawer({
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => deleteTaskMut.mutate()}
+                onClick={() =>
+                  requestDeleteConfirmation({
+                    itemLabel: task?.title ?? title,
+                    entityType: t("confirmDelete.types.task"),
+                    details: t("confirmDelete.details.task"),
+                    onConfirm: () => deleteTaskMut.mutate(),
+                  })
+                }
                 leftIcon={<Trash2 className="h-3.5 w-3.5 text-status-danger" />}
               >
                 {t("common.delete")}
@@ -913,7 +921,13 @@ export function TaskDetailDrawer({
                       {canWrite ? (
                         <button
                           type="button"
-                          onClick={() => deleteChecklistMut.mutate(item.id)}
+                          onClick={() =>
+                            requestDeleteConfirmation({
+                              itemLabel: item.title,
+                              entityType: t("confirmDelete.types.checklistItem"),
+                              onConfirm: () => deleteChecklistMut.mutate(item.id),
+                            })
+                          }
                           className="text-text-muted hover:text-status-danger cursor-pointer"
                         >
                           <Trash2 className="h-3 w-3" />
@@ -1169,7 +1183,13 @@ export function TaskDetailDrawer({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => deleteTimeEntryMut.mutate(te.id)}
+                                onClick={() =>
+                                  requestDeleteConfirmation({
+                                    itemLabel: `${formatDuration(te.durationSeconds)}${te.note ? ` — ${te.note}` : ""}`,
+                                    entityType: t("confirmDelete.types.timeEntry"),
+                                    onConfirm: () => deleteTimeEntryMut.mutate(te.id),
+                                  })
+                                }
                                 aria-label={t("common.delete")}
                                 title={t("common.delete")}
                                 className="rounded p-1 text-text-muted hover:bg-bg-secondary hover:text-status-danger cursor-pointer"
@@ -1222,7 +1242,13 @@ export function TaskDetailDrawer({
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => deleteAttachmentMut.mutate(att.id)}
+                              onClick={() =>
+                                requestDeleteConfirmation({
+                                  itemLabel: att.fileName,
+                                  entityType: t("confirmDelete.types.attachment"),
+                                  onConfirm: () => deleteAttachmentMut.mutate(att.id),
+                                })
+                              }
                             >
                               <Trash2 className="h-3.5 w-3.5 text-status-danger" />
                             </Button>
@@ -1251,7 +1277,13 @@ export function TaskDetailDrawer({
                         {canWrite ? (
                           <button
                             type="button"
-                            onClick={() => deleteCommentMut.mutate(c.id)}
+                            onClick={() =>
+                              requestDeleteConfirmation({
+                                itemLabel: c.bodyMd.trim().slice(0, 80) || c.authorName,
+                                entityType: t("confirmDelete.types.comment"),
+                                onConfirm: () => deleteCommentMut.mutate(c.id),
+                              })
+                            }
                             className="text-text-muted hover:text-status-danger cursor-pointer"
                           >
                             <Trash2 className="h-3 w-3" />

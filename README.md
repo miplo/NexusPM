@@ -19,9 +19,18 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Notes de version — Version 1.0.4 (08 décembre 2026)
+## Notes de version — Version 1.1.0 (08 décembre 2026)
 
-### Nouveautés & améliorations v1.0.4
+### Nouveautés & améliorations v1.1.0
+
+- **Vue Tableur (`TableView`)** : affichage en grille compacte de type tableur avec numéros de ligne, sélection multiple et actions groupées (changement de statut / priorité en masse), colonne **Nom** épinglable, badges colorés de statut, drapeaux de priorité, édition inline, bouton **`+`** pour afficher/masquer les colonnes optionnelles et champs personnalisés, et ajout rapide en pied de tableau.
+- **Vue Équipe (`TeamView`)** : vue par collaborateur (et tâches non assignées) avec barre d'avancement, heures estimées/passées, alertes de retard, filtres rapides, création assignée directe et **glisser-déposer d'un collaborateur à un autre** pour réassigner instantanément.
+- **Vue Plan (`PlanView`)** : double mode 100 % hors-ligne — **Carte des sites** (carte vectorielle interactive avec épingles colorées par statut, placement de sites personnalisés et affectation rapide des tâches) + **Plan d'action (Phases & Jalons)** (feuille de route chronologique par jalons et phases mensuelles).
+- **Réorganisation par glisser-déposer dans la barre de gauche** : réordonnez librement vos **Espaces** entre eux ainsi que vos **Projets** au sein d'un espace ou d'un dossier (ordre mémorisé automatiquement).
+- **Calendrier Semaine & Jour enrichis** : les cartes des vues *Calendrier → Semaine* et *Calendrier → Jour* affichent désormais les mêmes informations détaillées qu'en vue Kanban (statut, priorité, jalon, dates, tags, compteur de sous-tâches, checklist, commentaires, pièces jointes, temps passé et avatar assigné).
+- **Sécurité anti-suppression accidentelle généralisée** : **toutes** les actions Supprimer de l'application (projet, espace, dossier, tâche, checklist, temps, pièce jointe, commentaire, statut, champ custom, vue sauvegardée, dépendance Gantt, canal/message chat, profil PostgreSQL, accès membre, site personnalisé) affichent désormais une **modale de confirmation explicite** précisant que toute suppression est **définitive et irréversible**.
+
+### Précédemment en v1.0.4 (08 décembre 2026)
 
 - **Vue Kanban** : largeur des colonnes réduite de **10 %** (`288 px` au lieu de `320 px`) pour afficher davantage de colonnes simultanément sans défilement horizontal.
 - **Paramètres de l'application** (nouvelle entrée sous *Administration & Droits* dans le menu latéral) :
@@ -45,8 +54,8 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 - **Import / Export natif Windows opérationnel** : écriture directe dans votre dossier `Téléchargements` via commande Rust sécurisée pour tous les formats (**CSV** compatible Excel `;` UTF-8, **Excel `.xlsx`**, **rapport PDF**, **sauvegarde JSON** incluant les sous-tâches, ainsi que les pièces jointes), avec confirmation du chemin exact et bouton **« Afficher dans le dossier »** (Explorateur Windows).
 - **Double packaging Windows sans perte de données** :
-  - `NexusPM_1.0.4_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
-  - `NexusPM_1.0.4_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.4.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
+  - `NexusPM_1.1.0_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
+  - `NexusPM_1.1.0_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.1.0.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
 - **Vue Gantt** : ajout d'un bouton **« Tout replier / Tout déplier »** en un clic dans la barre d'outils pour afficher ou masquer toutes les sous-tâches.
 - **Héritage des dates sur les sous-tâches** : toute nouvelle sous-tâche hérite par défaut de la date de début et de la date d'échéance de sa tâche parente.
 - **Licence** : passage à la licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
@@ -65,10 +74,11 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 - **Espaces, Dossiers, Projets & Templates** : arborescence sidebar, regroupement et glisser-déposer de projets dans les dossiers, 3 dates de pilotage projet, modèles réutilisables et **duplication profonde** avec décalage automatique des dates.
 - **Vues & Pilotage** :
   - **Tableau de bord personnalisable** : 4 KPIs fixes (*Avancement*, *En retard*, *Passé / Estimé*, *Jalons*) + cartes graphiques & listes configurables (drag & drop, 1/2 ou pleine largeur).
-  - **Vue Liste** (groupement par statut/priorité avec chevron replier/déplier par groupe, tri, édition inline, chevron déplier/replier les sous-tâches) & **Vue Kanban** (drag & drop `@dnd-kit`, sous-tâches dépliables et cochables sur chaque carte).
+  - **Vue Liste** (groupement par statut/priorité avec chevron replier/déplier par groupe, tri, édition inline, chevron déplier/replier les sous-tâches), **Vue Tableur** (grille éditable, colonne épinglable, colonnes `+` configurables & actions groupées) & **Vue Kanban** (drag & drop `@dnd-kit`, sous-tâches dépliables et cochables sur chaque carte).
   - **Vue Gantt** : timeline zoomable (Jour/Semaine/Mois/Trimestre), sous-tâches affichées par défaut avec chevron par tâche + chevron global en en-tête `TÂCHE`, déplacement/redimensionnement, **dépendances** (flèches SVG + anti-cycles) et **jalons**.
-  - **Vue Calendrier** : Mois / Semaine / Jour avec **drag & drop** des échéances, jours non travaillés visuellement grisés et compteur de jours ouvrés.
+  - **Vue Calendrier** : Mois / Semaine / Jour avec **drag & drop** des échéances, cartes enrichies façon Kanban en Semaine & Jour, jours non travaillés visuellement grisés et compteur de jours ouvrés.
   - **Vue Carte mentale (Mind Map)** : graphe hiérarchique gauche-droite sans chevauchement (`@xyflow/react`), mode **plein écran** (`Échap` / `X`), création de branches/sous-tâches et réorganisation hiérarchique.
+  - **Vue Équipe** (colonnes par collaborateur avec glisser-déposer de réassignation) & **Vue Plan** (carte vectorielle des sites hors-ligne + plan d'action par phases & jalons).
   - **Vue Charges (Workload) & Suivi du temps** : répartition hebdomadaire par collaborateur avec hiérarchie visuelle tâche → sous-tâches et alertes de surcharge **et** onglet dédié **Suivi du temps** (synthèse par collaborateur + journal éditable).
   - **Recherche globale `Ctrl+K`** (espaces, projets, tâches **et `#tags`**, filtrée RBAC) et **Filtres / Vues sauvegardés**.
 - **Collaboration, Alertes & Portabilité** :
@@ -84,8 +94,8 @@ Deux exécutables sont générés à chaque release Windows (dans les artefacts 
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_1.0.4_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_1.0.4_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
+| `NexusPM_1.1.0_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_1.1.0_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
 
 > Vos données locales sont toujours isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos clés dans le **Gestionnaire d'identifiants Windows** — totalement séparées du dossier d'installation `%LOCALAPPDATA%\NexusPM\`. Les migrations de schéma (`V001` → `V003`) s'appliquent automatiquement à l'ouverture.
 
@@ -103,7 +113,8 @@ Consultez le guide complet : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLAT
 - [x] **v1.0.1 (08 décembre 2026)** — Migration SQL `V003`, fiches utilisateurs complètes & RBAC centralisé Admin, 3 dates projet, édition statuts/champs custom, palette 24 couleurs, éditeur riche, sous-tâches cochables + chevrons Liste/Gantt, suivi du temps dans Charge, recherche `#tags`, aide `?`, `‹`/`›` + `Échap`
 - [x] **v1.0.2 (08 décembre 2026)** — Exports natifs Windows (CSV/Excel/PDF/JSON + Explorateur), switch Gantt « Tout replier / Tout déplier », héritage automatique des dates parentes sur les sous-tâches, double packaging Windows (`-setup.exe` + `-update.exe` sans perte) & licence GNU AGPL v3.0
 - [x] **v1.0.3 (08 décembre 2026)** — Chevrons replier/déplier par statut (Liste), sous-tâches dépliables en Kanban, chevron global en en-tête Gantt (`TÂCHE`), Carte mentale gauche-droite sans chevauchement + plein écran (`Échap`/`X`), vue **Charges** hiérarchisée parent → sous-tâches & tableau de bord projet personnalisable
-- [x] **v1.0.4 (08 décembre 2026)** — Colonnes Kanban -10 %, section **Paramètres de l'application** (jours travaillés + grisage/décompte Calendrier, 6 templates de couleurs Clair/Sombre, Informations légales sur votre organisation, texte intégral de la Licence GNU AGPL v3.0)
+- [x] **v1.0.4 (08 décembre 2026)** — Colonnes Kanban -10 %, section **Paramètres de l'application** (jours travaillés + grisage/décompte Calendrier, 6 templates de couleurs Clair/Sombre, Informations légales sur votre organisation, texte intégral FR/EN de la Licence GNU AGPL v3.0)
+- [x] **v1.1.0 (08 décembre 2026)** — Nouvelles vues **Tableur**, **Équipe** et **Plan** (carte des sites hors-ligne + feuille de route), réorganisation drag & drop des Espaces et Projets dans la sidebar, cartes Calendrier Semaine/Jour enrichies façon Kanban & modale de confirmation irréversible sur toutes les actions Supprimer
 
 ---
 

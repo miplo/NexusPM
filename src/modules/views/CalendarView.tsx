@@ -1,16 +1,28 @@
-import { ChevronLeft, ChevronRight, Flag, Plus } from "lucide-react";
+import {
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flag,
+  ListTree,
+  MessageSquare,
+  Paperclip,
+  Plus,
+} from "lucide-react";
 import { useMemo, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { ProjectStatus, TaskSummary } from "@core/ipc/client";
+import type { ProjectStatus, TaskSummary, UserProfile } from "@core/ipc/client";
 import { useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { Badge, Button } from "@shared/index";
-import { PRIORITY_COLORS } from "./filterUtils";
+import { formatDuration, PRIORITY_COLORS } from "./filterUtils";
 
 type CalendarMode = "month" | "week" | "day";
 
 interface CalendarViewProps {
   tasks: TaskSummary[];
+  allTasks?: TaskSummary[];
   statuses: ProjectStatus[];
+  users?: UserProfile[];
   canWrite: boolean;
   onSelectTask: (taskId: string) => void;
   onRescheduleTask: (task: TaskSummary, newDueDate: string) => void;
@@ -40,7 +52,9 @@ function addDays(d: Date, n: number): Date {
 
 export function CalendarView({
   tasks,
+  allTasks,
   statuses,
+  users = [],
   canWrite,
   onSelectTask,
   onRescheduleTask,
@@ -55,6 +69,20 @@ export function CalendarView({
   const [quickTitle, setQuickTitle] = useState("");
 
   const workingDaySet = useMemo(() => new Set(workingDays), [workingDays]);
+  const doneStatusIds = useMemo(
+    () => new Set(statuses.filter((s) => s.category === "done").map((s) => s.id)),
+    [statuses],
+  );
+  const subtasksByParent = useMemo(() => {
+    const map = new Map<string, TaskSummary[]>();
+    for (const tk of allTasks ?? []) {
+      if (!tk.parentTaskId) continue;
+      const arr = map.get(tk.parentTaskId) ?? [];
+      arr.push(tk);
+      map.set(tk.parentTaskId, arr);
+    }
+    return map;
+  }, [allTasks]);
   const todayIso = toIsoDate(new Date());
   const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
 
@@ -248,10 +276,35 @@ export function CalendarView({
                   ) : null}
                 </div>
 
-                <div className="flex flex-col gap-1">
+                <div className={`flex flex-col ${mode === "month" ? "gap-1" : "gap-2"}`}>
                   {dayTasks.map((task) => {
-                    const stColor =
-                      statuses.find((s) => s.id === task.statusId)?.color ?? "#6366F1";
+                    const statusObj = statuses.find((s) => s.id === task.statusId);
+                    const stColor = statusObj?.color ?? "#6366F1";
+
+                    if (mode === "month") {
+                      return (
+                        <button
+                          key={task.id}
+                          type="button"
+                          draggable={canWrite}
+                          onDragStart={(e) => handleDragStart(e, task.id)}
+                          onClick={() => onSelectTask(task.id)}
+                          className="flex items-center gap-1.5 truncate rounded-md border border-border-default bg-bg-primary px-2 py-1 text-left text-[11px] font-medium hover:border-brand-500/60 cursor-pointer"
+                          style={{ borderLeftWidth: 3, borderLeftColor: stColor }}
+                        >
+                          {task.isMilestone ? (
+                            <Flag className="h-3 w-3 shrink-0 text-amber-500" />
+                          ) : null}
+                          <span className="truncate">{task.title}</span>
+                        </button>
+                      );
+                    }
+
+                    // Mode Semaine / Jour : cartes détaillées alignées sur la vue Kanban
+                    const assignee = users.find((u) => u.id === task.assigneeId);
+                    const subs = subtasksByParent.get(task.id) ?? [];
+                    const doneSubs = subs.filter((s) => doneStatusIds.has(s.statusId)).length;
+
                     return (
                       <button
                         key={task.id}
@@ -259,13 +312,101 @@ export function CalendarView({
                         draggable={canWrite}
                         onDragStart={(e) => handleDragStart(e, task.id)}
                         onClick={() => onSelectTask(task.id)}
-                        className="flex items-center gap-1.5 truncate rounded-md border border-border-default bg-bg-primary px-2 py-1 text-left text-[11px] font-medium hover:border-brand-500/60 cursor-pointer"
                         style={{ borderLeftWidth: 3, borderLeftColor: stColor }}
+                        className="flex flex-col gap-2 rounded-xl border border-border-default bg-bg-elevated p-2.5 text-left shadow-xs transition-colors hover:border-brand-500/50 cursor-pointer"
                       >
-                        {task.isMilestone ? (
-                          <Flag className="h-3 w-3 shrink-0 text-amber-500" />
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-semibold leading-snug text-text-primary">
+                            {task.title}
+                          </span>
+                          {statusObj ? (
+                            <span
+                              className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold text-white"
+                              style={{ backgroundColor: stColor }}
+                            >
+                              {statusObj.name}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
+                            style={{ backgroundColor: PRIORITY_COLORS[task.priority] }}
+                          >
+                            {t(`tasks.priorities.${task.priority}`)}
+                          </span>
+                          {task.isMilestone ? (
+                            <Badge variant="brand" className="text-[10px]">
+                              <Flag className="h-2.5 w-2.5" />
+                              {t("tasks.milestone")}
+                            </Badge>
+                          ) : null}
+                          {task.dueDate ? (
+                            <span className="rounded bg-bg-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-secondary">
+                              {task.startDate && task.startDate !== task.dueDate
+                                ? `${task.startDate} → ${task.dueDate}`
+                                : task.dueDate}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {task.tags.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {task.tags.map((tg) => (
+                              <span
+                                key={tg.id}
+                                className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-700 dark:text-brand-500"
+                              >
+                                #{tg.name}
+                              </span>
+                            ))}
+                          </div>
                         ) : null}
-                        <span className="truncate">{task.title}</span>
+
+                        <div className="flex items-center justify-between gap-2 border-t border-border-default pt-1.5 text-[10px] text-text-muted">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {subs.length > 0 ? (
+                              <span className="inline-flex items-center gap-1">
+                                <ListTree className="h-3 w-3" />
+                                {doneSubs}/{subs.length}
+                              </span>
+                            ) : null}
+                            {task.checklistTotal > 0 ? (
+                              <span className="inline-flex items-center gap-1">
+                                <CheckSquare className="h-3 w-3" />
+                                {task.checklistDone}/{task.checklistTotal}
+                              </span>
+                            ) : null}
+                            {task.commentCount > 0 ? (
+                              <span className="inline-flex items-center gap-1">
+                                <MessageSquare className="h-3 w-3" />
+                                {task.commentCount}
+                              </span>
+                            ) : null}
+                            {task.attachmentCount > 0 ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Paperclip className="h-3 w-3" />
+                                {task.attachmentCount}
+                              </span>
+                            ) : null}
+                            {task.trackedSeconds > 0 ? (
+                              <span className="inline-flex items-center gap-1 font-mono">
+                                <Clock className="h-3 w-3" />
+                                {formatDuration(task.trackedSeconds)}
+                              </span>
+                            ) : null}
+                          </div>
+                          {assignee ? (
+                            <span
+                              title={assignee.displayName}
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                              style={{ backgroundColor: assignee.avatarColor }}
+                            >
+                              {assignee.displayName.slice(0, 2).toUpperCase()}
+                            </span>
+                          ) : null}
+                        </div>
                       </button>
                     );
                   })}

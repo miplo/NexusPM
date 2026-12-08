@@ -37,6 +37,7 @@ import {
   Input,
   Modal,
   Select,
+  requestDeleteConfirmation,
 } from "@shared/index";
 
 export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
@@ -420,7 +421,14 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => deleteSpaceMut.mutate()}
+              onClick={() =>
+                requestDeleteConfirmation({
+                  itemLabel: node.space.name,
+                  entityType: t("confirmDelete.types.space"),
+                  details: t("confirmDelete.details.space"),
+                  onConfirm: () => deleteSpaceMut.mutate(),
+                })
+              }
               leftIcon={<Trash2 className="h-3.5 w-3.5 text-status-danger" />}
             >
               {t("common.delete")}
@@ -488,7 +496,13 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => deleteFolderMut.mutate(folder.id)}
+                        onClick={() =>
+                          requestDeleteConfirmation({
+                            itemLabel: folder.name,
+                            entityType: t("confirmDelete.types.folder"),
+                            onConfirm: () => deleteFolderMut.mutate(folder.id),
+                          })
+                        }
                         aria-label={t("common.delete")}
                       >
                         <Trash2 className="h-3.5 w-3.5 text-status-danger" />

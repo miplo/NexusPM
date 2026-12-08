@@ -7,6 +7,7 @@ import { useThemeStore } from "@core/theme/useThemeStore";
 import { FirstAdminWizard, LoginScreen } from "@modules/auth";
 import { LauncherScreen } from "@modules/launcher";
 import { WorkspaceShell } from "@modules/spaces";
+import { GlobalConfirmDeleteModal } from "@shared/index";
 
 function AppRouter() {
   const status = useSessionStore((s) => s.status);
@@ -43,6 +44,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AppRouter />
+      <GlobalConfirmDeleteModal />
     </QueryClientProvider>
   );
 }

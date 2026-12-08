@@ -36,6 +36,7 @@ import {
   Input,
   Modal,
   Select,
+  requestDeleteConfirmation,
 } from "@shared/index";
 
 interface UserFormState {
@@ -626,9 +627,14 @@ export function AdminPanel() {
                               variant="ghost"
                               aria-label={t("spaces.removeMember")}
                               onClick={() =>
-                                removeSpaceMemberMut.mutate({
-                                  spaceId: activeSpaceId,
-                                  userId: m.userId,
+                                requestDeleteConfirmation({
+                                  itemLabel: m.displayName,
+                                  entityType: t("confirmDelete.types.memberAccess"),
+                                  onConfirm: () =>
+                                    removeSpaceMemberMut.mutate({
+                                      spaceId: activeSpaceId,
+                                      userId: m.userId,
+                                    }),
                                 })
                               }
                             >

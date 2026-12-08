@@ -11,7 +11,7 @@ import {
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectStatus, TaskDependency, TaskSummary } from "@core/ipc/client";
-import { Button, HelpTip, Select } from "@shared/index";
+import { Button, HelpTip, Select, requestDeleteConfirmation } from "@shared/index";
 
 type GanttZoom = "day" | "week" | "month" | "quarter";
 
@@ -674,7 +674,13 @@ export function GanttView({
                   {canWrite ? (
                     <button
                       type="button"
-                      onClick={() => onDeleteDependency(dep.id)}
+                      onClick={() =>
+                        requestDeleteConfirmation({
+                          itemLabel: `${pred} → ${succ}`,
+                          entityType: t("confirmDelete.types.dependency"),
+                          onConfirm: () => onDeleteDependency(dep.id),
+                        })
+                      }
                       className="text-text-muted hover:text-status-danger cursor-pointer"
                       aria-label={t("common.delete")}
                     >

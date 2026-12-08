@@ -136,6 +136,30 @@ interface PersistedAppSettings {
   workingDays: number[];
   colorTemplate: ColorTemplateId;
   organization: OrganizationInfo;
+  spaceOrder: string[];
+  projectOrderByScope: Record<string, string[]>;
+}
+
+/**
+ * Trie un tableau selon un ordre personnalisé d'identifiants mémorisé,
+ * tout en conservant les nouveaux éléments non encore classés à la fin.
+ */
+export function applyCustomOrder<T>(
+  items: T[],
+  getId: (item: T) => string,
+  order: string[] | undefined,
+): T[] {
+  if (!order || order.length === 0) return items;
+  const rank = new Map<string, number>();
+  order.forEach((id, idx) => rank.set(id, idx));
+  return [...items].sort((a, b) => {
+    const ra = rank.get(getId(a));
+    const rb = rank.get(getId(b));
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
 }
 
 function safeLocalStorage(): Storage | null {
@@ -165,6 +189,8 @@ function readStoredSettings(): PersistedAppSettings {
     workingDays: [...DEFAULT_WORKING_DAYS],
     colorTemplate: "gray",
     organization: { ...DEFAULT_ORGANIZATION_INFO },
+    spaceOrder: [],
+    projectOrderByScope: {},
   };
   try {
     const raw = safeLocalStorage()?.getItem(STORAGE_KEY);
@@ -192,7 +218,20 @@ function readStoredSettings(): PersistedAppSettings {
         : {}),
     };
 
-    return { workingDays, colorTemplate, organization };
+    const spaceOrder = Array.isArray(parsed.spaceOrder)
+      ? parsed.spaceOrder.filter((id): id is string => typeof id === "string")
+      : [];
+
+    const projectOrderByScope: Record<string, string[]> = {};
+    if (parsed.projectOrderByScope && typeof parsed.projectOrderByScope === "object") {
+      for (const [k, v] of Object.entries(parsed.projectOrderByScope)) {
+        if (Array.isArray(v)) {
+          projectOrderByScope[k] = v.filter((id): id is string => typeof id === "string");
+        }
+      }
+    }
+
+    return { workingDays, colorTemplate, organization, spaceOrder, projectOrderByScope };
   } catch {
     return fallback;
   }
@@ -210,11 +249,15 @@ interface AppSettingsState {
   workingDays: number[];
   colorTemplate: ColorTemplateId;
   organization: OrganizationInfo;
+  spaceOrder: string[];
+  projectOrderByScope: Record<string, string[]>;
   initSettings: () => void;
   toggleWorkingDay: (dayOfWeek: number) => void;
   setWorkingDays: (days: number[]) => void;
   setColorTemplate: (template: ColorTemplateId) => void;
   setOrganization: (org: OrganizationInfo) => void;
+  setSpaceOrder: (ids: string[]) => void;
+  setProjectOrder: (scopeKey: string, ids: string[]) => void;
 }
 
 const initial = readStoredSettings();
@@ -223,6 +266,8 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
   workingDays: initial.workingDays,
   colorTemplate: initial.colorTemplate,
   organization: initial.organization,
+  spaceOrder: initial.spaceOrder,
+  projectOrderByScope: initial.projectOrderByScope,
 
   initSettings: () => {
     const fresh = readStoredSettings();
@@ -236,10 +281,12 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
     const next = exists
       ? current.filter((d) => d !== dayOfWeek)
       : [...current, dayOfWeek].sort((a, b) => a - b);
-    const state = {
+    const state: PersistedAppSettings = {
       workingDays: next,
       colorTemplate: get().colorTemplate,
       organization: get().organization,
+      spaceOrder: get().spaceOrder,
+      projectOrderByScope: get().projectOrderByScope,
     };
     persistSettings(state);
     set({ workingDays: next });
@@ -249,10 +296,12 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
     const cleaned = Array.from(
       new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)),
     ).sort((a, b) => a - b);
-    const state = {
+    const state: PersistedAppSettings = {
       workingDays: cleaned,
       colorTemplate: get().colorTemplate,
       organization: get().organization,
+      spaceOrder: get().spaceOrder,
+      projectOrderByScope: get().projectOrderByScope,
     };
     persistSettings(state);
     set({ workingDays: cleaned });
@@ -260,22 +309,54 @@ export const useAppSettingsStore = create<AppSettingsState>((set, get) => ({
 
   setColorTemplate: (template) => {
     applyColorTemplate(template);
-    const state = {
+    const state: PersistedAppSettings = {
       workingDays: get().workingDays,
       colorTemplate: template,
       organization: get().organization,
+      spaceOrder: get().spaceOrder,
+      projectOrderByScope: get().projectOrderByScope,
     };
     persistSettings(state);
     set({ colorTemplate: template });
   },
 
   setOrganization: (organization) => {
-    const state = {
+    const state: PersistedAppSettings = {
       workingDays: get().workingDays,
       colorTemplate: get().colorTemplate,
       organization,
+      spaceOrder: get().spaceOrder,
+      projectOrderByScope: get().projectOrderByScope,
     };
     persistSettings(state);
     set({ organization });
+  },
+
+  setSpaceOrder: (spaceOrder) => {
+    const state: PersistedAppSettings = {
+      workingDays: get().workingDays,
+      colorTemplate: get().colorTemplate,
+      organization: get().organization,
+      spaceOrder,
+      projectOrderByScope: get().projectOrderByScope,
+    };
+    persistSettings(state);
+    set({ spaceOrder });
+  },
+
+  setProjectOrder: (scopeKey, ids) => {
+    const projectOrderByScope = {
+      ...get().projectOrderByScope,
+      [scopeKey]: ids,
+    };
+    const state: PersistedAppSettings = {
+      workingDays: get().workingDays,
+      colorTemplate: get().colorTemplate,
+      organization: get().organization,
+      spaceOrder: get().spaceOrder,
+      projectOrderByScope,
+    };
+    persistSettings(state);
+    set({ projectOrderByScope });
   },
 }));

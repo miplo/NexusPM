@@ -2,14 +2,22 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
+  closestCenter,
   pointerWithin,
-  useDraggable,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -30,11 +38,18 @@ import {
   Settings,
   Shield,
 } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { extractErrorMessage, ipcClient, type Project, type SpaceTreeNode } from "@core/ipc/client";
+import {
+  extractErrorMessage,
+  ipcClient,
+  type Project,
+  type Space,
+  type SpaceTreeNode,
+} from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
+import { applyCustomOrder, useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { Badge, BrandLogo, Button, ColorPicker, Input, Modal } from "@shared/index";
 
 function getInitials(name: string): string {
@@ -46,36 +61,57 @@ function getInitials(name: string): string {
 }
 
 interface SidebarProjectDragData {
+  kind: "project";
   project: Project;
 }
 
+interface SidebarSpaceDragData {
+  kind: "space";
+  space: Space;
+}
+
 interface SidebarDropData {
+  kind: "folder-drop";
   spaceId: string;
   folderId: string | null;
 }
 
-function DraggableSidebarProject({
+type SidebarDragData = SidebarProjectDragData | SidebarSpaceDragData | SidebarDropData;
+
+const sidebarCollisionDetection: CollisionDetection = (args) => {
+  const pointerHits = pointerWithin(args);
+  if (pointerHits.length > 0) return pointerHits;
+  return closestCenter(args);
+};
+
+function SortableSidebarProject({
   project,
   canDrag,
+  canRename,
   isActive,
   onOpen,
   onRename,
 }: {
   project: Project;
   canDrag: boolean;
+  canRename: boolean;
   isActive: boolean;
   onOpen: () => void;
   onRename: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: `sidebar-project:${project.id}`,
     disabled: !canDrag,
-    data: { project } satisfies SidebarProjectDragData,
+    data: { kind: "project", project } satisfies SidebarProjectDragData,
   });
 
   return (
     <div
       ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
       {...(canDrag ? attributes : {})}
       {...(canDrag ? listeners : {})}
       onClick={onOpen}
@@ -105,7 +141,7 @@ function DraggableSidebarProject({
         <Briefcase className="h-3.5 w-3.5 shrink-0" style={{ color: project.color }} />
       )}
       <span className="min-w-0 flex-1 truncate">{project.name}</span>
-      {canDrag ? (
+      {canRename ? (
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
@@ -120,6 +156,35 @@ function DraggableSidebarProject({
           <Pencil className="h-3 w-3" />
         </button>
       ) : null}
+    </div>
+  );
+}
+
+function SortableSidebarSpace({
+  space,
+  children,
+}: {
+  space: Space;
+  children: (dragHandleProps: {
+    attributes: ReturnType<typeof useSortable>["attributes"];
+    listeners: ReturnType<typeof useSortable>["listeners"];
+  }) => ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: `sidebar-space:${space.id}`,
+    data: { kind: "space", space } satisfies SidebarSpaceDragData,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+      }}
+      className={`flex flex-col ${isDragging ? "opacity-40" : ""}`}
+    >
+      {children({ attributes, listeners })}
     </div>
   );
 }
@@ -169,6 +234,11 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const openAppSettings = useWorkspaceNavStore((s) => s.openAppSettings);
   const setCommandPaletteOpen = useWorkspaceNavStore((s) => s.setCommandPaletteOpen);
 
+  const spaceOrder = useAppSettingsStore((s) => s.spaceOrder);
+  const projectOrderByScope = useAppSettingsStore((s) => s.projectOrderByScope);
+  const setSpaceOrder = useAppSettingsStore((s) => s.setSpaceOrder);
+  const setProjectOrder = useAppSettingsStore((s) => s.setProjectOrder);
+
   const [collapsedSpaces, setCollapsedSpaces] = useState<Record<string, boolean>>({});
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
   const [spaceModalOpen, setSpaceModalOpen] = useState(false);
@@ -176,9 +246,15 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const [spaceDesc, setSpaceDesc] = useState("");
   const [spaceColor, setSpaceColor] = useState("#6366F1");
   const [draggingProject, setDraggingProject] = useState<Project | null>(null);
+  const [draggingSpace, setDraggingSpace] = useState<Space | null>(null);
   const [renamingProject, setRenamingProject] = useState<Project | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
+
+  const orderedTree = useMemo(
+    () => applyCustomOrder(tree, (n) => n.space.id, spaceOrder),
+    [tree, spaceOrder],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -263,26 +339,84 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
     setCollapsedFolders((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const handleDragStart = (event: DragStartEvent) => {
-    const data = event.active.data.current as SidebarProjectDragData | undefined;
-    if (data?.project) {
+    const data = event.active.data.current as SidebarDragData | undefined;
+    if (data?.kind === "project") {
       setDraggingProject(data.project);
+      setDraggingSpace(null);
+    } else if (data?.kind === "space") {
+      setDraggingSpace(data.space);
+      setDraggingProject(null);
     }
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
-    const activeData = event.active.data.current as SidebarProjectDragData | undefined;
-    const overData = event.over?.data.current as SidebarDropData | undefined;
+    const activeData = event.active.data.current as SidebarDragData | undefined;
+    const overData = event.over?.data.current as SidebarDragData | undefined;
     setDraggingProject(null);
+    setDraggingSpace(null);
 
-    if (!activeData?.project || !overData) return;
-    const project = activeData.project;
-    if (project.spaceId !== overData.spaceId) return;
-    if ((project.folderId ?? null) === overData.folderId) return;
+    if (!activeData || !overData) return;
 
-    if (overData.folderId) {
-      setCollapsedFolders((prev) => ({ ...prev, [overData.folderId as string]: false }));
+    // 1. Réorganisation des espaces entre eux
+    if (activeData.kind === "space" && overData.kind === "space") {
+      if (activeData.space.id === overData.space.id) return;
+      const currentIds = orderedTree.map((n) => n.space.id);
+      const oldIdx = currentIds.indexOf(activeData.space.id);
+      const newIdx = currentIds.indexOf(overData.space.id);
+      if (oldIdx >= 0 && newIdx >= 0) {
+        setSpaceOrder(arrayMove(currentIds, oldIdx, newIdx));
+      }
+      return;
     }
-    moveProjectFolderMut.mutate({ project, folderId: overData.folderId });
+
+    if (activeData.kind !== "project") return;
+    const project = activeData.project;
+    const spaceNode = orderedTree.find((n) => n.space.id === project.spaceId);
+    if (!spaceNode) return;
+
+    // 2. Réorganisation entre projets d'un même espace (ou déplacement vers le dossier du projet cible)
+    if (overData.kind === "project") {
+      const targetProject = overData.project;
+      if (project.id === targetProject.id || project.spaceId !== targetProject.spaceId) return;
+
+      const targetFolderId = targetProject.folderId ?? null;
+      const scopeKey = `${project.spaceId}:${targetFolderId ?? "root"}`;
+      const scopeProjects = applyCustomOrder(
+        spaceNode.projects.filter((p) => (p.folderId ?? null) === targetFolderId),
+        (p) => p.id,
+        projectOrderByScope[scopeKey],
+      );
+      const currentIds = scopeProjects.map((p) => p.id);
+
+      if ((project.folderId ?? null) === targetFolderId) {
+        const oldIdx = currentIds.indexOf(project.id);
+        const newIdx = currentIds.indexOf(targetProject.id);
+        if (oldIdx >= 0 && newIdx >= 0) {
+          setProjectOrder(scopeKey, arrayMove(currentIds, oldIdx, newIdx));
+        }
+      } else {
+        // Déplacement dans le dossier du projet cible + insertion à sa position
+        const targetIdx = currentIds.indexOf(targetProject.id);
+        const nextIds = currentIds.filter((id) => id !== project.id);
+        nextIds.splice(targetIdx >= 0 ? targetIdx : nextIds.length, 0, project.id);
+        setProjectOrder(scopeKey, nextIds);
+        if (targetFolderId) {
+          setCollapsedFolders((prev) => ({ ...prev, [targetFolderId]: false }));
+        }
+        moveProjectFolderMut.mutate({ project, folderId: targetFolderId });
+      }
+      return;
+    }
+
+    // 3. Dépôt d'un projet sur un dossier ou la racine de l'espace
+    if (overData.kind === "folder-drop") {
+      if (project.spaceId !== overData.spaceId) return;
+      if ((project.folderId ?? null) === overData.folderId) return;
+      if (overData.folderId) {
+        setCollapsedFolders((prev) => ({ ...prev, [overData.folderId as string]: false }));
+      }
+      moveProjectFolderMut.mutate({ project, folderId: overData.folderId });
+    }
   };
 
   return (
@@ -409,147 +543,195 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
           ) : (
             <DndContext
               sensors={sensors}
-              collisionDetection={pointerWithin}
+              collisionDetection={sidebarCollisionDetection}
               onDragStart={handleDragStart}
               onDragEnd={handleDragEnd}
-              onDragCancel={() => setDraggingProject(null)}
+              onDragCancel={() => {
+                setDraggingProject(null);
+                setDraggingSpace(null);
+              }}
             >
-              <div className="mt-1 flex flex-col gap-1">
-                {tree.map((node) => {
-                  const collapsed = Boolean(collapsedSpaces[node.space.id]);
-                  const isSpaceActive =
-                    route.kind === "space" && route.spaceId === node.space.id;
-                  const rootProjects = node.projects.filter((p) => !p.folderId);
-                  const canDropOnSpaceRoot =
-                    draggingProject?.spaceId === node.space.id &&
-                    draggingProject.folderId !== null;
+              <SortableContext
+                items={orderedTree.map((n) => `sidebar-space:${n.space.id}`)}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="mt-1 flex flex-col gap-1">
+                  {orderedTree.map((node) => {
+                    const collapsed = Boolean(collapsedSpaces[node.space.id]);
+                    const isSpaceActive =
+                      route.kind === "space" && route.spaceId === node.space.id;
+                    const rootScopeKey = `${node.space.id}:root`;
+                    const rootProjects = applyCustomOrder(
+                      node.projects.filter((p) => !p.folderId),
+                      (p) => p.id,
+                      projectOrderByScope[rootScopeKey],
+                    );
+                    const canDropOnSpaceRoot =
+                      draggingProject?.spaceId === node.space.id &&
+                      draggingProject.folderId !== null;
 
-                  return (
-                    <div key={node.space.id} className="flex flex-col">
-                      <DroppableZone
-                        id={`sidebar-space-root:${node.space.id}`}
-                        data={{ spaceId: node.space.id, folderId: null }}
-                        disabled={!canDropOnSpaceRoot}
-                        activeClassName="bg-brand-500/20 ring-1 ring-brand-500"
-                        className={`flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
-                          isSpaceActive
-                            ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
-                            : "text-text-primary hover:bg-bg-secondary"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleSpace(node.space.id)}
-                          className="p-0.5 text-text-muted cursor-pointer"
-                          aria-label={node.space.name}
-                        >
-                          {collapsed ? (
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openSpace(node.space.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
-                        >
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-xs"
-                            style={{ backgroundColor: node.space.color }}
-                          />
-                          <span className="truncate font-medium">{node.space.name}</span>
-                        </button>
-                      </DroppableZone>
-
-                      {!collapsed ? (
-                        <div className="ml-4 flex flex-col gap-0.5 border-l border-border-default pl-2 pt-0.5">
-                          {node.folders.map((folder) => {
-                            const folderCollapsed = Boolean(collapsedFolders[folder.id]);
-                            const folderProjects = node.projects.filter(
-                              (p) => p.folderId === folder.id,
-                            );
-                            const canDropInFolder =
-                              draggingProject?.spaceId === node.space.id &&
-                              draggingProject.folderId !== folder.id;
-
-                            return (
-                              <DroppableZone
-                                key={folder.id}
-                                id={`sidebar-folder:${folder.id}`}
-                                data={{ spaceId: node.space.id, folderId: folder.id }}
-                                disabled={!canDropInFolder}
-                                activeClassName="bg-brand-500/20 ring-1 ring-brand-500"
-                                className="flex flex-col rounded-md transition-colors"
+                    return (
+                      <SortableSidebarSpace key={node.space.id} space={node.space}>
+                        {({ attributes, listeners }) => (
+                          <>
+                            <DroppableZone
+                              id={`sidebar-space-root:${node.space.id}`}
+                              data={{ kind: "folder-drop", spaceId: node.space.id, folderId: null }}
+                              disabled={!canDropOnSpaceRoot}
+                              activeClassName="bg-brand-500/20 ring-1 ring-brand-500"
+                              className={`group flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-xs transition-colors ${
+                                isSpaceActive
+                                  ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+                                  : "text-text-primary hover:bg-bg-secondary"
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                {...attributes}
+                                {...listeners}
+                                aria-label={t("workspace.nav.reorderSpace")}
+                                title={t("workspace.nav.reorderSpace")}
+                                className="cursor-grab rounded p-0.5 text-text-muted opacity-40 transition-opacity hover:text-text-primary group-hover:opacity-100 active:cursor-grabbing"
                               >
-                                <div className="flex items-center justify-between gap-1 rounded-md px-1 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-secondary">
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleFolder(folder.id)}
-                                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
-                                  >
-                                    {folderCollapsed ? (
-                                      <ChevronRight className="h-3 w-3 shrink-0 text-text-muted" />
-                                    ) : (
-                                      <ChevronDown className="h-3 w-3 shrink-0 text-text-muted" />
-                                    )}
-                                    <FolderIcon
-                                      className="h-3.5 w-3.5 shrink-0"
-                                      style={{ color: folder.color }}
-                                    />
-                                    <span className="truncate">{folder.name}</span>
-                                  </button>
-                                  <span className="px-1 font-mono text-[10px] text-text-muted">
-                                    {folderProjects.length}
-                                  </span>
-                                </div>
-                                {!folderCollapsed ? (
-                                  <div className="ml-4 flex flex-col gap-0.5 pb-0.5">
-                                    {folderProjects.map((project) => (
-                                      <DraggableSidebarProject
-                                        key={project.id}
-                                        project={project}
-                                        canDrag={
-                                          isGlobalAdmin ||
-                                          node.space.effectiveRole === "ADMIN" ||
-                                          project.effectiveRole === "ADMIN"
-                                        }
-                                        isActive={
-                                          route.kind === "project" &&
-                                          route.projectId === project.id
-                                        }
-                                        onOpen={() => openProject(project.id)}
-                                        onRename={() => openRenameProject(project)}
-                                      />
-                                    ))}
-                                  </div>
-                                ) : null}
-                              </DroppableZone>
-                            );
-                          })}
+                                <GripVertical className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleSpace(node.space.id)}
+                                className="p-0.5 text-text-muted cursor-pointer"
+                                aria-label={node.space.name}
+                              >
+                                {collapsed ? (
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openSpace(node.space.id)}
+                                className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                              >
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-xs"
+                                  style={{ backgroundColor: node.space.color }}
+                                />
+                                <span className="truncate font-medium">{node.space.name}</span>
+                              </button>
+                            </DroppableZone>
 
-                          {rootProjects.map((project) => (
-                            <DraggableSidebarProject
-                              key={project.id}
-                              project={project}
-                              canDrag={
-                                isGlobalAdmin ||
-                                node.space.effectiveRole === "ADMIN" ||
-                                project.effectiveRole === "ADMIN"
-                              }
-                              isActive={
-                                route.kind === "project" && route.projectId === project.id
-                              }
-                              onOpen={() => openProject(project.id)}
-                              onRename={() => openRenameProject(project)}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
+                            {!collapsed ? (
+                              <div className="ml-4 flex flex-col gap-0.5 border-l border-border-default pl-2 pt-0.5">
+                                {node.folders.map((folder) => {
+                                  const folderCollapsed = Boolean(collapsedFolders[folder.id]);
+                                  const folderScopeKey = `${node.space.id}:${folder.id}`;
+                                  const folderProjects = applyCustomOrder(
+                                    node.projects.filter((p) => p.folderId === folder.id),
+                                    (p) => p.id,
+                                    projectOrderByScope[folderScopeKey],
+                                  );
+                                  const canDropInFolder =
+                                    draggingProject?.spaceId === node.space.id &&
+                                    draggingProject.folderId !== folder.id;
+
+                                  return (
+                                    <DroppableZone
+                                      key={folder.id}
+                                      id={`sidebar-folder:${folder.id}`}
+                                      data={{
+                                        kind: "folder-drop",
+                                        spaceId: node.space.id,
+                                        folderId: folder.id,
+                                      }}
+                                      disabled={!canDropInFolder}
+                                      activeClassName="bg-brand-500/20 ring-1 ring-brand-500"
+                                      className="flex flex-col rounded-md transition-colors"
+                                    >
+                                      <div className="flex items-center justify-between gap-1 rounded-md px-1 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-secondary">
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleFolder(folder.id)}
+                                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
+                                        >
+                                          {folderCollapsed ? (
+                                            <ChevronRight className="h-3 w-3 shrink-0 text-text-muted" />
+                                          ) : (
+                                            <ChevronDown className="h-3 w-3 shrink-0 text-text-muted" />
+                                          )}
+                                          <FolderIcon
+                                            className="h-3.5 w-3.5 shrink-0"
+                                            style={{ color: folder.color }}
+                                          />
+                                          <span className="truncate">{folder.name}</span>
+                                        </button>
+                                        <span className="px-1 font-mono text-[10px] text-text-muted">
+                                          {folderProjects.length}
+                                        </span>
+                                      </div>
+                                      {!folderCollapsed ? (
+                                        <SortableContext
+                                          items={folderProjects.map(
+                                            (p) => `sidebar-project:${p.id}`,
+                                          )}
+                                          strategy={verticalListSortingStrategy}
+                                        >
+                                          <div className="ml-4 flex flex-col gap-0.5 pb-0.5">
+                                            {folderProjects.map((project) => (
+                                              <SortableSidebarProject
+                                                key={project.id}
+                                                project={project}
+                                                canDrag
+                                                canRename={
+                                                  isGlobalAdmin ||
+                                                  node.space.effectiveRole === "ADMIN" ||
+                                                  project.effectiveRole === "ADMIN"
+                                                }
+                                                isActive={
+                                                  route.kind === "project" &&
+                                                  route.projectId === project.id
+                                                }
+                                                onOpen={() => openProject(project.id)}
+                                                onRename={() => openRenameProject(project)}
+                                              />
+                                            ))}
+                                          </div>
+                                        </SortableContext>
+                                      ) : null}
+                                    </DroppableZone>
+                                  );
+                                })}
+
+                                <SortableContext
+                                  items={rootProjects.map((p) => `sidebar-project:${p.id}`)}
+                                  strategy={verticalListSortingStrategy}
+                                >
+                                  {rootProjects.map((project) => (
+                                    <SortableSidebarProject
+                                      key={project.id}
+                                      project={project}
+                                      canDrag
+                                      canRename={
+                                        isGlobalAdmin ||
+                                        node.space.effectiveRole === "ADMIN" ||
+                                        project.effectiveRole === "ADMIN"
+                                      }
+                                      isActive={
+                                        route.kind === "project" && route.projectId === project.id
+                                      }
+                                      onOpen={() => openProject(project.id)}
+                                      onRename={() => openRenameProject(project)}
+                                    />
+                                  ))}
+                                </SortableContext>
+                              </div>
+                            ) : null}
+                          </>
+                        )}
+                      </SortableSidebarSpace>
+                    );
+                  })}
+                </div>
+              </SortableContext>
 
               <DragOverlay dropAnimation={null}>
                 {draggingProject ? (
@@ -566,6 +748,14 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                       />
                     )}
                     <span className="max-w-44 truncate">{draggingProject.name}</span>
+                  </div>
+                ) : draggingSpace ? (
+                  <div className="flex items-center gap-2 rounded-md border border-brand-500/60 bg-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-text-primary shadow-lg">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-xs"
+                      style={{ backgroundColor: draggingSpace.color }}
+                    />
+                    <span className="max-w-44 truncate">{draggingSpace.name}</span>
                   </div>
                 ) : null}
               </DragOverlay>

@@ -20,7 +20,7 @@ import {
   type UserProfile,
 } from "@core/ipc/client";
 import { useSessionStore } from "@core/session/useSessionStore";
-import { Badge, Button, Card, CardContent, HelpTip, Input } from "@shared/index";
+import { Badge, Button, Card, CardContent, HelpTip, Input, requestDeleteConfirmation } from "@shared/index";
 import { formatDuration } from "./filterUtils";
 
 interface WorkloadViewProps {
@@ -754,7 +754,13 @@ export function WorkloadView({
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => deleteEntryMut.mutate(entry.id)}
+                                    onClick={() =>
+                                      requestDeleteConfirmation({
+                                        itemLabel: `${entry.taskTitle} (${formatDuration(entry.durationSeconds)})`,
+                                        entityType: t("confirmDelete.types.timeEntry"),
+                                        onConfirm: () => deleteEntryMut.mutate(entry.id),
+                                      })
+                                    }
                                     aria-label={t("common.delete")}
                                     className="rounded p-1 text-text-muted hover:bg-bg-secondary hover:text-status-danger cursor-pointer"
                                   >

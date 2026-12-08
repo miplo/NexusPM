@@ -5,6 +5,7 @@ import { ipcClient } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useRealtimeSync } from "@core/realtime/useRealtimeSync";
 import { useSessionStore } from "@core/session/useSessionStore";
+import { applyCustomOrder, useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { AdminPanel } from "@modules/admin";
 import { AuditLogView } from "@modules/audit-export";
 import { HomeCustomizeView, HomeWidgetsGrid } from "@modules/home";
@@ -21,6 +22,7 @@ export function WorkspaceShell() {
   const status = useSessionStore((s) => s.status);
   const route = useWorkspaceNavStore((s) => s.route);
   const openSpace = useWorkspaceNavStore((s) => s.openSpace);
+  const spaceOrder = useAppSettingsStore((s) => s.spaceOrder);
 
   const isOnlineMode = status?.mode === "online_postgres";
   useRealtimeSync(isOnlineMode);
@@ -33,7 +35,8 @@ export function WorkspaceShell() {
   const user = status?.currentUser;
   if (!user) return null;
 
-  const tree = treeQuery.data ?? [];
+  const rawTree = treeQuery.data ?? [];
+  const tree = applyCustomOrder(rawTree, (n) => n.space.id, spaceOrder);
   const totalProjects = tree.reduce(
     (sum, n) => sum + n.projects.filter((p) => !p.isTemplate).length,
     0,
