@@ -19,9 +19,18 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Notes de version — Version 1.0.3 (08 décembre 2026)
+## Notes de version — Version 1.0.4 (08 décembre 2026)
 
-### Nouveautés & améliorations v1.0.3
+### Nouveautés & améliorations v1.0.4
+
+- **Vue Kanban** : largeur des colonnes réduite de **10 %** (`288 px` au lieu de `320 px`) pour afficher davantage de colonnes simultanément sans défilement horizontal.
+- **Paramètres de l'application** (nouvelle entrée sous *Administration & Droits* dans le menu latéral) :
+  - **Jours travaillés** : sélection par cases à cocher des jours ouvrés de la semaine (Lundi à Vendredi par défaut, avec préréglages rapides). Dans la **vue Calendrier**, les jours non cochés sont visuellement grisés et hachurés, restent utilisables pour déposer ou créer des tâches, mais sont exclus du décompte des jours ouvrés affiché en en-tête.
+  - **Template de couleurs (6 thèmes harmonieux)** : choix en direct parmi **6 dominantes** (*grise par défaut*, *violette*, *orange*, *rouge*, *bleue* et *verte*), déclinées automatiquement en mode Clair et en mode Sombre tout en conservant l'identité graphique de NexusPM.
+  - **Informations sur votre organisation** : fiche légale complète pour un déploiement en entreprise (raison sociale, forme juridique, SIRET/SIREN, n° TVA, adresse complète, téléphone, email, site web, nom et fonction du responsable, référent RGPD/DPO, mentions légales complémentaires) avec aperçu synthétique.
+  - **Licence** : consultation directe du texte intégral officiel de la licence **GNU Affero General Public License v3.0 (AGPL-3.0)** issu du dépôt GitHub (`LICENSE`), avec bouton de copie rapide.
+
+### Précédemment en v1.0.3 (08 décembre 2026)
 
 - **Vue Liste** : ajout d'un chevron sur chaque groupe de statut (`À faire`, `En cours`, `Terminé`, etc.) pour replier ou déplier en un clic toutes les tâches du statut.
 - **Vue Kanban** : ajout sur chaque carte de tâche disposant de sous-tâches d'un chevron permettant de déplier/replier et cocher directement ses sous-tâches dans la carte.
@@ -36,8 +45,8 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 - **Import / Export natif Windows opérationnel** : écriture directe dans votre dossier `Téléchargements` via commande Rust sécurisée pour tous les formats (**CSV** compatible Excel `;` UTF-8, **Excel `.xlsx`**, **rapport PDF**, **sauvegarde JSON** incluant les sous-tâches, ainsi que les pièces jointes), avec confirmation du chemin exact et bouton **« Afficher dans le dossier »** (Explorateur Windows).
 - **Double packaging Windows sans perte de données** :
-  - `NexusPM_1.0.3_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
-  - `NexusPM_1.0.3_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.3.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
+  - `NexusPM_1.0.4_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
+  - `NexusPM_1.0.4_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.4.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
 - **Vue Gantt** : ajout d'un bouton **« Tout replier / Tout déplier »** en un clic dans la barre d'outils pour afficher ou masquer toutes les sous-tâches.
 - **Héritage des dates sur les sous-tâches** : toute nouvelle sous-tâche hérite par défaut de la date de début et de la date d'échéance de sa tâche parente.
 - **Licence** : passage à la licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
@@ -58,7 +67,7 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
   - **Tableau de bord personnalisable** : 4 KPIs fixes (*Avancement*, *En retard*, *Passé / Estimé*, *Jalons*) + cartes graphiques & listes configurables (drag & drop, 1/2 ou pleine largeur).
   - **Vue Liste** (groupement par statut/priorité avec chevron replier/déplier par groupe, tri, édition inline, chevron déplier/replier les sous-tâches) & **Vue Kanban** (drag & drop `@dnd-kit`, sous-tâches dépliables et cochables sur chaque carte).
   - **Vue Gantt** : timeline zoomable (Jour/Semaine/Mois/Trimestre), sous-tâches affichées par défaut avec chevron par tâche + chevron global en en-tête `TÂCHE`, déplacement/redimensionnement, **dépendances** (flèches SVG + anti-cycles) et **jalons**.
-  - **Vue Calendrier** : Mois / Semaine / Jour avec **drag & drop** des échéances.
+  - **Vue Calendrier** : Mois / Semaine / Jour avec **drag & drop** des échéances, jours non travaillés visuellement grisés et compteur de jours ouvrés.
   - **Vue Carte mentale (Mind Map)** : graphe hiérarchique gauche-droite sans chevauchement (`@xyflow/react`), mode **plein écran** (`Échap` / `X`), création de branches/sous-tâches et réorganisation hiérarchique.
   - **Vue Charges (Workload) & Suivi du temps** : répartition hebdomadaire par collaborateur avec hiérarchie visuelle tâche → sous-tâches et alertes de surcharge **et** onglet dédié **Suivi du temps** (synthèse par collaborateur + journal éditable).
   - **Recherche globale `Ctrl+K`** (espaces, projets, tâches **et `#tags`**, filtrée RBAC) et **Filtres / Vues sauvegardés**.
@@ -75,8 +84,8 @@ Deux exécutables sont générés à chaque release Windows (dans les artefacts 
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_1.0.3_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_1.0.3_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
+| `NexusPM_1.0.4_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_1.0.4_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
 
 > Vos données locales sont toujours isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos clés dans le **Gestionnaire d'identifiants Windows** — totalement séparées du dossier d'installation `%LOCALAPPDATA%\NexusPM\`. Les migrations de schéma (`V001` → `V003`) s'appliquent automatiquement à l'ouverture.
 
@@ -94,6 +103,7 @@ Consultez le guide complet : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLAT
 - [x] **v1.0.1 (08 décembre 2026)** — Migration SQL `V003`, fiches utilisateurs complètes & RBAC centralisé Admin, 3 dates projet, édition statuts/champs custom, palette 24 couleurs, éditeur riche, sous-tâches cochables + chevrons Liste/Gantt, suivi du temps dans Charge, recherche `#tags`, aide `?`, `‹`/`›` + `Échap`
 - [x] **v1.0.2 (08 décembre 2026)** — Exports natifs Windows (CSV/Excel/PDF/JSON + Explorateur), switch Gantt « Tout replier / Tout déplier », héritage automatique des dates parentes sur les sous-tâches, double packaging Windows (`-setup.exe` + `-update.exe` sans perte) & licence GNU AGPL v3.0
 - [x] **v1.0.3 (08 décembre 2026)** — Chevrons replier/déplier par statut (Liste), sous-tâches dépliables en Kanban, chevron global en en-tête Gantt (`TÂCHE`), Carte mentale gauche-droite sans chevauchement + plein écran (`Échap`/`X`), vue **Charges** hiérarchisée parent → sous-tâches & tableau de bord projet personnalisable
+- [x] **v1.0.4 (08 décembre 2026)** — Colonnes Kanban -10 %, section **Paramètres de l'application** (jours travaillés + grisage/décompte Calendrier, 6 templates de couleurs Clair/Sombre, Informations légales sur votre organisation, texte intégral de la Licence GNU AGPL v3.0)
 
 ---
 

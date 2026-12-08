@@ -288,7 +288,7 @@ function KanbanColumn({
   return (
     <div
       ref={setNodeRef}
-      className={`flex w-80 shrink-0 flex-col rounded-xl border p-3 transition-colors ${
+      className={`flex w-72 shrink-0 flex-col rounded-xl border p-3 transition-colors ${
         isOver
           ? "border-brand-500 bg-brand-50/40 dark:bg-brand-50/15"
           : "border-border-default bg-bg-secondary/60"

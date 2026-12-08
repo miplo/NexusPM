@@ -11,6 +11,7 @@ import { HomeCustomizeView, HomeWidgetsGrid } from "@modules/home";
 import { NotificationCenter } from "@modules/notifications";
 import { ProjectWorkspaceView, TemplatesLibrary } from "@modules/projects";
 import { CommandPalette } from "@modules/search";
+import { AppSettingsView } from "@modules/settings";
 import { AboutHelpButton, Card, CardContent, LocaleToggle, ThemeToggle } from "@shared/index";
 import { SpaceOverviewView } from "./SpaceOverviewView";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
@@ -78,6 +79,8 @@ export function WorkspaceShell() {
         <div className="flex-1 overflow-auto">
           {route.kind === "admin" && user.globalRole === "ADMIN" ? (
             <AdminPanel />
+          ) : route.kind === "app-settings" ? (
+            <AppSettingsView />
           ) : route.kind === "audit" && user.globalRole === "ADMIN" ? (
             <AuditLogView />
           ) : route.kind === "templates" ? (

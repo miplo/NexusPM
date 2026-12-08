@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v1.0.3 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.0.4 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Annuler",
@@ -138,6 +138,7 @@
       "templates": "Templates de projets",
       "audit": "Journal d'audit",
       "admin": "Administration & Droits",
+      "appSettings": "Paramètres de l'application",
       "spaces": "Espaces",
       "newSpace": "Nouvel espace",
       "noSpaces": "Aucun espace accessible.",
@@ -489,7 +490,12 @@
     "today": "Aujourd'hui",
     "dropHint": "Glissez une tâche vers un autre jour pour déplacer son échéance.",
     "addOnDate": "Ajouter une tâche le {{date}}",
-    "unscheduled": "Sans échéance"
+    "unscheduled": "Sans échéance",
+    "workingDaysCount": "{{count}} jour(s) ouvré(s)",
+    "workingDayBadge": "Jour ouvré",
+    "nonWorkingDayBadge": "Jour non ouvré",
+    "nonWorkingShort": "Non ouvré",
+    "nonWorkingDayHint": "Jour non travaillé (utilisable, mais non comptabilisé comme jour ouvré)"
   },
   "audit": {
     "title": "Journal d'activité (Audit Log)",
@@ -590,10 +596,10 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v1.0.3)",
-      "recent1": "Repli/dépli par statut en vue Liste, sous-tâches dépliables directement sur les cartes Kanban et chevron global dans l'en-tête TÂCHE du Gantt.",
-      "recent2": "Carte mentale entièrement repensée (flux gauche-droite sans chevauchement, espace agrandi et mode plein écran avec Échap / X).",
-      "recent3": "Vue Charges avec hiérarchie visuelle tâche → sous-tâches et tableau de bord projet entièrement personnalisable (cartes redimensionnables & drag & drop).",
+      "recentTitle": "Dernières nouveautés (v1.0.4)",
+      "recent1": "Nouvelle section « Paramètres de l'application » : jours ouvrés personnalisables (jours non travaillés grisés dans le Calendrier et exclus du décompte).",
+      "recent2": "6 templates de couleurs harmonieux (dominante grise par défaut, violette, orange, rouge, bleue et verte) compatibles thèmes Clair & Sombre.",
+      "recent3": "Pages dédiées « Informations sur votre organisation » (mentions légales entreprise), « Licence » intégrale GNU AGPL v3.0 et colonnes Kanban affinées (-10 %).",
       "upcomingTitle": "Prochainement sur la feuille de route",
       "upcoming1": "Automatisations sans code (règles conditionnelles sur changement de statut ou échéance).",
       "upcoming2": "Portail de partage lecture seule et rapports consolidés multi-projets.",
@@ -764,5 +770,102 @@
     "licenseLabel": "Licence",
     "licenseValue": "GNU AGPL v3.0",
     "rightsReserved": "Tous droits réservés"
+  },
+  "appSettings": {
+    "title": "Paramètres de l'application",
+    "subtitle": "Configurez les jours ouvrés, le thème de couleurs, les informations légales de votre organisation et consultez la licence.",
+    "tabs": {
+      "workingDays": "Jours travaillés",
+      "colors": "Template de couleurs",
+      "organization": "Informations sur votre organisation",
+      "license": "Licence"
+    },
+    "workingDays": {
+      "title": "Définition des jours travaillés",
+      "subtitle": "Cochez les jours ouvrés de votre semaine (par défaut du lundi au vendredi).",
+      "countBadge": "{{count}} jour(s) ouvré(s) / semaine",
+      "worked": "Jour ouvré",
+      "nonWorked": "Non ouvré",
+      "presets": "Préréglages rapides",
+      "presetMonFri": "Lun – Ven (Standard)",
+      "presetMonSat": "Lun – Sam",
+      "presetAll": "7j / 7",
+      "calendarNote": "Dans la vue Calendrier, les jours non cochés apparaissent visuellement grisés et hachurés. Vous pouvez toujours y déposer ou créer des tâches, mais ils ne sont pas comptabilisés dans le total des jours ouvrés.",
+      "days": {
+        "mon": "Lundi",
+        "tue": "Mardi",
+        "wed": "Mercredi",
+        "thu": "Jeudi",
+        "fri": "Vendredi",
+        "sat": "Samedi",
+        "sun": "Dimanche"
+      }
+    },
+    "colors": {
+      "title": "Template de couleurs de l'interface",
+      "subtitle": "Choisissez l'une des 6 palettes harmonieuses déclinées automatiquement en mode Clair et en mode Sombre.",
+      "templates": {
+        "gray": {
+          "name": "Dominante grise (par défaut)",
+          "desc": "Palette neutre ardoise & indigo d'origine, sobre et équilibrée."
+        },
+        "violet": {
+          "name": "Dominante violette",
+          "desc": "Surfaces légèrement lavande et accents améthyste modernes."
+        },
+        "orange": {
+          "name": "Dominante orange",
+          "desc": "Teintes chaudes ambre & cuivre, énergiques et lisibles."
+        },
+        "red": {
+          "name": "Dominante rouge",
+          "desc": "Surfaces rosées subtiles et accents carmin contrastés."
+        },
+        "blue": {
+          "name": "Dominante bleue",
+          "desc": "Ambiance azur & cobalt inspirée des outils métiers."
+        },
+        "green": {
+          "name": "Dominante verte",
+          "desc": "Nuances sauge & émeraude apaisantes et naturelles."
+        }
+      }
+    },
+    "organization": {
+      "title": "Informations sur votre organisation",
+      "subtitle": "Renseignez les coordonnées et mentions légales de votre entreprise lorsque NexusPM est déployé en organisation.",
+      "readOnlyBadge": "Consultation seule (Admin requis pour modifier)",
+      "companyName": "Raison sociale / Nom de l'organisation",
+      "companyNamePlaceholder": "Ex. Acme Industrie SAS",
+      "legalForm": "Forme juridique",
+      "legalFormPlaceholder": "Ex. SAS, SARL, SA, Association...",
+      "siret": "SIRET / SIREN",
+      "vatNumber": "N° TVA intracommunautaire",
+      "address": "Adresse du siège social",
+      "addressPlaceholder": "Ex. 12 rue de l'Innovation",
+      "postalCode": "Code postal",
+      "city": "Ville",
+      "country": "Pays",
+      "phone": "Téléphone",
+      "email": "Email de contact",
+      "website": "Site web",
+      "managerName": "Nom du responsable / Dirigeant",
+      "managerNamePlaceholder": "Ex. Claire Martin",
+      "managerTitle": "Fonction du responsable",
+      "managerTitlePlaceholder": "Ex. Directrice Générale / DSI",
+      "dpoContact": "Référent RGPD / DPO",
+      "legalNotice": "Mentions légales complémentaires",
+      "legalNoticePlaceholder": "Capital social, RCS, hébergeur, politique de confidentialité interne...",
+      "saved": "Informations enregistrées",
+      "summaryTitle": "Fiche d'identité légale",
+      "summarySubtitle": "Aperçu consolidé des informations de déploiement.",
+      "emptySummary": "Aucune information d'organisation renseignée pour le moment."
+    },
+    "license": {
+      "title": "Licence du logiciel (GitHub)",
+      "subtitle": "Texte intégral officiel de la licence GNU Affero General Public License v3.0 (fichier LICENSE du dépôt).",
+      "copy": "Copier le texte",
+      "copied": "Copié !"
+    }
   }
 }

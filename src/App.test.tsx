@@ -4,6 +4,7 @@ import i18n from "@core/i18n";
 import { resetBrowserMockSession } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { queryClient } from "@core/query/queryClient";
+import { useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { useThemeStore } from "@core/theme/useThemeStore";
 import App from "./App";
 
@@ -36,6 +37,7 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     useWorkspaceNavStore.getState().setCommandPaletteOpen(false);
     await i18n.changeLanguage("fr");
     useThemeStore.getState().setMode("light");
+    useAppSettingsStore.getState().initSettings();
   });
 
   it("gère le Launcher FR/EN et le thème Clair/Sombre", async () => {
@@ -153,11 +155,11 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.3 + 08 décembre 2026 + GNU AGPL v3.0 + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.4 + 08 décembre 2026 + GNU AGPL v3.0 + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v1.0.3").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v1.0.4").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("08 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("README.md")).toBeInTheDocument();
@@ -201,5 +203,27 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
     expect(await screen.findByRole("heading", { name: "Projet Alpha Renommé" })).toBeInTheDocument();
     expect(await screen.findByText("2026-12-20")).toBeInTheDocument();
+
+    // 4. Paramètres de l'application (Jours ouvrés, 6 templates couleurs, Organisation, Licence AGPL)
+    fireEvent.click(screen.getByRole("button", { name: /paramètres de l'application/i }));
+    expect(await screen.findByText("Définition des jours travaillés")).toBeInTheDocument();
+    expect(screen.getByText(/5 jour\(s\) ouvré\(s\) \/ semaine/i)).toBeInTheDocument();
+
+    // Changer de template de couleurs -> dominante violette
+    fireEvent.click(screen.getByRole("button", { name: /template de couleurs/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /dominante violette/i }));
+    expect(document.documentElement.getAttribute("data-color-template")).toBe("violet");
+
+    // Informations sur votre organisation
+    fireEvent.click(screen.getByRole("button", { name: /informations sur votre organisation/i }));
+    fireEvent.change(await screen.findByLabelText(/raison sociale/i), {
+      target: { value: "SYNíR Entreprise SAS" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
+    expect(await screen.findByText("SYNíR Entreprise SAS")).toBeInTheDocument();
+
+    // Licence complète GitHub
+    fireEvent.click(screen.getByRole("button", { name: /^licence$/i }));
+    expect((await screen.findAllByText(/GNU AFFERO GENERAL PUBLIC LICENSE/i)).length).toBeGreaterThanOrEqual(2);
   });
 });
