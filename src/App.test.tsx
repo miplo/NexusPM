@@ -149,11 +149,11 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.1 + 08 décembre 2026 + GNU AGPL v3.0 + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.2 + 08 décembre 2026 + GNU AGPL v3.0 + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v1.0.1").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v1.0.2").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("08 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("README.md")).toBeInTheDocument();

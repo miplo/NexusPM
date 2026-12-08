@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v1.0.1 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.0.2 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Annuler",
@@ -540,7 +540,7 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v1.0.1)",
+      "recentTitle": "Dernières nouveautés (v1.0.2)",
       "recent1": "Éditeur enrichi, cases à cocher & héritage automatique des dates sur les sous-tâches, et switch Tout replier / Tout déplier en vue Gantt.",
       "recent2": "Exports natifs Windows fiabilisés (CSV, Excel .xlsx, PDF, JSON avec ouverture directe dans l'Explorateur), fiches utilisateurs éditables, RBAC centralisé Admin et 24 couleurs.",
       "recent3": "Suivi du temps clarifié exploité dans Charge, 3 dates projet, aide (?), navigation ‹ / › + Échap, licence GNU AGPL v3.0 et double packaging Windows (Setup + Mise à jour sans perte).",

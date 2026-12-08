@@ -20,14 +20,14 @@ npm install
 npm run tauri:build:release
 ```
 Les livrables compilés se trouvent dans :
-- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_1.0.1_x64-setup.exe`
-- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_1.0.1_x64-update.exe`
+- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_1.0.2_x64-setup.exe`
+- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_1.0.2_x64-update.exe`
 - **Exécutable autonome Release** : `src-tauri/target/release/nexuspm.exe`
 
 ### Mettre à jour un poste déjà installé (PC perso ou pro) sans rien perdre
-1. Exécutez **`NexusPM_1.0.1_x64-update.exe`** (aucun droit administrateur requis).
+1. Exécutez **`NexusPM_1.0.2_x64-update.exe`** (aucun droit administrateur requis).
 2. L'assistant détecte automatiquement le dossier contenant votre installation existante (`%LOCALAPPDATA%\NexusPM\`) ou vous permet de le sélectionner.
-3. Il ferme proprement NexusPM s'il est ouvert, crée une **sauvegarde automatique** de votre coffre chiffré dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-1.0.1.bak`, puis met à jour uniquement `nexuspm.exe`.
+3. Il ferme proprement NexusPM s'il est ouvert, crée une **sauvegarde automatique** de votre coffre chiffré dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-1.0.2.bak`, puis met à jour uniquement `nexuspm.exe`.
 4. Vos projets, tâches, pièces jointes chiffrées, clé Windows Credential Manager et profils PostgreSQL restent **100 % intacts**. Les éventuelles migrations de base (`V001` → `V003`) s'exécutent automatiquement au redémarrage.
 
 ---

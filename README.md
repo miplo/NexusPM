@@ -19,19 +19,23 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Notes de version — Version 1.0.1 (08 décembre 2026)
+## Notes de version — Version 1.0.2 (08 décembre 2026)
 
-### Nouveautés & améliorations v1.0.1
+### Nouveautés & correctifs v1.0.2
 
 - **Import / Export natif Windows opérationnel** : écriture directe dans votre dossier `Téléchargements` via commande Rust sécurisée pour tous les formats (**CSV** compatible Excel `;` UTF-8, **Excel `.xlsx`**, **rapport PDF**, **sauvegarde JSON** incluant les sous-tâches, ainsi que les pièces jointes), avec confirmation du chemin exact et bouton **« Afficher dans le dossier »** (Explorateur Windows).
 - **Double packaging Windows sans perte de données** :
-  - `NexusPM_1.0.1_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
-  - `NexusPM_1.0.1_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.1.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
-- **Sous-tâches enrichies** : validation rapide par case à cocher (`À faire` ↔ `Terminé`), **héritage automatique des dates de début et d'échéance** de la tâche parente à la création, chevrons déplier/replier en **Vue Liste** et en **Vue Gantt**, plus bouton **« Tout replier / Tout déplier »** en un clic dans la barre Gantt.
+  - `NexusPM_1.0.2_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
+  - `NexusPM_1.0.2_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.2.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
+- **Vue Gantt** : ajout d'un bouton **« Tout replier / Tout déplier »** en un clic dans la barre d'outils pour afficher ou masquer toutes les sous-tâches.
+- **Héritage des dates sur les sous-tâches** : toute nouvelle sous-tâche hérite par défaut de la date de début et de la date d'échéance de sa tâche parente.
+- **Licence** : passage à la licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+
+### Précédemment en v1.0.1 (08 décembre 2026)
+
 - **Administration & Matrice RBAC centralisée** : fiches utilisateurs complètes éditables (Prénom, Nom, email immuable, Téléphone, Organisation, Titre, Service, Rôle global, Activé Oui/Non, Commentaire, 24 couleurs), réinitialisation de mot de passe, protection contre l'auto-désactivation et matrice RBAC par Espace réservée à l'Administrateur.
 - **Pilotage projets & paramétrage à la volée** : 3 dates de suivi projet (**Début**, **Échéance**, **Fin réelle**), édition complète des statuts et champs personnalisés, et palette étendue à **24 couleurs** dans toute l'application.
-- **Tâches, Suivi du temps & Ergonomie** : **éditeur de texte enrichi** pour la description, tags `#tag` indexés dans `Ctrl+K`, suivi du temps clarifié (chronomètre live + saisie Heures/Minutes éditable & supprimable) exploité dans **Charge → Suivi du temps**, navigation `‹` / `›` entre cartes, fermeture `Échap` généralisée et aide contextuelle `?`.
-- **Licence** : passage à la licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+- **Tâches, Suivi du temps & Ergonomie** : **éditeur de texte enrichi** pour la description, cases à cocher & chevrons sous-tâches (Liste & Gantt), tags `#tag` indexés dans `Ctrl+K`, suivi du temps clarifié (chronomètre live + saisie Heures/Minutes éditable & supprimable) exploité dans **Charge → Suivi du temps**, navigation `‹` / `›` entre cartes, fermeture `Échap` généralisée et aide contextuelle `?`.
 
 ---
 
@@ -60,8 +64,8 @@ Deux exécutables sont générés à chaque release Windows (dans les artefacts 
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_1.0.1_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_1.0.1_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
+| `NexusPM_1.0.2_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_1.0.2_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
 
 > Vos données locales sont toujours isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos clés dans le **Gestionnaire d'identifiants Windows** — totalement séparées du dossier d'installation `%LOCALAPPDATA%\NexusPM\`. Les migrations de schéma (`V001` → `V003`) s'appliquent automatiquement à l'ouverture.
 
@@ -76,7 +80,8 @@ Consultez le guide complet : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLAT
 - [x] **Jalon 2** — Tableau de bord KPIs/graphiques, Vue Gantt (dépendances & jalons), Vue Calendrier drag & drop, Journal d'audit UI, Import/Export (CSV, Excel `.xlsx`, PDF, JSON)
 - [x] **Jalon 3** — Carte mentale (`@xyflow/react`), Vue Charge (Workload), Espace d'échange (Chat), Notifications hybrides In-App + Windows natif & rappels d'échéance
 - [x] **Jalon 4** — Adaptateur Online PostgreSQL + TLS natif Windows + temps réel `LISTEN / NOTIFY`, profils Keyring, optimisation bundle, guide d'installation & packaging `.exe` final
-- [x] **v1.0.1 (08 décembre 2026)** — Migration SQL `V003`, fiches utilisateurs complètes & RBAC centralisé Admin, 3 dates projet, édition statuts/champs custom, palette 24 couleurs, éditeur riche, sous-tâches cochables + héritage dates + switch Tout replier/déplier Gantt, exports natifs Windows (CSV/Excel/PDF/JSON), suivi du temps dans Charge, recherche `#tags`, aide `?`, `‹`/`›` + `Échap`, double packaging Setup/Update Windows & licence GNU AGPL v3.0
+- [x] **v1.0.1 (08 décembre 2026)** — Migration SQL `V003`, fiches utilisateurs complètes & RBAC centralisé Admin, 3 dates projet, édition statuts/champs custom, palette 24 couleurs, éditeur riche, sous-tâches cochables + chevrons Liste/Gantt, suivi du temps dans Charge, recherche `#tags`, aide `?`, `‹`/`›` + `Échap`
+- [x] **v1.0.2 (08 décembre 2026)** — Exports natifs Windows (CSV/Excel/PDF/JSON + Explorateur), switch Gantt « Tout replier / Tout déplier », héritage automatique des dates parentes sur les sous-tâches, double packaging Windows (`-setup.exe` + `-update.exe` sans perte) & licence GNU AGPL v3.0
 
 ---
 
