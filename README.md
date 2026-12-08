@@ -1,6 +1,6 @@
 # NexusPM
 
-![Version](https://img.shields.io/badge/version-2.0.0-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.0.1-6366F1?style=flat-square)
 ![License](https://img.shields.io/badge/licence-GNU%20AGPL--3.0-10B981?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square)
@@ -37,7 +37,7 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 - **Migration complète des pièces jointes (`AES-256-GCM` → `BYTEA`)** : transfert vérifié par **SHA-256** et **`OCTET_LENGTH`** transactionnel (tâches & chat), 3 stratégies de conflits et rapport détaillé (nombre, volume en Ko/Mo, alertes d'intégrité).
 - **Distribution 100 % Open Source (GNU AGPL-3.0)** avec modèle de soutien libre (*Pay-What-You-Want*).
 
-> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.0.0`).
+> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.0.1`).
 
 ---
 
@@ -69,8 +69,8 @@ Deux exécutables sont produits à chaque release Windows (disponibles dans GitH
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_2.0.0_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_2.0.0_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
+| `NexusPM_2.0.1_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_2.0.1_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
 | **Mise à jour auto intégrée** | Notification in-app via GitHub Releases (`latest.json` signé Minisign) | Zéro perte : sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak` avant installation |
 
 Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos secrets dans le Gestionnaire d'identifiants Windows — totalement séparés du dossier d'installation `%LOCALAPPDATA%\NexusPM\`.

@@ -5,6 +5,17 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.0.1] — 2026-12-08
+
+### Corrigé & Amélioré
+- **Modale *À propos* (`AboutReadmeModal.tsx`)** :
+  - Tous les liens Markdown (`[texte](url)`), URLs brutes (`https://...`), liens `mailto:` et liens relatifs du dépôt (`CHANGELOG.md`, `LICENSE`, `docs/INSTALLATION_ET_POSTGRESQL.md`) sont désormais pleinement cliquables et s'ouvrent dans le navigateur ou client mail par défaut via `@tauri-apps/plugin-opener`.
+  - Rendu natif propre des badges `shields.io`, des citations (`>`) et des tableaux Markdown du `README.md` dans la modale sans requêtes d'images externes bloquées par la CSP.
+- **Documentation (`README.md`)** :
+  - Nettoyage de la ligne *GitHub Sponsors / Soutien libre* pour afficher directement le lien cliquable `https://github.com/sponsors/miplo`.
+
+---
+
 ## [2.0.0] — 2026-12-08
 
 ### Ajouté

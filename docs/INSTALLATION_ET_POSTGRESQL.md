@@ -20,14 +20,14 @@ npm install
 npm run tauri:build:release
 ```
 Les livrables compilés se trouvent dans :
-- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_2.0.0_x64-setup.exe`
-- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_2.0.0_x64-update.exe`
+- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_2.0.1_x64-setup.exe`
+- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_2.0.1_x64-update.exe`
 - **Exécutable autonome Release** : `src-tauri/target/release/nexuspm.exe`
 
 ### Mettre à jour un poste déjà installé (PC perso ou pro) sans rien perdre
 Vous disposez de **deux mécanismes complémentaires** (tous deux créent une sauvegarde automatique du coffre dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-<version>.bak`) :
 1. **Mise à jour automatique intégrée** : au lancement (vérification silencieuse) ou via **À propos (`?`) / Paramètres → Mises à jour → Rechercher une mise à jour**. NexusPM vérifie la signature cryptographique **Minisign**, sauvegarde automatiquement `nexuspm.nxdb`, télécharge l'installeur et propose le redémarrage.
-2. **Mise à jour hors-ligne (`NexusPM_2.0.0_x64-update.exe`)** : exécutez l'assistant de mise à jour (aucun droit administrateur requis). Il détecte votre installation existante (`%LOCALAPPDATA%\NexusPM\`), ferme proprement NexusPM, sauvegarde `nexuspm.nxdb`, puis remplace uniquement `nexuspm.exe`.
+2. **Mise à jour hors-ligne (`NexusPM_2.0.1_x64-update.exe`)** : exécutez l'assistant de mise à jour (aucun droit administrateur requis). Il détecte votre installation existante (`%LOCALAPPDATA%\NexusPM\`), ferme proprement NexusPM, sauvegarde `nexuspm.nxdb`, puis remplace uniquement `nexuspm.exe`.
 
 ---
 

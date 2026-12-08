@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v2.0.0 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.0.1 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Annuler",
@@ -605,8 +605,8 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v2.0.0)",
-      "recent1": "Mise à jour automatique intégrée via GitHub Releases (tauri-plugin-updater) avec vérification silencieuse au démarrage, barre de progression et sauvegarde auto du coffre local (nexuspm.nxdb.pre-2.0.0.bak).",
+      "recentTitle": "Dernières nouveautés (v2.0.1)",
+      "recent1": "Mise à jour automatique intégrée via GitHub Releases (tauri-plugin-updater) avec vérification silencieuse au démarrage, barre de progression et sauvegarde auto du coffre local (nexuspm.nxdb.pre-<ver>.bak).",
       "recent2": "Migration complète Local → PostgreSQL incluant toutes les pièces jointes chiffrées (tâches & chat : déchiffrement AES-256-GCM en mémoire, empreinte SHA-256 et vérification atomique OCTET_LENGTH en BYTEA).",
       "recent3": "Résolution de conflits configurable lors de la migration (Ignorer, Écraser ou Importer comme copie) et distribution 100 % Open Source GNU AGPL-3.0 avec modèle libre Pay-What-You-Want.",
       "historyTitle": "Historique des versions précédentes (v1.0.1 → v1.1.1)",
