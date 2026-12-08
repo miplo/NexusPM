@@ -10,6 +10,8 @@
 
 Application bureautique Windows (`.exe`) de gestion de projet inspirée des applications modernes et récentes de gestion de projet, bâtie sur **Tauri v2**, **Rust**, **React 19**, **TypeScript** et **Tailwind CSS v4**, distribuée **100 % gratuitement et Open Source** sous licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
 
+- [NexusPM](https://github.com/miplo/NexusPM) - Open-source (AGPL-3.0) Windows desktop project manager with an AES-256-GCM encrypted local vault and direct self-hosted PostgreSQL support.
+
 ---
 
 ## Architecture hybride & Sécurité
