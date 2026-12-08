@@ -22,14 +22,16 @@ import { PRIORITY_COLORS } from "./filterUtils";
 
 interface DashboardViewProps {
   tasks: TaskSummary[];
+  allTasks?: TaskSummary[];
   statuses: ProjectStatus[];
   users: UserProfile[];
 }
 
-export function DashboardView({ tasks, statuses, users }: DashboardViewProps) {
+export function DashboardView({ tasks, allTasks, statuses, users }: DashboardViewProps) {
   const { t } = useTranslation();
 
   const stats = useMemo(() => {
+    const timePool = allTasks && allTasks.length > 0 ? allTasks : tasks;
     const doneStatusIds = new Set(statuses.filter((s) => s.category === "done").map((s) => s.id));
     const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -43,10 +45,10 @@ export function DashboardView({ tasks, statuses, users }: DashboardViewProps) {
     const milestones = tasks.filter((tItem) => tItem.isMilestone).length;
     const estimatedHours =
       Math.round(
-        (tasks.reduce((sum, x) => sum + (x.estimatedMinutes ?? 0), 0) / 60) * 10,
+        (timePool.reduce((sum, x) => sum + (x.estimatedMinutes ?? 0), 0) / 60) * 10,
       ) / 10;
     const trackedHours =
-      Math.round((tasks.reduce((sum, x) => sum + x.trackedSeconds, 0) / 3600) * 10) / 10;
+      Math.round((timePool.reduce((sum, x) => sum + x.trackedSeconds, 0) / 3600) * 10) / 10;
 
     const byStatus = statuses.map((st) => ({
       name: st.name,
@@ -61,7 +63,7 @@ export function DashboardView({ tasks, statuses, users }: DashboardViewProps) {
     }));
 
     const userMap = new Map<string, { name: string; estimated: number; tracked: number }>();
-    for (const task of tasks) {
+    for (const task of timePool) {
       const key = task.assigneeId ?? "__unassigned__";
       const label =
         users.find((u) => u.id === task.assigneeId)?.displayName ?? t("tasks.unassigned");
@@ -108,7 +110,7 @@ export function DashboardView({ tasks, statuses, users }: DashboardViewProps) {
       workload,
       burndown,
     };
-  }, [tasks, statuses, users, t]);
+  }, [tasks, allTasks, statuses, users, t]);
 
   return (
     <div className="flex flex-col gap-5">

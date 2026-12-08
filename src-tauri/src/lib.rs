@@ -236,6 +236,8 @@ pub fn run() {
             commands::tasks::start_timer,
             commands::tasks::stop_timer,
             commands::tasks::add_manual_time,
+            commands::tasks::update_time_entry,
+            commands::tasks::list_project_time_entries,
             commands::tasks::delete_time_entry,
             commands::tasks::list_saved_views,
             commands::tasks::create_saved_view,

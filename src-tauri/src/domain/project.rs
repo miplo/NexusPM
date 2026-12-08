@@ -86,6 +86,7 @@ pub struct Project {
     pub is_template: bool,
     pub start_date: Option<String>,
     pub due_date: Option<String>,
+    pub end_date: Option<String>,
     pub created_by: Uuid,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -149,6 +150,7 @@ pub struct CreateProjectInput {
     pub is_template: bool,
     pub start_date: Option<String>,
     pub due_date: Option<String>,
+    pub end_date: Option<String>,
     pub created_by: Uuid,
 }
 
@@ -162,6 +164,7 @@ pub struct UpdateProjectInput {
     pub is_template: bool,
     pub start_date: Option<String>,
     pub due_date: Option<String>,
+    pub end_date: Option<String>,
 }
 
 #[derive(Debug, Clone)]

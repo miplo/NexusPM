@@ -3,8 +3,8 @@ use crate::domain::error::{AppError, AppResult};
 use crate::domain::rbac::GlobalRole;
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority, TaskSummary,
-    TimeEntry, UpdateTaskInput,
+    GlobalSearchHit, ProjectTimeEntry, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority,
+    TaskSummary, TimeEntry, UpdateTaskInput,
 };
 use crate::security::crypto::{decrypt_bytes, encrypt_bytes};
 use base64::engine::general_purpose::STANDARD as BASE64;
@@ -1156,6 +1156,107 @@ impl SqliteEncryptedStore {
         })
     }
 
+    pub(super) fn time_update(
+        &self,
+        entry_id: Uuid,
+        duration_seconds: i64,
+        note: &str,
+    ) -> AppResult<TimeEntry> {
+        let conn = self.lock_conn()?;
+        let row: Option<(String, String, String, Option<String>, String)> = conn
+            .query_row(
+                "SELECT task_id, user_id, started_at, ended_at, created_at FROM time_entries WHERE id = ?1",
+                [entry_id.to_string()],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+            )
+            .optional()
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let Some((task_str, user_str, started_str, ended_str, created_str)) = row else {
+            return Err(AppError::NotFound("Entrée de temps introuvable.".into()));
+        };
+        if ended_str.is_none() {
+            return Err(AppError::Validation(
+                "Arrêtez le chronomètre en cours avant de modifier cette entrée.".into(),
+            ));
+        }
+
+        let ended_at = parse_dt_col(3, ended_str.as_deref().unwrap_or_default())
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+        let new_started = ended_at - chrono::Duration::seconds(duration_seconds);
+        let created_at =
+            parse_dt_col(4, &created_str).map_err(|e| AppError::Storage(e.to_string()))?;
+
+        conn.execute(
+            "UPDATE time_entries SET started_at = ?1, duration_seconds = ?2, note = ?3 WHERE id = ?4",
+            params![
+                new_started.to_rfc3339(),
+                duration_seconds,
+                note.trim(),
+                entry_id.to_string(),
+            ],
+        )
+        .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let user_name: String = conn
+            .query_row("SELECT display_name FROM users WHERE id = ?1", [&user_str], |r| r.get(0))
+            .unwrap_or_else(|_| "Utilisateur".into());
+
+        let _ = started_str;
+        self.persist_locked(&conn)?;
+        Ok(TimeEntry {
+            id: entry_id,
+            task_id: Uuid::parse_str(&task_str).map_err(|e| AppError::Storage(e.to_string()))?,
+            user_id: Uuid::parse_str(&user_str).map_err(|e| AppError::Storage(e.to_string()))?,
+            user_name,
+            started_at: new_started,
+            ended_at: Some(ended_at),
+            duration_seconds,
+            note: note.trim().to_string(),
+            created_at,
+        })
+    }
+
+    pub(super) fn time_list_project(&self, project_id: Uuid) -> AppResult<Vec<ProjectTimeEntry>> {
+        let conn = self.lock_conn()?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT te.id, te.task_id, t.title, te.user_id, u.display_name, te.started_at, te.ended_at, te.duration_seconds, te.note, te.created_at
+                 FROM time_entries te
+                 JOIN tasks t ON t.id = te.task_id
+                 JOIN users u ON u.id = te.user_id
+                 WHERE t.project_id = ?1
+                 ORDER BY te.started_at DESC",
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([project_id.to_string()], |r| {
+                let ended_str: Option<String> = r.get(6)?;
+                let ended_at = match ended_str {
+                    Some(s) => Some(parse_dt_col(6, &s)?),
+                    None => None,
+                };
+                Ok(ProjectTimeEntry {
+                    id: parse_uuid_col(0, &r.get::<_, String>(0)?)?,
+                    task_id: parse_uuid_col(1, &r.get::<_, String>(1)?)?,
+                    task_title: r.get(2)?,
+                    user_id: parse_uuid_col(3, &r.get::<_, String>(3)?)?,
+                    user_name: r.get(4)?,
+                    started_at: parse_dt_col(5, &r.get::<_, String>(5)?)?,
+                    ended_at,
+                    duration_seconds: r.get(7)?,
+                    note: r.get(8)?,
+                    created_at: parse_dt_col(9, &r.get::<_, String>(9)?)?,
+                })
+            })
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+        let mut list = Vec::new();
+        for r in rows {
+            list.push(r.map_err(|e| AppError::Storage(e.to_string()))?);
+        }
+        Ok(list)
+    }
+
     pub(super) fn time_delete(&self, entry_id: Uuid) -> AppResult<()> {
         let conn = self.lock_conn()?;
         conn.execute("DELETE FROM time_entries WHERE id = ?1", [entry_id.to_string()])
@@ -1365,41 +1466,70 @@ impl SqliteEncryptedStore {
             }
         }
 
-        // 3. Tâches visibles
+        // 3. Tâches visibles (titre, description OU tag associé)
+        let tag_term = query.trim().trim_start_matches('#').to_lowercase();
+        let tag_pattern = format!("%{tag_term}%");
         let task_sql = if is_admin {
-            "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color
+            "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color,
+                    COALESCE((SELECT GROUP_CONCAT('#' || tg.name, ' ') FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.task_id = t.id), '')
              FROM tasks t
              JOIN projects p ON p.id = t.project_id
              JOIN project_statuses ps ON ps.id = t.status_id
-             WHERE LOWER(t.title) LIKE ?1 OR LOWER(t.description) LIKE ?1 LIMIT ?2"
+             WHERE LOWER(t.title) LIKE ?1
+                OR LOWER(t.description) LIKE ?1
+                OR EXISTS (
+                    SELECT 1 FROM task_tags tt
+                    JOIN tags tg ON tg.id = tt.tag_id
+                    WHERE tt.task_id = t.id AND LOWER(tg.name) LIKE ?2
+                )
+             LIMIT ?3"
         } else {
-            "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color
+            "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color,
+                    COALESCE((SELECT GROUP_CONCAT('#' || tg.name, ' ') FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.task_id = t.id), '')
              FROM tasks t
              JOIN projects p ON p.id = t.project_id
              JOIN project_statuses ps ON ps.id = t.status_id
-             LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = ?3
-             LEFT JOIN space_members sm ON sm.space_id = p.space_id AND sm.user_id = ?3
+             LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = ?4
+             LEFT JOIN space_members sm ON sm.space_id = p.space_id AND sm.user_id = ?4
              WHERE COALESCE(pm.role, sm.role) IS NOT NULL
-               AND (LOWER(t.title) LIKE ?1 OR LOWER(t.description) LIKE ?1)
-             LIMIT ?2"
+               AND (
+                   LOWER(t.title) LIKE ?1
+                   OR LOWER(t.description) LIKE ?1
+                   OR EXISTS (
+                       SELECT 1 FROM task_tags tt
+                       JOIN tags tg ON tg.id = tt.tag_id
+                       WHERE tt.task_id = t.id AND LOWER(tg.name) LIKE ?2
+                   )
+               )
+             LIMIT ?3"
         };
         {
             let mut stmt = conn.prepare(task_sql).map_err(|e| AppError::Storage(e.to_string()))?;
             let mapper = |r: &rusqlite::Row<'_>| -> rusqlite::Result<GlobalSearchHit> {
+                let project_name: String = r.get(2)?;
+                let tags_str: String = r.get(6)?;
+                let subtitle = if tags_str.is_empty() {
+                    project_name
+                } else {
+                    format!("{project_name} · {tags_str}")
+                };
                 Ok(GlobalSearchHit {
                     entity_type: "task".into(),
                     id: parse_uuid_col(0, &r.get::<_, String>(0)?)?,
                     title: r.get(1)?,
-                    subtitle: r.get(2)?,
+                    subtitle,
                     space_id: parse_uuid_col(3, &r.get::<_, String>(3)?)?,
                     project_id: Some(parse_uuid_col(4, &r.get::<_, String>(4)?)?),
                     color: Some(r.get(5)?),
                 })
             };
             let rows = if is_admin {
-                stmt.query_map(params![&pattern, limit as i64], mapper)
+                stmt.query_map(params![&pattern, &tag_pattern, limit as i64], mapper)
             } else {
-                stmt.query_map(params![&pattern, limit as i64, user_id.to_string()], mapper)
+                stmt.query_map(
+                    params![&pattern, &tag_pattern, limit as i64, user_id.to_string()],
+                    mapper,
+                )
             }
             .map_err(|e| AppError::Storage(e.to_string()))?;
             for r in rows {

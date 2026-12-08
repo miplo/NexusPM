@@ -31,6 +31,13 @@ export interface UserProfile {
   id: string;
   email: string;
   displayName: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  organization: string;
+  jobTitle: string;
+  department: string;
+  notes: string;
   globalRole: GlobalRole;
   isActive: boolean;
   avatarColor: string;
@@ -93,6 +100,7 @@ export interface Project {
   isTemplate: boolean;
   startDate: string | null;
   dueDate: string | null;
+  endDate: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -160,6 +168,13 @@ export interface LoginRequest {
 export interface AdminCreateUserRequest {
   email: string;
   displayName: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  organization?: string;
+  jobTitle?: string;
+  department?: string;
+  notes?: string;
   password: string;
   globalRole: GlobalRole;
   avatarColor?: string;
@@ -169,6 +184,13 @@ export interface AdminCreateUserRequest {
 export interface AdminUpdateUserRequest {
   userId: string;
   displayName: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  organization?: string;
+  jobTitle?: string;
+  department?: string;
+  notes?: string;
   globalRole: GlobalRole;
   isActive: boolean;
   avatarColor: string;
@@ -218,6 +240,7 @@ export interface CreateProjectRequest {
   isTemplate?: boolean;
   startDate?: string | null;
   dueDate?: string | null;
+  endDate?: string | null;
 }
 
 export interface UpdateProjectRequest {
@@ -230,6 +253,7 @@ export interface UpdateProjectRequest {
   isTemplate: boolean;
   startDate: string | null;
   dueDate: string | null;
+  endDate: string | null;
 }
 
 export interface CloneTemplateRequest {
@@ -320,6 +344,19 @@ export interface AttachmentPayload {
 export interface TimeEntry {
   id: string;
   taskId: string;
+  userId: string;
+  userName: string;
+  startedAt: string;
+  endedAt: string | null;
+  durationSeconds: number;
+  note: string;
+  createdAt: string;
+}
+
+export interface ProjectTimeEntry {
+  id: string;
+  taskId: string;
+  taskTitle: string;
   userId: string;
   userName: string;
   startedAt: string;

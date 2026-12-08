@@ -23,11 +23,21 @@ function applyThemeClass(resolved: ResolvedTheme): void {
   document.documentElement.classList.toggle("dark", resolved === "dark");
 }
 
-function readStoredTheme(): ThemeMode {
-  if (typeof window === "undefined") {
-    return "system";
+function safeLocalStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const ls = window.localStorage;
+    if (ls && typeof ls.getItem === "function" && typeof ls.setItem === "function") {
+      return ls;
+    }
+  } catch {
+    return null;
   }
-  const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+  return null;
+}
+
+function readStoredTheme(): ThemeMode {
+  const stored = safeLocalStorage()?.getItem(THEME_STORAGE_KEY);
   if (stored === "light" || stored === "dark" || stored === "system") {
     return stored;
   }
@@ -49,9 +59,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
   resolved: initialResolved,
   setMode: (mode) => {
     const resolved = resolveTheme(mode);
-    if (typeof window !== "undefined") {
-      window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-    }
+    safeLocalStorage()?.setItem(THEME_STORAGE_KEY, mode);
     applyThemeClass(resolved);
     set({ mode, resolved });
   },

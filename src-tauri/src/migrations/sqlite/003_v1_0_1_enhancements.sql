@@ -1,0 +1,11 @@
+-- NexusPM V003 (SQLite) : Fiche utilisateur complète & date de fin réelle projet
+
+ALTER TABLE users ADD COLUMN first_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN last_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN organization TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN job_title TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN department TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+
+ALTER TABLE projects ADD COLUMN end_date TEXT;

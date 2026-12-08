@@ -32,6 +32,7 @@ fn map_project_row(row: &rusqlite::Row<'_>, effective_role: ScopeRole) -> rusqli
         is_template: row.get::<_, i64>(7)? != 0,
         start_date: row.get(8)?,
         due_date: row.get(9)?,
+        end_date: row.get(13)?,
         created_by: parse_uuid_col(10, &row.get::<_, String>(10)?)?,
         created_at: parse_dt_col(11, &row.get::<_, String>(11)?)?,
         updated_at: parse_dt_col(12, &row.get::<_, String>(12)?)?,
@@ -173,7 +174,7 @@ impl SqliteEncryptedStore {
 
         if global_role == GlobalRole::Admin {
             let sql = format!(
-                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at
+                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date
                  FROM projects p
                  WHERE p.space_id = ?1{tpl_clause}
                  ORDER BY p.is_template ASC, p.name COLLATE NOCASE ASC"
@@ -193,7 +194,7 @@ impl SqliteEncryptedStore {
         }
 
         let sql = format!(
-            "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at,
+            "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date,
                     COALESCE(pm.role, sm.role) AS eff_role
              FROM projects p
              LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = ?2
@@ -206,10 +207,10 @@ impl SqliteEncryptedStore {
             .map_err(|e| AppError::Storage(format!("Liste projets membre échouée : {e}")))?;
         let rows = stmt
             .query_map(params![space_id.to_string(), user_id.to_string()], |row| {
-                let eff_raw: String = row.get(13)?;
+                let eff_raw: String = row.get(14)?;
                 let eff = parse_scope_role(&eff_raw).map_err(|e| {
                     rusqlite::Error::FromSqlConversionFailure(
-                        13,
+                        14,
                         rusqlite::types::Type::Text,
                         Box::new(e),
                     )
@@ -235,7 +236,7 @@ impl SqliteEncryptedStore {
         if global_role == GlobalRole::Admin {
             let mut stmt = conn
                 .prepare(
-                    "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at
+                    "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date
                      FROM projects p WHERE p.is_template = 1 ORDER BY p.name COLLATE NOCASE ASC",
                 )
                 .map_err(|e| AppError::Storage(format!("Liste templates échouée : {e}")))?;
@@ -250,7 +251,7 @@ impl SqliteEncryptedStore {
 
         let mut stmt = conn
             .prepare(
-                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at,
+                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date,
                         COALESCE(pm.role, sm.role) AS eff_role
                  FROM projects p
                  LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = ?1
@@ -261,10 +262,10 @@ impl SqliteEncryptedStore {
             .map_err(|e| AppError::Storage(format!("Liste templates membre échouée : {e}")))?;
         let rows = stmt
             .query_map([user_id.to_string()], |row| {
-                let eff_raw: String = row.get(13)?;
+                let eff_raw: String = row.get(14)?;
                 let eff = parse_scope_role(&eff_raw).map_err(|e| {
                     rusqlite::Error::FromSqlConversionFailure(
-                        13,
+                        14,
                         rusqlite::types::Type::Text,
                         Box::new(e),
                     )
@@ -290,7 +291,7 @@ impl SqliteEncryptedStore {
         };
         let conn = self.lock_conn()?;
         conn.query_row(
-            "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at
+            "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at, end_date
              FROM projects WHERE id = ?1",
             [project_id.to_string()],
             |row| map_project_row(row, role),
@@ -306,8 +307,8 @@ impl SqliteEncryptedStore {
         let now_str = now.to_rfc3339();
 
         conn.execute(
-            "INSERT INTO projects (id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            "INSERT INTO projects (id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, end_date, created_by, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 id.to_string(),
                 input.space_id.to_string(),
@@ -319,6 +320,7 @@ impl SqliteEncryptedStore {
                 if input.is_template { 1 } else { 0 },
                 input.start_date,
                 input.due_date,
+                input.end_date,
                 input.created_by.to_string(),
                 now_str,
                 now_str,
@@ -340,6 +342,7 @@ impl SqliteEncryptedStore {
             is_template: input.is_template,
             start_date: input.start_date,
             due_date: input.due_date,
+            end_date: input.end_date,
             created_by: input.created_by,
             created_at: now,
             updated_at: now,
@@ -357,8 +360,8 @@ impl SqliteEncryptedStore {
         let updated = conn
             .execute(
                 "UPDATE projects
-                 SET folder_id = ?1, name = ?2, description = ?3, color = ?4, icon = ?5, is_template = ?6, start_date = ?7, due_date = ?8, updated_at = ?9
-                 WHERE id = ?10",
+                 SET folder_id = ?1, name = ?2, description = ?3, color = ?4, icon = ?5, is_template = ?6, start_date = ?7, due_date = ?8, end_date = ?9, updated_at = ?10
+                 WHERE id = ?11",
                 params![
                     input.folder_id.map(|f| f.to_string()),
                     input.name.trim(),
@@ -368,6 +371,7 @@ impl SqliteEncryptedStore {
                     if input.is_template { 1 } else { 0 },
                     input.start_date,
                     input.due_date,
+                    input.end_date,
                     now_str,
                     project_id.to_string(),
                 ],
@@ -380,7 +384,7 @@ impl SqliteEncryptedStore {
 
         let project = conn
             .query_row(
-                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at
+                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at, end_date
                  FROM projects WHERE id = ?1",
                 [project_id.to_string()],
                 |row| map_project_row(row, ScopeRole::Admin),
@@ -410,7 +414,7 @@ impl SqliteEncryptedStore {
         let conn = self.lock_conn()?;
         let tpl = conn
             .query_row(
-                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at
+                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at, end_date
                  FROM projects WHERE id = ?1",
                 [input.template_id.to_string()],
                 |row| map_project_row(row, ScopeRole::Admin),
@@ -717,6 +721,7 @@ impl SqliteEncryptedStore {
             is_template: false,
             start_date: new_start,
             due_date: new_due,
+            end_date: None,
             created_by: input.created_by,
             created_at: now,
             updated_at: now,

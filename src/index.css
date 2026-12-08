@@ -86,3 +86,64 @@ body,
   background-color: var(--border-strong);
   border-radius: 9999px;
 }
+
+.nexus-richtext h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0.4rem 0 0.25rem;
+}
+
+.nexus-richtext h2 {
+  font-size: 1.075rem;
+  font-weight: 700;
+  margin: 0.35rem 0 0.2rem;
+}
+
+.nexus-richtext h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin: 0.3rem 0 0.15rem;
+}
+
+.nexus-richtext ul {
+  list-style-type: disc;
+  padding-left: 1.35rem;
+  margin: 0.25rem 0;
+}
+
+.nexus-richtext ol {
+  list-style-type: decimal;
+  padding-left: 1.35rem;
+  margin: 0.25rem 0;
+}
+
+.nexus-richtext blockquote {
+  border-left: 3px solid var(--brand-500);
+  padding-left: 0.75rem;
+  margin: 0.35rem 0;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.nexus-richtext code {
+  background: var(--bg-subtle);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.3rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.nexus-richtext a {
+  color: var(--brand-600);
+  text-decoration: underline;
+}
+
+.dark .nexus-richtext a {
+  color: var(--brand-500);
+}
+
+.nexus-richtext hr {
+  border: 0;
+  border-top: 1px solid var(--border-default);
+  margin: 0.5rem 0;
+}

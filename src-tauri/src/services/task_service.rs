@@ -2,8 +2,8 @@ use crate::domain::error::{AppError, AppResult};
 use crate::domain::rbac::{has_permission, Permission};
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority, TaskSummary,
-    TimeEntry, UpdateTaskInput,
+    GlobalSearchHit, ProjectTimeEntry, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority,
+    TaskSummary, TimeEntry, UpdateTaskInput,
 };
 use crate::domain::user::UserProfile;
 use crate::repositories::datastore::DataStore;
@@ -471,6 +471,38 @@ pub fn add_manual_time(
     )
 }
 
+pub fn update_time_entry(
+    store: &dyn DataStore,
+    actor: &UserProfile,
+    entry_id: Uuid,
+    duration_minutes: i64,
+    note: Option<String>,
+) -> AppResult<TimeEntry> {
+    if duration_minutes <= 0 {
+        return Err(AppError::Validation(
+            "La durée saisie doit être strictement positive.".into(),
+        ));
+    }
+    let (task_id, owner_id) = store
+        .get_time_entry_meta(entry_id)?
+        .ok_or_else(|| AppError::NotFound("Entrée de temps introuvable.".into()))?;
+    if owner_id != actor.id {
+        require_task_perm(store, actor, task_id, Permission::ManageProjectStructure)?;
+    } else {
+        require_task_perm(store, actor, task_id, Permission::WriteTask)?;
+    }
+    store.update_time_entry(entry_id, duration_minutes * 60, &note.unwrap_or_default())
+}
+
+pub fn list_project_time_entries(
+    store: &dyn DataStore,
+    actor: &UserProfile,
+    project_id: Uuid,
+) -> AppResult<Vec<ProjectTimeEntry>> {
+    require_project_perm(store, actor, project_id, Permission::ReadContent)?;
+    store.list_project_time_entries(project_id)
+}
+
 pub fn delete_time_entry(
     store: &dyn DataStore,
     actor: &UserProfile,
@@ -628,6 +660,13 @@ mod tests {
             AdminCreateUserRequest {
                 email: "lecteur@nexus.fr".into(),
                 display_name: "Lecteur".into(),
+                first_name: None,
+                last_name: None,
+                phone: None,
+                organization: None,
+                job_title: None,
+                department: None,
+                notes: None,
                 password: "Password123!".into(),
                 global_role: GlobalRole::Member,
                 avatar_color: None,
@@ -661,6 +700,7 @@ mod tests {
                 is_template: Some(false),
                 start_date: None,
                 due_date: None,
+                end_date: None,
             },
         )
         .expect("project");
@@ -742,11 +782,30 @@ mod tests {
             secret_payload
         );
 
-        // Chronomètre + temps manuel
+        // Chronomètre + temps manuel + édition + listing projet
         start_timer(&store, &admin, task.id, Some("Dev".into())).expect("start");
         let stopped = stop_timer(&store, &admin, task.id).expect("stop").expect("some");
         assert!(stopped.duration_seconds >= 1);
-        add_manual_time(&store, &admin, task.id, 30, Some("Revue".into())).expect("manual");
+        let manual =
+            add_manual_time(&store, &admin, task.id, 30, Some("Revue".into())).expect("manual");
+        let edited =
+            update_time_entry(&store, &admin, manual.id, 45, Some("Revue complète".into()))
+                .expect("update time");
+        assert_eq!(edited.duration_seconds, 2700);
+        assert_eq!(edited.note, "Revue complète");
+
+        let project_entries =
+            list_project_time_entries(&store, &admin, project.id).expect("project entries");
+        assert_eq!(project_entries.len(), 2);
+
+        // Tag + recherche globale Ctrl+K par tag
+        let sec_tag =
+            create_tag(&store, &admin, space.id, "securite-v1".into(), "#10B981".into())
+                .expect("tag");
+        attach_tag(&store, &admin, task.id, sec_tag.id).expect("attach tag");
+        let tag_hits = global_search(&store, &admin, "#securite-v1".into()).expect("tag search");
+        assert_eq!(tag_hits.len(), 1);
+        assert_eq!(tag_hits[0].id, task.id);
 
         let detail = get_task_detail(&store, &admin, task.id).expect("detail");
         assert_eq!(detail.subtasks.len(), 1);
@@ -754,7 +813,7 @@ mod tests {
         assert_eq!(detail.task.checklist_done, 1);
         assert_eq!(detail.comments.len(), 1);
         assert_eq!(detail.attachments.len(), 1);
-        assert!(detail.task.tracked_seconds >= 1801);
+        assert!(detail.task.tracked_seconds >= 2701);
 
         // Sans droit : lecteur ne trouve rien dans Ctrl+K
         assert!(global_search(&store, &reader, "AES-256".into())

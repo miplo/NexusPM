@@ -1,7 +1,7 @@
 use crate::domain::error::AppResult;
 use crate::domain::task::{
-    Attachment, AttachmentPayload, ChecklistItem, Comment, GlobalSearchHit, SavedView, Tag,
-    TaskDependency, TaskDetail, TaskSummary, TimeEntry,
+    Attachment, AttachmentPayload, ChecklistItem, Comment, GlobalSearchHit, ProjectTimeEntry,
+    SavedView, Tag, TaskDependency, TaskDetail, TaskSummary, TimeEntry,
 };
 use crate::services::task_service::{
     self, AddAttachmentRequest, CreateSavedViewRequest, CreateTaskRequest, MoveTaskRequest,
@@ -230,6 +230,28 @@ pub fn add_manual_time(
     let store = state.require_store()?;
     let actor = state.require_user()?;
     task_service::add_manual_time(store.as_ref(), &actor, task_id, duration_minutes, note)
+}
+
+#[tauri::command]
+pub fn update_time_entry(
+    state: State<'_, AppState>,
+    entry_id: Uuid,
+    duration_minutes: i64,
+    note: Option<String>,
+) -> AppResult<TimeEntry> {
+    let store = state.require_store()?;
+    let actor = state.require_user()?;
+    task_service::update_time_entry(store.as_ref(), &actor, entry_id, duration_minutes, note)
+}
+
+#[tauri::command]
+pub fn list_project_time_entries(
+    state: State<'_, AppState>,
+    project_id: Uuid,
+) -> AppResult<Vec<ProjectTimeEntry>> {
+    let store = state.require_store()?;
+    let actor = state.require_user()?;
+    task_service::list_project_time_entries(store.as_ref(), &actor, project_id)
 }
 
 #[tauri::command]

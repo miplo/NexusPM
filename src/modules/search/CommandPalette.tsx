@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ipcClient, type GlobalSearchHit } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
-import { Badge } from "@shared/index";
+import { Badge, HelpTip } from "@shared/index";
 
 export function CommandPalette() {
   const { t } = useTranslation();
@@ -70,10 +70,15 @@ export function CommandPalette() {
             placeholder={t("search.placeholder")}
             className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
           />
+          <HelpTip
+            title={t("help.search.title")}
+            content={t("help.search.content")}
+            bullets={[t("help.search.bullet1"), t("help.search.bullet2")]}
+          />
           <button
             type="button"
             onClick={() => setOpen(false)}
-            aria-label="Fermer"
+            aria-label={t("common.close")}
             className="rounded p-1 text-text-muted hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
           >
             <X className="h-4 w-4" />

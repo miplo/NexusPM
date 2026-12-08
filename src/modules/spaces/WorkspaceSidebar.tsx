@@ -215,6 +215,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
         isTemplate: vars.project.isTemplate,
         startDate: vars.project.startDate,
         dueDate: vars.project.dueDate,
+        endDate: vars.project.endDate,
       }),
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
@@ -234,6 +235,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
         isTemplate: vars.project.isTemplate,
         startDate: vars.project.startDate,
         dueDate: vars.project.dueDate,
+        endDate: vars.project.endDate,
       }),
     onSuccess: (_, vars) => {
       setRenamingProject(null);

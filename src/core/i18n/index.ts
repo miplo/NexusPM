@@ -8,12 +8,21 @@ export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
 const LOCALE_STORAGE_KEY = "nexuspm.locale";
 
-function getInitialLocale(): SupportedLocale {
-  if (typeof window === "undefined") {
-    return "fr";
+function safeLocalStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const ls = window.localStorage;
+    if (ls && typeof ls.getItem === "function" && typeof ls.setItem === "function") {
+      return ls;
+    }
+  } catch {
+    return null;
   }
+  return null;
+}
 
-  const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+function getInitialLocale(): SupportedLocale {
+  const stored = safeLocalStorage()?.getItem(LOCALE_STORAGE_KEY);
   if (stored === "fr" || stored === "en") {
     return stored;
   }
@@ -22,8 +31,8 @@ function getInitialLocale(): SupportedLocale {
 }
 
 export function persistLocale(locale: SupportedLocale): void {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+  safeLocalStorage()?.setItem(LOCALE_STORAGE_KEY, locale);
+  if (typeof document !== "undefined") {
     document.documentElement.lang = locale;
   }
 }

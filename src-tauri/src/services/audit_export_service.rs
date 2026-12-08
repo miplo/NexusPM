@@ -79,6 +79,7 @@ pub fn import_project_json(
         is_template: false,
         start_date: bundle.project.start_date,
         due_date: bundle.project.due_date,
+        end_date: bundle.project.end_date,
         created_by: actor.id,
     })?;
 
@@ -288,6 +289,7 @@ mod tests {
                 is_template: Some(false),
                 start_date: None,
                 due_date: None,
+                end_date: None,
             },
         )
         .expect("project");
