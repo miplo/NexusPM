@@ -1,7 +1,8 @@
-import { BookOpen, Calendar, HelpCircle, Mail, Scale } from "lucide-react";
+import { BookOpen, Calendar, ExternalLink, HelpCircle, Mail, Scale } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import readmeRaw from "../../../README.md?raw";
+import { isTauriRuntime } from "@core/ipc/client";
 import { useUpdaterStore } from "@core/updater/useUpdaterStore";
 import { Badge } from "./Badge";
 import { BrandLogo } from "./BrandLogo";
@@ -11,10 +12,33 @@ import { UpdatePanel } from "./UpdatePanel";
 const APP_VERSION = "v2.0.0";
 const COPYRIGHT_HOLDER = "SYNíR Studio";
 const CONTACT_EMAIL = "synir.studio@gmail.com";
+const GITHUB_REPO_BLOB_BASE = "https://github.com/miplo/NexusPM/blob/main/";
+
+function resolveHref(rawHref: string): string {
+  const trimmed = rawHref.trim();
+  if (/^(https?:|mailto:)/i.test(trimmed)) {
+    return trimmed;
+  }
+  return `${GITHUB_REPO_BLOB_BASE}${trimmed.replace(/^\.?\//, "")}`;
+}
+
+async function openExternalLink(rawHref: string): Promise<void> {
+  const target = resolveHref(rawHref);
+  if (isTauriRuntime()) {
+    try {
+      const { openUrl } = await import("@tauri-apps/plugin-opener");
+      await openUrl(target);
+      return;
+    } catch {
+      // Fallback navigateur ci-dessous
+    }
+  }
+  window.open(target, "_blank", "noopener,noreferrer");
+}
 
 function renderInlineMarkdown(text: string): ReactNode[] {
   const tokens: ReactNode[] = [];
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\)|\*[^*]+\*|https?:\/\/[^\s)<>]+)/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let key = 0;
@@ -30,6 +54,12 @@ function renderInlineMarkdown(text: string): ReactNode[] {
           {token.slice(2, -2)}
         </strong>,
       );
+    } else if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
+      tokens.push(
+        <em key={key++} className="italic">
+          {token.slice(1, -1)}
+        </em>,
+      );
     } else if (token.startsWith("`") && token.endsWith("`")) {
       tokens.push(
         <code
@@ -41,14 +71,46 @@ function renderInlineMarkdown(text: string): ReactNode[] {
       );
     } else if (token.startsWith("[")) {
       const linkMatch = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
-      if (linkMatch) {
-        const [, label, href] = linkMatch;
+      if (linkMatch && linkMatch[1] && linkMatch[2]) {
+        const label = linkMatch[1];
+        const href = linkMatch[2];
+        const resolved = resolveHref(href);
         tokens.push(
-          <span key={key++} className="font-medium text-brand-600 underline dark:text-brand-400" title={href}>
+          <a
+            key={key++}
+            href={resolved}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => {
+              e.preventDefault();
+              void openExternalLink(href);
+            }}
+            title={resolved}
+            className="inline-flex items-center gap-0.5 font-medium text-brand-600 underline decoration-brand-500/50 underline-offset-2 transition-colors hover:text-brand-500 dark:text-brand-400 cursor-pointer"
+          >
             {label}
-          </span>,
+            <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
+          </a>,
         );
       }
+    } else if (/^https?:\/\//i.test(token)) {
+      tokens.push(
+        <a
+          key={key++}
+          href={token}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void openExternalLink(token);
+          }}
+          title={token}
+          className="inline-flex items-center gap-0.5 font-medium text-brand-600 underline decoration-brand-500/50 underline-offset-2 transition-colors hover:text-brand-500 dark:text-brand-400 cursor-pointer"
+        >
+          {token}
+          <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
+        </a>,
+      );
     }
     lastIdx = match.index + token.length;
   }
@@ -71,6 +133,46 @@ function ReadmeMarkdown({ content }: { content: string }) {
 
     if (!trimmed) {
       i++;
+      continue;
+    }
+
+    // Lignes de badges Markdown shields.io -> rendu propre en badges locaux (respect CSP 'self')
+    if (/^!\[[^\]]+\]\([^)]+\)$/.test(trimmed)) {
+      const badges: string[] = [];
+      while (i < lines.length && /^!\[[^\]]+\]\([^)]+\)$/.test((lines[i] ?? "").trim())) {
+        const m = /^!\[([^\]]+)\]\(([^)]+)\)$/.exec((lines[i] ?? "").trim());
+        const alt = m?.[1];
+        const imgUrl = m?.[2];
+        if (alt && imgUrl) {
+          const badgePath = imgUrl.split("/badge/")[1]?.split("?")[0];
+          if (badgePath) {
+            const parts = badgePath.split("-");
+            if (parts.length >= 2) {
+              const label = decodeURIComponent(parts[0] ?? alt).replace(/_/g, " ");
+              const value = decodeURIComponent(parts.slice(1, -1).join("-") || alt)
+                .replace(/--/g, "-")
+                .replace(/_/g, " ");
+              badges.push(`${label} ${value}`.trim());
+            } else {
+              badges.push(alt);
+            }
+          } else {
+            badges.push(alt);
+          }
+        }
+        i++;
+      }
+      if (badges.length > 0) {
+        blocks.push(
+          <div key={key++} className="flex flex-wrap items-center gap-1.5">
+            {badges.map((b, idx) => (
+              <Badge key={idx} variant={idx === 0 ? "brand" : "neutral"}>
+                {b}
+              </Badge>
+            ))}
+          </div>,
+        );
+      }
       continue;
     }
 
@@ -317,7 +419,11 @@ export function AboutHelpButton() {
                 </span>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
-                  className="inline-flex items-center gap-1.5 font-medium text-brand-600 hover:underline dark:text-brand-400"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void openExternalLink(`mailto:${CONTACT_EMAIL}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 font-medium text-brand-600 hover:underline dark:text-brand-400 cursor-pointer"
                 >
                   <Mail className="h-3.5 w-3.5" />
                   {CONTACT_EMAIL}

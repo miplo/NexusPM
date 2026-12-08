@@ -117,5 +117,5 @@ Copyright © 2026 **SYNíR Studio** ([synir.studio@gmail.com](mailto:synir.studi
 
 Si NexusPM vous fait gagner du temps au quotidien (en usage personnel ou en entreprise), vous pouvez soutenir son développement indépendant par une contribution libre du montant de votre choix :
 
-- **GitHub Sponsors / Soutien libre** : *[Lien de contribution à renseigner — ex. `https://github.com/sponsors/miplo`]*
+- **GitHub Sponsors / Soutien libre** : [https://github.com/sponsors/miplo](https://github.com/sponsors/miplo)
 - **Contact & entreprises** : [synir.studio@gmail.com](mailto:synir.studio@gmail.com)
