@@ -75,6 +75,12 @@ Deux exécutables sont produits à chaque release Windows (disponibles dans GitH
 
 Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos secrets dans le Gestionnaire d'identifiants Windows — totalement séparés du dossier d'installation `%LOCALAPPDATA%\NexusPM\`.
 
+> **Sécurité, Windows Defender SmartScreen & Vérification SHA-256** : L'exécutable étant tout récent, Windows Defender SmartScreen affichera probablement son alerte habituelle au premier lancement (*« Windows a protégé votre ordinateur » → Informations complémentaires → Exécuter quand même*). C'est normal en l'absence de certificat de signature commerciale : le dossier d'adhésion au programme **SignPath Foundation** (signature de code gratuite pour les projets Open Source) est en cours d'instruction (voir [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). En attendant, les binaires sont compilés directement et publiquement depuis le code source via GitHub Actions, et leur empreinte SHA-256 est vérifiable sur la page de Release :
+
+```powershell
+Get-FileHash .\NexusPM_2.0.1_x64-setup.exe -Algorithm SHA256
+```
+
 Consultez le guide complet (installation, PostgreSQL, migration & génération de clé Minisign) : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLATION_ET_POSTGRESQL.md).
 
 ---
@@ -111,7 +117,7 @@ docker compose -f docker/docker-compose.yml up -d
 
 Copyright © 2026 **SYNíR Studio** ([synir.studio@gmail.com](mailto:synir.studio@gmail.com)).
 
-**NexusPM** est un logiciel **100 % gratuit et Open Source**, distribué sous licence **GNU Affero General Public License v3.0 (AGPL-3.0)**. Toutes les fonctionnalités (Mode Local chiffré, Mode Online PostgreSQL temps réel, toutes les vues, migration et mises à jour automatiques) sont accessibles librement sans aucune restriction ni abonnement obligatoire. Consultez le fichier [LICENSE](LICENSE) pour le texte intégral.
+**NexusPM** est un logiciel **100 % gratuit et Open Source**, distribué sous licence **GNU Affero General Public License v3.0 (AGPL-3.0)**. Toutes les fonctionnalités (Mode Local chiffré, Mode Online PostgreSQL temps réel, toutes les vues, migration et mises à jour automatiques) sont accessibles librement sans aucune restriction ni abonnement obligatoire. Consultez le fichier [LICENSE](LICENSE) pour le texte intégral, ainsi que nos engagements de sécurité et confidentialité dans [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) et [PRIVACY.md](PRIVACY.md).
 
 ### Soutenir le projet (*Pay-What-You-Want*)
 
