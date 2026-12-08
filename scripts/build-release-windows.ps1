@@ -51,14 +51,31 @@ try {
         New-Item -ItemType Directory -Path $NsisDir -Force | Out-Null
     }
 
-    # Localiser makensis.exe (priorite a NSIS complet, puis cache NSIS de Tauri)
+    # Localiser makensis.exe (priorite a NSIS complet, puis cache NSIS* versionne de Tauri)
     $MakensisFromPath = Get-Command makensis -ErrorAction SilentlyContinue
+    $TauriNsisCandidates = @()
+    $TauriCacheDir = Join-Path $env:LOCALAPPDATA "tauri"
+    if (Test-Path $TauriCacheDir) {
+        $TauriNsisDirs = Get-ChildItem -Path $TauriCacheDir -Directory -Filter "NSIS*" -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending
+        foreach ($dir in $TauriNsisDirs) {
+            $rootExe = Join-Path $dir.FullName "makensis.exe"
+            if (Test-Path $rootExe) {
+                $TauriNsisCandidates += $rootExe
+            }
+        }
+        if ($TauriNsisCandidates.Count -eq 0) {
+            $TauriNsisCandidates = Get-ChildItem -Path $TauriCacheDir -Recurse -Filter "makensis.exe" -ErrorAction SilentlyContinue |
+                Select-Object -ExpandProperty FullName
+        }
+    }
+
     $MakensisCandidates = @(
         $(if ($MakensisFromPath) { $MakensisFromPath.Source } else { $null }),
         "C:\Program Files (x86)\NSIS\makensis.exe",
-        "C:\Program Files\NSIS\makensis.exe",
-        "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe"
-    ) | Where-Object { $_ -and (Test-Path $_) }
+        "C:\Program Files\NSIS\makensis.exe"
+    ) + $TauriNsisCandidates
+    $MakensisCandidates = $MakensisCandidates | Where-Object { $_ -and (Test-Path $_) }
 
     $Makensis = $MakensisCandidates | Select-Object -First 1
     if (-not $Makensis) {
