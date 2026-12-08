@@ -33,7 +33,7 @@ pub fn export_project_json(
 
     let statuses = store.list_project_statuses(project_id)?;
     let custom_fields = store.list_custom_fields(project_id)?;
-    let tasks = store.list_project_tasks(project_id)?;
+    let tasks = store.list_project_all_tasks(project_id)?;
     let dependencies = store.list_project_dependencies(project_id)?;
 
     let _ = store.record_audit_log(
@@ -121,6 +121,7 @@ pub fn import_project_json(
     }
 
     let mut task_map: HashMap<Uuid, Uuid> = HashMap::new();
+    let mut parent_links: Vec<(Uuid, Uuid)> = Vec::new();
     for orig_t in &bundle.tasks {
         let mapped_status = status_map
             .get(&orig_t.status_id)
@@ -146,7 +147,16 @@ pub fn import_project_json(
                 let _ = store.set_custom_field_value(new_task.id, *new_fid, Some(val.clone()));
             }
         }
+        if let Some(old_parent_id) = orig_t.parent_task_id {
+            parent_links.push((new_task.id, old_parent_id));
+        }
         task_map.insert(orig_t.id, new_task.id);
+    }
+
+    for (new_child_id, old_parent_id) in parent_links {
+        if let Some(&new_parent_id) = task_map.get(&old_parent_id) {
+            let _ = store.reparent_task(new_child_id, Some(new_parent_id));
+        }
     }
 
     for dep in &bundle.dependencies {

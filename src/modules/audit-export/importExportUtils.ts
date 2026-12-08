@@ -1,33 +1,43 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
-import type {
-  CustomField,
-  ImportedTaskRow,
-  Project,
-  ProjectStatus,
-  TaskPriority,
-  TaskSummary,
-  UserProfile,
+import {
+  ipcClient,
+  type CustomField,
+  type ImportedTaskRow,
+  type Project,
+  type ProjectStatus,
+  type TaskPriority,
+  type TaskSummary,
+  type UserProfile,
 } from "@core/ipc/client";
 import { formatDuration } from "@modules/views/filterUtils";
 
-function triggerDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+function safeFileSlug(name: string): string {
+  return (
+    name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .toLowerCase() || "nexuspm"
+  );
 }
 
-function safeFileSlug(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9_-]+/g, "_")
-    .replace(/^_+|_+$/g, "")
-    .toLowerCase() || "nexuspm";
+function stripHtmlForExport(raw: string): string {
+  if (!raw) return "";
+  if (!/<[a-z][\s\S]*>/i.test(raw)) return raw;
+  return raw
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|blockquote)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 function buildFlatRows(
@@ -35,37 +45,43 @@ function buildFlatRows(
   statuses: ProjectStatus[],
   users: UserProfile[],
 ) {
-  return tasks.map((t) => ({
-    Titre: t.title,
-    Description: t.description,
-    Statut: statuses.find((s) => s.id === t.statusId)?.name ?? "",
-    Priorite: t.priority,
-    Assigne: users.find((u) => u.id === t.assigneeId)?.displayName ?? "",
-    Debut: t.startDate ?? "",
-    Echeance: t.dueDate ?? "",
-    EstimationMin: t.estimatedMinutes ?? "",
-    TempsPasse: formatDuration(t.trackedSeconds),
-    Jalon: t.isMilestone ? "Oui" : "Non",
-  }));
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  return tasks.map((t) => {
+    const parentTitle = t.parentTaskId ? (byId.get(t.parentTaskId)?.title ?? "") : "";
+    return {
+      Titre: t.parentTaskId ? `↳ ${t.title}` : t.title,
+      TacheParente: parentTitle,
+      Description: stripHtmlForExport(t.description),
+      Statut: statuses.find((s) => s.id === t.statusId)?.name ?? "",
+      Priorite: t.priority,
+      Assigne: users.find((u) => u.id === t.assigneeId)?.displayName ?? "",
+      Debut: t.startDate ?? "",
+      Echeance: t.dueDate ?? "",
+      EstimationMin: t.estimatedMinutes ?? "",
+      TempsPasse: formatDuration(t.trackedSeconds),
+      Jalon: t.isMilestone ? "Oui" : "Non",
+    };
+  });
 }
 
 function escapeCsvCell(val: unknown): string {
   const str = String(val ?? "");
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+  if (str.includes(",") || str.includes(";") || str.includes('"') || str.includes("\n")) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
 }
 
-export function exportTasksToCsv(
+export async function exportTasksToCsv(
   project: Project,
   tasks: TaskSummary[],
   statuses: ProjectStatus[],
   users: UserProfile[],
-): void {
+): Promise<string> {
   const rows = buildFlatRows(tasks, statuses, users);
   const headers = [
     "Titre",
+    "TacheParente",
     "Description",
     "Statut",
     "Priorite",
@@ -78,22 +94,24 @@ export function exportTasksToCsv(
   ] as const;
 
   const lines = [
-    headers.join(","),
-    ...rows.map((r) => headers.map((h) => escapeCsvCell(r[h])).join(",")),
+    headers.join(";"),
+    ...rows.map((r) => headers.map((h) => escapeCsvCell(r[h])).join(";")),
   ];
-  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
-    type: "text/csv;charset=utf-8;",
-  });
-  triggerDownload(blob, `${safeFileSlug(project.name)}_taches.csv`);
+  const bytes = new TextEncoder().encode("\uFEFF" + lines.join("\r\n"));
+  return ipcClient.saveExportFile(
+    `${safeFileSlug(project.name)}_taches.csv`,
+    bytes,
+    "text/csv;charset=utf-8;",
+  );
 }
 
-export function exportProjectToExcel(
+export async function exportProjectToExcel(
   project: Project,
   tasks: TaskSummary[],
   statuses: ProjectStatus[],
   customFields: CustomField[],
   users: UserProfile[],
-): void {
+): Promise<string> {
   const wb = XLSX.utils.book_new();
   const flatRows = buildFlatRows(tasks, statuses, users);
   const wsTasks = XLSX.utils.json_to_sheet(flatRows);
@@ -122,20 +140,19 @@ export function exportProjectToExcel(
   }
 
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
-  triggerDownload(
-    new Blob([out], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    }),
+  return ipcClient.saveExportFile(
     `${safeFileSlug(project.name)}.xlsx`,
+    new Uint8Array(out),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   );
 }
 
-export function exportProjectToPdf(
+export async function exportProjectToPdf(
   project: Project,
   tasks: TaskSummary[],
   statuses: ProjectStatus[],
   users: UserProfile[],
-): void {
+): Promise<string> {
   const doc = new jsPDF({ orientation: "landscape" });
   const doneIds = new Set(statuses.filter((s) => s.category === "done").map((s) => s.id));
   const doneCount = tasks.filter((t) => doneIds.has(t.statusId)).length;
@@ -145,8 +162,15 @@ export function exportProjectToPdf(
   doc.text(`NexusPM — Rapport Projet : ${project.name}`, 14, 16);
   doc.setFontSize(10);
   doc.setTextColor(100);
+  const datesLine = [
+    project.startDate ? `Debut : ${project.startDate}` : null,
+    project.dueDate ? `Echeance : ${project.dueDate}` : null,
+    project.endDate ? `Fin reelle : ${project.endDate}` : null,
+  ]
+    .filter(Boolean)
+    .join(" | ");
   doc.text(
-    `Genere le ${new Date().toLocaleDateString("fr-FR")} | Taches : ${tasks.length} | Avancement : ${pct}%`,
+    `Genere le ${new Date().toLocaleDateString("fr-FR")} | Taches : ${tasks.length} | Avancement : ${pct}%${datesLine ? ` | ${datesLine}` : ""}`,
     14,
     23,
   );
@@ -169,14 +193,21 @@ export function exportProjectToPdf(
     headStyles: { fillColor: [79, 70, 229] },
   });
 
-  doc.save(`${safeFileSlug(project.name)}_rapport.pdf`);
+  const pdfBytes = new Uint8Array(doc.output("arraybuffer"));
+  return ipcClient.saveExportFile(
+    `${safeFileSlug(project.name)}_rapport.pdf`,
+    pdfBytes,
+    "application/pdf",
+  );
 }
 
-export function downloadJsonBackup(projectName: string, payload: unknown): void {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: "application/json;charset=utf-8;",
-  });
-  triggerDownload(blob, `${safeFileSlug(projectName)}_backup.json`);
+export async function downloadJsonBackup(projectName: string, payload: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload, null, 2));
+  return ipcClient.saveExportFile(
+    `${safeFileSlug(projectName)}_backup.json`,
+    bytes,
+    "application/json;charset=utf-8;",
+  );
 }
 
 function normalizePriority(raw: unknown): TaskPriority {
@@ -227,7 +258,11 @@ export async function parseCsvOrExcelTasks(file: File): Promise<ImportedTaskRow[
       startDate: pickField(rec, ["debut", "start", "start_date", "startdate"]) || undefined,
       dueDate: pickField(rec, ["echeance", "due", "due_date", "duedate"]) || undefined,
       estimatedMinutes: Number.isFinite(estNum) && estNum > 0 ? Math.round(estNum) : undefined,
-      isMilestone: milestoneRaw === "oui" || milestoneRaw === "yes" || milestoneRaw === "true" || milestoneRaw === "1",
+      isMilestone:
+        milestoneRaw === "oui" ||
+        milestoneRaw === "yes" ||
+        milestoneRaw === "true" ||
+        milestoneRaw === "1",
     });
   }
 

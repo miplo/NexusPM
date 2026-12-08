@@ -176,6 +176,23 @@ pub fn create_task(
             .ok_or_else(|| AppError::Validation("Aucun statut configuré sur ce projet.".into()))?,
     };
 
+    let mut start_date = req.start_date.filter(|s| !s.trim().is_empty());
+    let mut due_date = req.due_date.filter(|s| !s.trim().is_empty());
+
+    // Une sous-tâche hérite par défaut des dates de début / d'échéance de sa tâche parente
+    if let Some(parent_id) = req.parent_task_id {
+        if start_date.is_none() || due_date.is_none() {
+            if let Some(parent_detail) = store.get_task_detail(parent_id)? {
+                if start_date.is_none() {
+                    start_date = parent_detail.task.start_date;
+                }
+                if due_date.is_none() {
+                    due_date = parent_detail.task.due_date;
+                }
+            }
+        }
+    }
+
     let created = store.create_task(CreateTaskInput {
         project_id: req.project_id,
         parent_task_id: req.parent_task_id,
@@ -184,8 +201,8 @@ pub fn create_task(
         description: req.description.unwrap_or_default(),
         priority: req.priority.unwrap_or(TaskPriority::Normal),
         assignee_id: req.assignee_id,
-        start_date: req.start_date.filter(|s| !s.trim().is_empty()),
-        due_date: req.due_date.filter(|s| !s.trim().is_empty()),
+        start_date,
+        due_date,
         estimated_minutes: req.estimated_minutes,
         is_milestone: req.is_milestone.unwrap_or(false),
         created_by: actor.id,
@@ -727,7 +744,7 @@ mod tests {
         )
         .expect("task");
 
-        create_task(
+        let subtask = create_task(
             &store,
             &admin,
             CreateTaskRequest {
@@ -745,6 +762,8 @@ mod tests {
             },
         )
         .expect("subtask");
+        // Héritage par défaut des dates de la tâche parente
+        assert_eq!(subtask.due_date.as_deref(), Some("2026-12-31"));
 
         let chk = add_checklist_item(&store, &admin, task.id, "Relire crypto.rs".into()).expect("chk");
         toggle_checklist_item(&store, &admin, chk.id, true).expect("toggle");

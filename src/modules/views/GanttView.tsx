@@ -1,4 +1,13 @@
-import { ChevronDown, ChevronRight, Flag, Link2, Plus, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Flag,
+  Link2,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectStatus, TaskDependency, TaskSummary } from "@core/ipc/client";
@@ -103,6 +112,25 @@ export function GanttView({
 
   const toggleCollapse = (parentId: string) => {
     setCollapsedIds((prev) => ({ ...prev, [parentId]: !prev[parentId] }));
+  };
+
+  const parentIdsWithSubtasks = useMemo(
+    () => tasks.filter((tk) => (subtasksByParent.get(tk.id)?.length ?? 0) > 0).map((tk) => tk.id),
+    [tasks, subtasksByParent],
+  );
+
+  const allSubtasksCollapsed =
+    parentIdsWithSubtasks.length > 0 &&
+    parentIdsWithSubtasks.every((id) => Boolean(collapsedIds[id]));
+
+  const handleToggleAllSubtasks = () => {
+    if (allSubtasksCollapsed) {
+      setCollapsedIds({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const id of parentIdsWithSubtasks) next[id] = true;
+      setCollapsedIds(next);
+    }
   };
 
   // Liste hiérarchique des lignes visibles (tâches parentes + sous-tâches dépliées par défaut)
@@ -280,21 +308,39 @@ export function GanttView({
             ]}
           />
         </div>
-        <div className="flex items-center gap-1 rounded-lg border border-border-default bg-bg-secondary p-0.5">
-          {(["day", "week", "month", "quarter"] as GanttZoom[]).map((z) => (
-            <button
-              key={z}
-              type="button"
-              onClick={() => setZoom(z)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                zoom === z
-                  ? "bg-bg-elevated text-text-primary shadow-xs"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
+        <div className="flex flex-wrap items-center gap-2">
+          {parentIdsWithSubtasks.length > 0 ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleToggleAllSubtasks}
+              leftIcon={
+                allSubtasksCollapsed ? (
+                  <ChevronsUpDown className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronsDownUp className="h-3.5 w-3.5" />
+                )
+              }
             >
-              {t(`gantt.${z}`)}
-            </button>
-          ))}
+              {allSubtasksCollapsed ? t("gantt.expandAll") : t("gantt.collapseAll")}
+            </Button>
+          ) : null}
+          <div className="flex items-center gap-1 rounded-lg border border-border-default bg-bg-secondary p-0.5">
+            {(["day", "week", "month", "quarter"] as GanttZoom[]).map((z) => (
+              <button
+                key={z}
+                type="button"
+                onClick={() => setZoom(z)}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  zoom === z
+                    ? "bg-bg-elevated text-text-primary shadow-xs"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                {t(`gantt.${z}`)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

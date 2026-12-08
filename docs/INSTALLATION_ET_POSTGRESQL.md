@@ -11,17 +11,24 @@ Ce guide accompagne le Chef de Projet et les administrateurs pour installer l'ap
 - **Microsoft Edge WebView2 Runtime** (préinstallé sur Windows 11 et sur la majorité des postes Windows 10 à jour).
 - Aucune dépendance externe requise en Mode Local (ni Docker, ni Java, ni serveur web).
 
-### Compilation / Packaging `.exe` depuis les sources
+### Compilation / Packaging des 2 exécutables `.exe` depuis les sources
 ```powershell
 # 1. Installer les dépendances frontend
 npm install
 
-# 2. Générer l'exécutable Windows Release et l'installeur NSIS (.exe)
-npm run tauri:build
+# 2. Générer l'installeur complet (-setup.exe) ET l'assistant de mise à jour (-update.exe)
+npm run tauri:build:release
 ```
 Les livrables compilés se trouvent dans :
-- Exécutable autonome Release : `src-tauri/target/release/nexuspm.exe`
-- Installeur Windows NSIS (si généré) : `src-tauri/target/release/bundle/nsis/NexusPM_0.1.0_x64-setup.exe`
+- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_1.0.1_x64-setup.exe`
+- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_1.0.1_x64-update.exe`
+- **Exécutable autonome Release** : `src-tauri/target/release/nexuspm.exe`
+
+### Mettre à jour un poste déjà installé (PC perso ou pro) sans rien perdre
+1. Exécutez **`NexusPM_1.0.1_x64-update.exe`** (aucun droit administrateur requis).
+2. L'assistant détecte automatiquement le dossier contenant votre installation existante (`%LOCALAPPDATA%\NexusPM\`) ou vous permet de le sélectionner.
+3. Il ferme proprement NexusPM s'il est ouvert, crée une **sauvegarde automatique** de votre coffre chiffré dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-1.0.1.bak`, puis met à jour uniquement `nexuspm.exe`.
+4. Vos projets, tâches, pièces jointes chiffrées, clé Windows Credential Manager et profils PostgreSQL restent **100 % intacts**. Les éventuelles migrations de base (`V001` → `V003`) s'exécutent automatiquement au redémarrage.
 
 ---
 
@@ -69,7 +76,7 @@ Compatible nativement avec **Neon**, **Supabase**, **Scaleway Managed Database**
    - Sélectionnez **Exiger TLS (Recommandé — Cloud & Production)**.
    - Cliquez sur **Tester la connexion** : NexusPM valide la latence réseau, la version PostgreSQL et le chiffrement TLS Schannel.
    - Cliquez sur **Enregistrer** (le mot de passe est enregistré exclusivement dans le **Gestionnaire d'identifiants Windows**, jamais dans `pg_profiles.json`).
-4. Cliquez sur **Connecter** : NexusPM exécute automatiquement les migrations SQL `V001` et `V002` si la base est vide, puis ouvre l'assistant de création du premier **Administrateur global**.
+4. Cliquez sur **Connecter** : NexusPM exécute automatiquement les migrations SQL (`V001`, `V002`, `V003`) si la base est vide ou d'une version antérieure, puis ouvre l'assistant de création du premier **Administrateur global**.
 
 ### Option C — Serveur PostgreSQL d'entreprise (On-Premise)
 ```sql

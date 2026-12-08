@@ -223,6 +223,8 @@ export function TaskDetailDrawer({
         parentTaskId: taskId,
         statusId: statuses[0]?.id,
         title: subtaskTitle,
+        startDate: task?.startDate ?? null,
+        dueDate: task?.dueDate ?? null,
       }),
     onSuccess: () => {
       setSubtaskTitle("");
@@ -384,13 +386,8 @@ export function TaskDetailDrawer({
       const bin = atob(payload.dataBase64);
       const arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
-      const blob = new Blob([arr], { type: payload.mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = payload.fileName;
-      a.click();
-      URL.revokeObjectURL(url);
+      const savedPath = await ipcClient.saveExportFile(payload.fileName, arr, payload.mimeType);
+      await ipcClient.revealExportedFile(savedPath);
     } catch (err) {
       setErrorMsg(extractErrorMessage(err));
     }
