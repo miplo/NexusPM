@@ -1,7 +1,8 @@
 # =============================================================================
-# NexusPM — Script de génération des 2 exécutables Windows Release :
-#   1. NexusPM_<VERSION>_x64-setup.exe  (Nouvelle installation complète)
-#   2. NexusPM_<VERSION>_x64-update.exe (Mise à jour sans perte de données)
+# NexusPM - Script de generation des 2 executables Windows Release :
+#   1. NexusPM_<VERSION>_x64-setup.exe  (Nouvelle installation complete)
+#   2. NexusPM_<VERSION>_x64-update.exe (Mise a jour sans perte de donnees)
+# Note : fichier conserve en ASCII pur pour compatibilite Windows PowerShell 5.1
 # =============================================================================
 
 param(
@@ -9,7 +10,7 @@ param(
 )
 
 # Important sous Windows PowerShell 5.1 : ne pas mettre "Stop" autour des commandes
-# natives (cargo, tauri, makensis) qui écrivent leur progression normale sur stderr.
+# natives (cargo, tauri, makensis) qui ecrivent leur progression normale sur stderr.
 $ErrorActionPreference = "Continue"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -23,7 +24,7 @@ try {
         exit 1
     }
 
-    Write-Host "=== NexusPM v$Version — Packaging Windows (Setup + Update) ===" -ForegroundColor Cyan
+    Write-Host "=== NexusPM v$Version - Packaging Windows (Setup + Update) ===" -ForegroundColor Cyan
 
     if (-not $SkipTauriBuild) {
         Write-Host "[1/2] Construction Tauri Release + installeur complet (-setup.exe)..." -ForegroundColor Yellow
@@ -50,7 +51,7 @@ try {
         New-Item -ItemType Directory -Path $NsisDir -Force | Out-Null
     }
 
-    # Localiser makensis.exe (priorité à NSIS complet, puis cache NSIS de Tauri)
+    # Localiser makensis.exe (priorite a NSIS complet, puis cache NSIS de Tauri)
     $MakensisFromPath = Get-Command makensis -ErrorAction SilentlyContinue
     $MakensisCandidates = @(
         $(if ($MakensisFromPath) { $MakensisFromPath.Source } else { $null }),
@@ -61,11 +62,11 @@ try {
 
     $Makensis = $MakensisCandidates | Select-Object -First 1
     if (-not $Makensis) {
-        Write-Error "makensis.exe introuvable. Installez NSIS 3.x ou exécutez d'abord npm run tauri:build."
+        Write-Error "makensis.exe introuvable. Installez NSIS 3.x ou executez d'abord npm run tauri:build."
         exit 1
     }
 
-    Write-Host "[2/2] Compilation de l'assistant de mise à jour (-update.exe) avec $Makensis..." -ForegroundColor Yellow
+    Write-Host "[2/2] Compilation de l'assistant de mise a jour (-update.exe) avec $Makensis..." -ForegroundColor Yellow
     & $Makensis `
         "/INPUTCHARSET" "UTF8" `
         "/DVERSION=$Version" `
@@ -80,19 +81,19 @@ try {
     }
 
     if (-not (Test-Path $UpdateExe)) {
-        Write-Error "L'exécutable de mise à jour n'a pas été généré : $UpdateExe"
+        Write-Error "L'executable de mise a jour n'a pas ete genere : $UpdateExe"
         exit 1
     }
 
     Write-Host ""
-    Write-Host "=== Packaging terminé avec succès ===" -ForegroundColor Green
+    Write-Host "=== Packaging termine avec succes ===" -ForegroundColor Green
     if (Test-Path $SetupExe) {
-        Write-Host "  • Nouvelle installation : $SetupExe" -ForegroundColor Green
+        Write-Host "  * Nouvelle installation : $SetupExe" -ForegroundColor Green
     } else {
-        Write-Host "  • Nouvelle installation : (non généré avec -SkipTauriBuild)" -ForegroundColor DarkYellow
+        Write-Host "  * Nouvelle installation : (non genere avec -SkipTauriBuild)" -ForegroundColor DarkYellow
     }
-    Write-Host "  • Mise à jour existant  : $UpdateExe" -ForegroundColor Green
-    Write-Host "  • Binaire autonome      : $BinaryPath" -ForegroundColor Gray
+    Write-Host "  * Mise a jour existant  : $UpdateExe" -ForegroundColor Green
+    Write-Host "  * Binaire autonome      : $BinaryPath" -ForegroundColor Gray
 }
 finally {
     Pop-Location
