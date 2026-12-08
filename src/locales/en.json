@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.0.0 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.0.1 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -605,8 +605,8 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.0.0)",
-      "recent1": "Built-in auto-updater via GitHub Releases (tauri-plugin-updater) with silent startup check, live progress bar, and automatic local vault backup (nexuspm.nxdb.pre-2.0.0.bak).",
+      "recentTitle": "Latest updates (v2.0.1)",
+      "recent1": "Built-in auto-updater via GitHub Releases (tauri-plugin-updater) with silent startup check, live progress bar, and automatic local vault backup (nexuspm.nxdb.pre-<ver>.bak).",
       "recent2": "Complete Local → PostgreSQL migration including all encrypted task & chat attachments (in-memory AES-256-GCM decryption, SHA-256 hashing, and atomic BYTEA OCTET_LENGTH verification).",
       "recent3": "Configurable conflict resolution during migration (Skip, Overwrite, or Copy) and 100% Open Source GNU AGPL-3.0 release with Pay-What-You-Want support.",
       "historyTitle": "Previous versions history (v1.0.1 → v1.1.1)",

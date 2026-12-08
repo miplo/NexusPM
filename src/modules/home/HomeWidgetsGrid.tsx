@@ -252,7 +252,7 @@ export function HomeWidgetsGrid({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <CardTitle className="text-sm">{t("home.announcements.title")}</CardTitle>
-                    <Badge variant="brand">v2.0.0</Badge>
+                    <Badge variant="brand">v2.0.1</Badge>
                     <Badge variant="neutral">GNU AGPL-3.0</Badge>
                   </div>
                   <CardDescription>{t("home.announcements.subtitle")}</CardDescription>
