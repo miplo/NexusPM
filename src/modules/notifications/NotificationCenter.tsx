@@ -40,6 +40,7 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"list" | "prefs">("list");
   const [toasts, setToasts] = useState<NotificationItem[]>([]);
+  const [checkFeedback, setCheckFeedback] = useState<string | null>(null);
   const checkedOnceRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -93,11 +94,19 @@ export function NotificationCenter() {
   };
 
   const checkRemindersMut = useMutation({
-    mutationFn: () => ipcClient.checkDueReminders(),
-    onSuccess: (created) => {
+    mutationFn: (manual?: boolean) =>
+      ipcClient.checkDueReminders().then((created) => ({ created, manual: Boolean(manual) })),
+    onSuccess: ({ created, manual }) => {
+      void qc.invalidateQueries({ queryKey: ["notifications", "list"] });
       if (created.length > 0) {
-        void qc.invalidateQueries({ queryKey: ["notifications", "list"] });
         showNewAlerts(created, prefsQuery.data);
+        if (manual) {
+          setCheckFeedback(t("notifications.checkCreated", { count: created.length }));
+          window.setTimeout(() => setCheckFeedback(null), 4000);
+        }
+      } else if (manual) {
+        setCheckFeedback(t("notifications.checkNone"));
+        window.setTimeout(() => setCheckFeedback(null), 4000);
       }
     },
   });
@@ -105,7 +114,7 @@ export function NotificationCenter() {
   useEffect(() => {
     if (checkedOnceRef.current) return;
     checkedOnceRef.current = true;
-    checkRemindersMut.mutate();
+    checkRemindersMut.mutate(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -145,6 +154,9 @@ export function NotificationCenter() {
         openProject(projectId, "list", taskId);
         setOpen(false);
       }
+    } else if (item.entityType === "project" && item.entityId) {
+      openProject(item.entityId, "chat");
+      setOpen(false);
     }
   };
 
@@ -153,8 +165,18 @@ export function NotificationCenter() {
       <div ref={containerRef} className="relative">
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            setOpen((v) => {
+              const next = !v;
+              if (next) {
+                void notifsQuery.refetch();
+              }
+              return next;
+            });
+          }}
           aria-label={t("notifications.title")}
+          aria-expanded={open}
+          title={t("notifications.title")}
           className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-secondary text-text-secondary transition-colors hover:text-text-primary cursor-pointer"
         >
           <Bell className="h-4 w-4" />
@@ -210,7 +232,8 @@ export function NotificationCenter() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => checkRemindersMut.mutate()}
+                    disabled={checkRemindersMut.isPending}
+                    onClick={() => checkRemindersMut.mutate(true)}
                     leftIcon={<Clock className="h-3 w-3" />}
                   >
                     {t("notifications.checkReminders")}
@@ -226,6 +249,12 @@ export function NotificationCenter() {
                     </Button>
                   ) : null}
                 </div>
+
+                {checkFeedback ? (
+                  <div className="border-b border-border-default bg-brand-50/50 px-3 py-1.5 text-[11px] font-medium text-brand-700 dark:bg-brand-50/20 dark:text-brand-400">
+                    {checkFeedback}
+                  </div>
+                ) : null}
 
                 <div className="max-h-80 overflow-y-auto p-2">
                   {notifications.length === 0 ? (

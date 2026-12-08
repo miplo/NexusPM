@@ -7,7 +7,9 @@ import {
   MiniMap,
   Position,
   ReactFlow,
+  type Connection,
   type Edge,
+  type FinalConnectionState,
   type Node,
   type ReactFlowInstance,
 } from "@xyflow/react";
@@ -63,11 +65,19 @@ export function MindMapView({
   const { t } = useTranslation();
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [newNodeTitle, setNewNodeTitle] = useState("");
+  const [quickConnectParentId, setQuickConnectParentId] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [quickConnectTitle, setQuickConnectTitle] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isInteractive, setIsInteractive] = useState(true);
   const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
 
   const selectedTask = allTasks.find((tk) => tk.id === selectedTaskId) ?? null;
+  const quickConnectParent =
+    quickConnectParentId && quickConnectParentId !== "project-root"
+      ? (allTasks.find((tk) => tk.id === quickConnectParentId) ?? null)
+      : null;
 
   // Sortir du plein écran avec la touche Échap (Esc)
   useEffect(() => {
@@ -223,6 +233,37 @@ export function MindMapView({
     setNewNodeTitle("");
   };
 
+  const handleConnect = (connection: Connection) => {
+    if (!canWrite || !connection.source || !connection.target) return;
+    if (connection.target === "project-root" || connection.source === connection.target) return;
+    const newParentId = connection.source === "project-root" ? null : connection.source;
+    onReparentTask(connection.target, newParentId);
+  };
+
+  const handleConnectEnd = (
+    _event: MouseEvent | TouchEvent,
+    connectionState: FinalConnectionState,
+  ) => {
+    if (!canWrite || connectionState.isValid) return;
+    const fromId = connectionState.fromNode?.id;
+    if (!fromId) return;
+    setQuickConnectParentId(fromId);
+    setQuickConnectTitle("");
+    setSelectedTaskId(fromId === "project-root" ? null : fromId);
+  };
+
+  const handleQuickConnectSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (quickConnectParentId === undefined) return;
+    const title = quickConnectTitle.trim() || t("tasks.newTask");
+    onCreateTask(
+      title,
+      quickConnectParentId === "project-root" ? null : quickConnectParentId,
+    );
+    setQuickConnectParentId(undefined);
+    setQuickConnectTitle("");
+  };
+
   return (
     <div
       className={
@@ -332,6 +373,42 @@ export function MindMapView({
           </button>
         ) : null}
 
+        {quickConnectParentId !== undefined ? (
+          <form
+            onSubmit={handleQuickConnectSubmit}
+            className="absolute left-1/2 top-3 z-20 flex w-full max-w-md -translate-x-1/2 items-center gap-2 rounded-xl border border-brand-500/60 bg-bg-elevated/95 p-2.5 shadow-xl backdrop-blur-sm"
+          >
+            <Input
+              autoFocus
+              value={quickConnectTitle}
+              onChange={(e) => setQuickConnectTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setQuickConnectParentId(undefined);
+                }
+              }}
+              placeholder={
+                quickConnectParent
+                  ? t("mindmap.addChildTo", { title: quickConnectParent.title })
+                  : t("mindmap.addRootTask")
+              }
+              className="h-8 flex-1 text-xs"
+            />
+            <Button size="sm" type="submit" leftIcon={<Plus className="h-3.5 w-3.5" />}>
+              {t("common.create")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setQuickConnectParentId(undefined)}
+              aria-label={t("common.cancel")}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </form>
+        ) : null}
+
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -340,9 +417,12 @@ export function MindMapView({
           fitViewOptions={{ padding: 0.16 }}
           minZoom={0.2}
           maxZoom={2}
+          panOnDrag={isInteractive}
           nodesDraggable={isInteractive}
-          nodesConnectable={false}
+          nodesConnectable={canWrite && isInteractive}
           elementsSelectable={isInteractive}
+          onConnect={handleConnect}
+          onConnectEnd={handleConnectEnd}
           onNodeClick={(_, node) => {
             if (node.id === "project-root") {
               setSelectedTaskId(null);

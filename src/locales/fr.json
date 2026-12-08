@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v1.1.0 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.1.1 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Annuler",
@@ -357,6 +357,7 @@
     "startDate": "Début",
     "dueDate": "Échéance",
     "estimatedMinutes": "Estimation (min)",
+    "estimatedDuration": "Estimation (heures / min)",
     "milestone": "Jalon (Milestone)",
     "tags": "Tags",
     "addTagPlaceholder": "Nouveau tag...",
@@ -485,7 +486,9 @@
     "noDatedTasks": "Ajoutez une date de début ou d'échéance à vos tâches pour les piloter sur la timeline Gantt.",
     "dragHint": "Glissez une barre pour décaler ses dates ou étirez ses bords pour redimensionner.",
     "collapseAll": "Tout replier",
-    "expandAll": "Tout déplier"
+    "expandAll": "Tout déplier",
+    "sortAsc": "Trier les tâches (A → Z)",
+    "sortDesc": "Trier les tâches (Z → A)"
   },
   "calendar": {
     "month": "Mois",
@@ -588,7 +591,9 @@
     "mentions": "Alertes de @mentions",
     "chat": "Alertes messages chat",
     "dueReminderHours": "Rappel d'échéance avant terme (heures)",
-    "checkReminders": "Vérifier les échéances"
+    "checkReminders": "Vérifier les échéances",
+    "checkCreated": "{{count}} nouveau(x) rappel(s) d'échéance généré(s).",
+    "checkNone": "Aucune nouvelle échéance imminente ou en retard."
   },
   "home": {
     "customSectionTitle": "Mon tableau de bord d'accueil",
@@ -600,10 +605,10 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v1.1.0)",
-      "recent1": "3 nouvelles vues : Tableur (colonnes configurables & actions groupées), Équipe (glisser-déposer de réassignation) et Plan (carte des sites hors-ligne + feuille de route).",
-      "recent2": "Réorganisation libre des Espaces et des Projets par glisser-déposer dans la barre de gauche, et cartes enrichies façon Kanban en Calendrier Semaine & Jour.",
-      "recent3": "Modale de confirmation irréversible généralisée sur TOUTES les actions Supprimer de l'application pour éviter toute perte accidentelle.",
+      "recentTitle": "Dernières nouveautés (v1.1.1)",
+      "recent1": "Estimation des tâches en heures + minutes, réordonnancement drag & drop des cartes dans une colonne Kanban et tri croissant/décroissant par clic sur TÂCHE en Gantt.",
+      "recent2": "Carte mentale corrigée (ajout rapide depuis les connecteurs et curseur normal), suppression libre des villes dans Plan, Journal d'audit déplacé en bas du menu et Notifications fiabilisées.",
+      "recent3": "Nouvel onglet Migration (Local → PostgreSQL) dans Paramètres de l'application avec coordonnées du Service Informatique configurables.",
       "upcomingTitle": "Prochainement sur la feuille de route",
       "upcoming1": "Automatisations sans code (règles conditionnelles sur changement de statut ou échéance).",
       "upcoming2": "Portail de partage lecture seule et rapports consolidés multi-projets.",
@@ -782,6 +787,7 @@
       "workingDays": "Jours travaillés",
       "colors": "Template de couleurs",
       "organization": "Informations sur votre organisation",
+      "migration": "Migration",
       "license": "Licence"
     },
     "workingDays": {
@@ -858,12 +864,34 @@
       "managerTitle": "Fonction du responsable",
       "managerTitlePlaceholder": "Ex. Directrice Générale / DSI",
       "dpoContact": "Référent RGPD / DPO",
+      "itSupportTitle": "Service Informatique",
+      "itSupportEmail": "Email du service informatique",
+      "itSupportPhone": "Téléphone du service informatique",
       "legalNotice": "Mentions légales complémentaires",
       "legalNoticePlaceholder": "Capital social, RCS, hébergeur, politique de confidentialité interne...",
       "saved": "Informations enregistrées",
       "summaryTitle": "Fiche d'identité légale",
       "summarySubtitle": "Aperçu consolidé des informations de déploiement.",
       "emptySummary": "Aucune information d'organisation renseignée pour le moment."
+    },
+    "migration": {
+      "title": "Migration des données locales vers PostgreSQL",
+      "subtitle": "Transférez vos espaces, dossiers, projets, tâches, sous-tâches, checklists et dépendances créés localement vers votre base PostgreSQL d'entreprise.",
+      "statusConnected": "Connexion PostgreSQL active",
+      "statusNoConnection": "Aucune connexion active",
+      "onlineActiveLabel": "Connexion PostgreSQL active :",
+      "selectProfileLabel": "Sélectionnez un serveur PostgreSQL configuré et testez la connexion :",
+      "readyHint": "La migration copie l'ensemble de vos espaces, dossiers, projets, statuts, champs personnalisés, tâches, sous-tâches, checklists et dépendances vers PostgreSQL. Les projets déjà existants portant le même nom sont ignorés sans écrasement.",
+      "safeGuarantee": "Votre coffre local chiffré (nexuspm.nxdb) n'est jamais modifié ni supprimé.",
+      "adminOnly": "Action réservée à un Administrateur global.",
+      "migrating": "Migration en cours...",
+      "startButton": "Migrer les données vers PostgreSQL",
+      "noConnectionTitle": "Aucune connexion PostgreSQL active n'est actuellement présente",
+      "noConnectionBody": "Pour basculer vers une base de données PostgreSQL et migrer vos données locales, veuillez vous rapprocher de votre Service Informatique afin d'obtenir de l'aide et les paramètres de connexion.",
+      "editItContacts": "Modifier les coordonnées",
+      "itContactsMissing": "Les coordonnées du Service Informatique ne sont pas encore renseignées dans « Informations sur votre organisation ».",
+      "successTitle": "Migration terminée avec succès",
+      "skippedProjects": "Projets déjà présents"
     },
     "license": {
       "title": "Licence du logiciel (GitHub)",
@@ -935,6 +963,9 @@
     "tabRoadmap": "Plan d'action (Phases & Jalons)",
     "addCustomSite": "Placer un site personnalisé",
     "cancelPlaceSite": "Annuler le placement",
+    "restoreDefaultSites": "Rétablir les villes par défaut",
+    "removeSite": "Retirer cette ville / ce site de la carte",
+    "removeSiteShort": "Retirer",
     "mapTitle": "Localisation des tâches par site",
     "pinnedCount": "{{count}} / {{total}} localisée(s)",
     "clickMapHint": "Cliquez sur la carte à l'emplacement souhaité puis nommez votre site.",

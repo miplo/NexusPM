@@ -1,8 +1,11 @@
-use crate::domain::error::AppResult;
+use crate::domain::error::{AppError, AppResult};
+use crate::domain::mode::StorageMode;
 use crate::realtime::postgres_listener::spawn_postgres_listener;
 use crate::repositories::postgres::PgConnectionTestResult;
 use crate::security::pg_profiles::{self, PgConnectionProfile, SavePgProfileRequest};
-use crate::services::launcher_service::{self, SessionStatus, TestPgConnectionRequest};
+use crate::services::launcher_service::{
+    self, LocalToPostgresMigrationReport, SessionStatus, TestPgConnectionRequest,
+};
 use crate::AppState;
 use tauri::{AppHandle, State};
 use uuid::Uuid;
@@ -69,4 +72,46 @@ pub fn connect_online_mode(
 pub fn disconnect_workspace(state: State<'_, AppState>) -> AppResult<SessionStatus> {
     state.disconnect()?;
     state.build_session_status()
+}
+
+/// Migre les données locales (SQLite chiffré) vers un serveur PostgreSQL configuré ou connecté.
+#[tauri::command]
+pub fn migrate_local_to_postgres(
+    state: State<'_, AppState>,
+    profile_id: Option<Uuid>,
+) -> AppResult<LocalToPostgresMigrationReport> {
+    let actor = state.require_global_admin()?;
+    let active_store = state.require_store()?;
+
+    match active_store.mode() {
+        StorageMode::LocalOffline => {
+            let pid = profile_id.ok_or_else(|| {
+                AppError::Validation(
+                    "Aucune connexion PostgreSQL cible sélectionnée. Configurez d'abord un profil PostgreSQL."
+                        .into(),
+                )
+            })?;
+            let (target_store, _, _) = launcher_service::open_online_store(pid)?;
+            launcher_service::migrate_local_store_to_target(
+                active_store.as_ref(),
+                target_store.as_ref(),
+                &actor,
+            )
+        }
+        StorageMode::OnlinePostgres => {
+            let default_vault = launcher_service::default_local_vault_path()?;
+            if !default_vault.exists() {
+                return Err(AppError::NotFound(
+                    "Aucun coffre local chiffré (nexuspm.nxdb) n'a été trouvé sur ce poste."
+                        .into(),
+                ));
+            }
+            let local_store = launcher_service::open_local_store(None)?;
+            launcher_service::migrate_local_store_to_target(
+                local_store.as_ref(),
+                active_store.as_ref(),
+                &actor,
+            )
+        }
+    }
 }

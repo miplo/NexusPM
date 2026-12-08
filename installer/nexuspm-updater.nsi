@@ -15,7 +15,7 @@
 Unicode true
 
 !ifndef VERSION
-  !define VERSION "1.1.0"
+  !define VERSION "1.1.1"
 !endif
 
 !ifndef BINARY_PATH
@@ -39,15 +39,6 @@ InstallDir "$LOCALAPPDATA\NexusPM"
 RequestExecutionLevel user
 ShowInstDetails show
 SetCompressor /SOLID lzma
-
-; Métadonnées de fichier Windows (Propriétés > Détails)
-VIProductVersion "${VERSION}.0"
-VIAddVersionKey "ProductName" "NexusPM"
-VIAddVersionKey "CompanyName" "SYNíR Studio"
-VIAddVersionKey "FileDescription" "Assistant de mise à jour NexusPM (conserve toutes vos données locales)"
-VIAddVersionKey "FileVersion" "${VERSION}"
-VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" "© 2026 SYNíR Studio — GNU AGPL v3.0"
 
 ; Apparence MUI2
 !define MUI_ICON "${ICON_PATH}"
@@ -77,6 +68,22 @@ VIAddVersionKey "LegalCopyright" "© 2026 SYNíR Studio — GNU AGPL v3.0"
 ; Langues disponibles (Français par défaut + Anglais)
 !insertmacro MUI_LANGUAGE "French"
 !insertmacro MUI_LANGUAGE "English"
+
+; Métadonnées de fichier Windows (Propriétés > Détails — après chargement des langues)
+VIProductVersion "${VERSION}.0"
+VIFileVersion "${VERSION}.0"
+VIAddVersionKey /LANG=${LANG_FRENCH} "ProductName" "NexusPM"
+VIAddVersionKey /LANG=${LANG_FRENCH} "CompanyName" "SYNíR Studio"
+VIAddVersionKey /LANG=${LANG_FRENCH} "FileDescription" "Assistant de mise à jour NexusPM (conserve toutes vos données locales)"
+VIAddVersionKey /LANG=${LANG_FRENCH} "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_FRENCH} "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_FRENCH} "LegalCopyright" "© 2026 SYNíR Studio — GNU AGPL v3.0"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductName" "NexusPM"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "CompanyName" "SYNíR Studio"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileDescription" "NexusPM Update Wizard (preserves all local data)"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "ProductVersion" "${VERSION}"
+VIAddVersionKey /LANG=${LANG_ENGLISH} "LegalCopyright" "© 2026 SYNíR Studio — GNU AGPL v3.0"
 
 ; -----------------------------------------------------------------------------
 ; Textes localisés (Français / Anglais)

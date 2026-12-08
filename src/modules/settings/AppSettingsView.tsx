@@ -1,13 +1,20 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  AlertCircle,
+  ArrowRightLeft,
   Building2,
   CalendarDays,
   Check,
+  CheckCircle2,
   Copy,
+  Database,
   Globe,
+  Headphones,
   Mail,
   MapPin,
   Palette,
   Phone,
+  PlugZap,
   Save,
   Scale,
   Settings,
@@ -17,6 +24,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import licenseFrRaw from "../../../docs/LICENSE.fr.txt?raw";
 import licenseEnRaw from "../../../LICENSE?raw";
+import {
+  extractErrorMessage,
+  ipcClient,
+  type LocalToPostgresMigrationReport,
+  type PgConnectionTestResult,
+} from "@core/ipc/client";
 import { useSessionStore } from "@core/session/useSessionStore";
 import {
   COLOR_TEMPLATES,
@@ -35,7 +48,7 @@ import {
   Input,
 } from "@shared/index";
 
-type SettingsTab = "working_days" | "colors" | "organization" | "license";
+type SettingsTab = "working_days" | "colors" | "organization" | "migration" | "license";
 
 /** Ordre d'affichage des jours : Lundi (1) ... Samedi (6), Dimanche (0) */
 const ORDERED_WEEKDAYS: { day: number; key: string }[] = [
@@ -50,8 +63,10 @@ const ORDERED_WEEKDAYS: { day: number; key: string }[] = [
 
 export function AppSettingsView() {
   const { t, i18n } = useTranslation();
-  const currentUser = useSessionStore((s) => s.status?.currentUser);
+  const status = useSessionStore((s) => s.status);
+  const currentUser = status?.currentUser;
   const isGlobalAdmin = currentUser?.globalRole === "ADMIN";
+  const isOnlineMode = status?.mode === "online_postgres";
 
   const workingDays = useAppSettingsStore((s) => s.workingDays);
   const toggleWorkingDay = useAppSettingsStore((s) => s.toggleWorkingDay);
@@ -68,6 +83,47 @@ export function AppSettingsView() {
     i18n.language?.startsWith("en") ? "en" : "fr",
   );
   const [licenseCopied, setLicenseCopied] = useState(false);
+
+  // État de l'onglet Migration Local -> PostgreSQL
+  const [selectedProfileId, setSelectedProfileId] = useState<string>("");
+  const [pgTestResult, setPgTestResult] = useState<PgConnectionTestResult | null>(null);
+  const [migrationError, setMigrationError] = useState<string | null>(null);
+  const [migrationReport, setMigrationReport] = useState<LocalToPostgresMigrationReport | null>(
+    null,
+  );
+
+  const profilesQuery = useQuery({
+    queryKey: ["launcher", "onlineProfiles"],
+    queryFn: () => ipcClient.listOnlineProfiles(),
+  });
+
+  const pgProfiles = profilesQuery.data ?? [];
+  const effectiveProfileId = selectedProfileId || pgProfiles[0]?.id || "";
+
+  const testPgMut = useMutation({
+    mutationFn: (profileId: string) => ipcClient.testOnlineConnection({ profileId }),
+    onSuccess: (res) => {
+      setMigrationError(null);
+      setPgTestResult(res);
+    },
+    onError: (err) => {
+      setPgTestResult(null);
+      setMigrationError(extractErrorMessage(err));
+    },
+  });
+
+  const migrateMut = useMutation({
+    mutationFn: () =>
+      ipcClient.migrateLocalToPostgres(isOnlineMode ? null : effectiveProfileId || null),
+    onSuccess: (report) => {
+      setMigrationError(null);
+      setMigrationReport(report);
+    },
+    onError: (err) => {
+      setMigrationReport(null);
+      setMigrationError(extractErrorMessage(err));
+    },
+  });
 
   const displayedLicenseText = licenseLang === "fr" ? licenseFrRaw : licenseEnRaw;
 
@@ -101,6 +157,7 @@ export function AppSettingsView() {
     { id: "working_days", icon: CalendarDays, labelKey: "appSettings.tabs.workingDays" },
     { id: "colors", icon: Palette, labelKey: "appSettings.tabs.colors" },
     { id: "organization", icon: Building2, labelKey: "appSettings.tabs.organization" },
+    { id: "migration", icon: ArrowRightLeft, labelKey: "appSettings.tabs.migration" },
     { id: "license", icon: Scale, labelKey: "appSettings.tabs.license" },
   ];
 
@@ -109,8 +166,13 @@ export function AppSettingsView() {
       orgForm.address.trim() ||
       orgForm.phone.trim() ||
       orgForm.managerName.trim() ||
-      orgForm.siret.trim(),
+      orgForm.siret.trim() ||
+      orgForm.itSupportEmail.trim() ||
+      orgForm.itSupportPhone.trim(),
   );
+
+  const hasActivePgConnection =
+    isOnlineMode || (pgProfiles.length > 0 && Boolean(pgTestResult?.ok));
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
@@ -470,6 +532,30 @@ export function AppSettingsView() {
                   />
                 </div>
 
+                <div className="grid gap-3 sm:grid-cols-2 rounded-xl border border-border-default bg-bg-secondary/40 p-3">
+                  <Input
+                    id="org-it-email"
+                    type="email"
+                    label={t("appSettings.organization.itSupportEmail")}
+                    placeholder="support-it@entreprise.fr"
+                    value={orgForm.itSupportEmail}
+                    disabled={!isGlobalAdmin}
+                    onChange={(e) =>
+                      setOrgForm((f) => ({ ...f, itSupportEmail: e.target.value }))
+                    }
+                  />
+                  <Input
+                    id="org-it-phone"
+                    label={t("appSettings.organization.itSupportPhone")}
+                    placeholder="+33 1 23 45 67 00"
+                    value={orgForm.itSupportPhone}
+                    disabled={!isGlobalAdmin}
+                    onChange={(e) =>
+                      setOrgForm((f) => ({ ...f, itSupportPhone: e.target.value }))
+                    }
+                  />
+                </div>
+
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="org-legal-notice"
@@ -582,6 +668,20 @@ export function AppSettingsView() {
                       {t("appSettings.organization.dpoContact")} : {orgForm.dpoContact}
                     </p>
                   ) : null}
+                  {orgForm.itSupportEmail || orgForm.itSupportPhone ? (
+                    <div className="rounded-lg border border-brand-500/25 bg-brand-50/40 p-2.5 text-[11px] dark:bg-brand-50/20">
+                      <p className="mb-1 flex items-center gap-1.5 font-semibold text-text-primary">
+                        <Headphones className="h-3.5 w-3.5 text-brand-600 dark:text-brand-400" />
+                        {t("appSettings.organization.itSupportTitle")}
+                      </p>
+                      {orgForm.itSupportEmail ? (
+                        <p className="text-text-secondary">{orgForm.itSupportEmail}</p>
+                      ) : null}
+                      {orgForm.itSupportPhone ? (
+                        <p className="text-text-secondary">{orgForm.itSupportPhone}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {orgForm.legalNotice ? (
                     <p className="border-t border-border-default pt-2 whitespace-pre-wrap text-[11px] leading-relaxed text-text-muted">
                       {orgForm.legalNotice}
@@ -594,7 +694,230 @@ export function AppSettingsView() {
         </div>
       ) : null}
 
-      {/* Onglet 4 : Licence intégrale GitHub (GNU AGPL v3.0 — FR & EN officiel) */}
+      {/* Onglet 4 : Migration Local -> PostgreSQL */}
+      {activeTab === "migration" ? (
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <Database className="h-4 w-4 text-brand-500" />
+                    {t("appSettings.migration.title")}
+                  </CardTitle>
+                  <CardDescription>{t("appSettings.migration.subtitle")}</CardDescription>
+                </div>
+                <Badge variant={hasActivePgConnection ? "success" : "warning"}>
+                  {hasActivePgConnection
+                    ? t("appSettings.migration.statusConnected")
+                    : t("appSettings.migration.statusNoConnection")}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {migrationError ? (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-300"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{migrationError}</span>
+                </div>
+              ) : null}
+
+              {/* Cas 1 : Mode Online actif OU profils PostgreSQL configurés */}
+              {isOnlineMode || pgProfiles.length > 0 ? (
+                <div className="flex flex-col gap-4">
+                  <div className="rounded-xl border border-border-default bg-bg-primary p-4 text-xs">
+                    <p className="font-semibold text-text-primary">
+                      {isOnlineMode
+                        ? t("appSettings.migration.onlineActiveLabel")
+                        : t("appSettings.migration.selectProfileLabel")}
+                    </p>
+                    {isOnlineMode ? (
+                      <p className="mt-1 font-mono text-[11px] text-text-secondary">
+                        {status?.storageLabel ?? "PostgreSQL"}
+                      </p>
+                    ) : (
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={t("appSettings.migration.selectProfileLabel")}
+                          value={effectiveProfileId}
+                          onChange={(e) => {
+                            setSelectedProfileId(e.target.value);
+                            setPgTestResult(null);
+                            setMigrationError(null);
+                          }}
+                          className="h-9 min-w-64 flex-1 rounded-lg border border-border-default bg-bg-elevated px-3 text-xs text-text-primary"
+                        >
+                          {pgProfiles.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} — {p.host}:{p.port}/{p.database}
+                            </option>
+                          ))}
+                        </select>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={!effectiveProfileId || testPgMut.isPending}
+                          onClick={() => testPgMut.mutate(effectiveProfileId)}
+                          leftIcon={<PlugZap className="h-3.5 w-3.5" />}
+                        >
+                          {testPgMut.isPending
+                            ? t("launcher.online.testing")
+                            : t("launcher.online.testButton")}
+                        </Button>
+                      </div>
+                    )}
+
+                    {pgTestResult?.ok ? (
+                      <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-status-success">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {t("launcher.online.testSuccess", {
+                          latency: pgTestResult.latencyMs,
+                          tls: pgTestResult.tlsUsed
+                            ? t("launcher.online.tlsActive")
+                            : t("launcher.online.tlsOff"),
+                          version: pgTestResult.serverVersion,
+                        })}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {hasActivePgConnection ? (
+                    <div className="flex flex-col gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/8 p-4 text-xs">
+                      <p className="leading-relaxed text-text-secondary">
+                        {t("appSettings.migration.readyHint")}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <span className="text-[11px] text-text-muted">
+                          {isGlobalAdmin
+                            ? t("appSettings.migration.safeGuarantee")
+                            : t("appSettings.migration.adminOnly")}
+                        </span>
+                        <Button
+                          disabled={!isGlobalAdmin || migrateMut.isPending}
+                          onClick={() => migrateMut.mutate()}
+                          leftIcon={<ArrowRightLeft className="h-4 w-4" />}
+                        >
+                          {migrateMut.isPending
+                            ? t("appSettings.migration.migrating")
+                            : t("appSettings.migration.startButton")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* Cas 2 : Aucune connexion PostgreSQL active -> orienter vers le Service Informatique */}
+              {!hasActivePgConnection ? (
+                <div className="flex flex-col gap-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-5">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <div className="flex flex-col gap-1">
+                      <p className="text-sm font-bold text-text-primary">
+                        {t("appSettings.migration.noConnectionTitle")}
+                      </p>
+                      <p className="text-xs leading-relaxed text-text-secondary">
+                        {t("appSettings.migration.noConnectionBody")}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-border-default bg-bg-elevated p-4">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <p className="flex items-center gap-2 text-xs font-bold text-text-primary">
+                        <Headphones className="h-4 w-4 text-brand-500" />
+                        {t("appSettings.organization.itSupportTitle")}
+                      </p>
+                      {isGlobalAdmin ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setActiveTab("organization")}
+                        >
+                          {t("appSettings.migration.editItContacts")}
+                        </Button>
+                      ) : null}
+                    </div>
+                    {organization.itSupportEmail || organization.itSupportPhone ? (
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+                        {organization.itSupportEmail ? (
+                          <a
+                            href={`mailto:${organization.itSupportEmail}`}
+                            className="inline-flex items-center gap-1.5 font-medium text-brand-600 hover:underline dark:text-brand-400"
+                          >
+                            <Mail className="h-3.5 w-3.5" />
+                            {organization.itSupportEmail}
+                          </a>
+                        ) : null}
+                        {organization.itSupportPhone ? (
+                          <a
+                            href={`tel:${organization.itSupportPhone}`}
+                            className="inline-flex items-center gap-1.5 font-medium text-text-primary hover:underline"
+                          >
+                            <Phone className="h-3.5 w-3.5 text-brand-500" />
+                            {organization.itSupportPhone}
+                          </a>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-text-muted">
+                        {t("appSettings.migration.itContactsMissing")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Rapport de migration */}
+              {migrationReport ? (
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs">
+                  <p className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4" />
+                    {t("appSettings.migration.successTitle")} ({migrationReport.targetLabel})
+                  </p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                    <div className="rounded-lg bg-bg-elevated p-2.5 text-center">
+                      <p className="text-[10px] text-text-muted">
+                        {t("workspace.quickStats.spaces")}
+                      </p>
+                      <p className="font-mono text-base font-bold">
+                        {migrationReport.spacesMigrated}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-bg-elevated p-2.5 text-center">
+                      <p className="text-[10px] text-text-muted">
+                        {t("workspace.quickStats.projects")}
+                      </p>
+                      <p className="font-mono text-base font-bold">
+                        {migrationReport.projectsMigrated}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-bg-elevated p-2.5 text-center">
+                      <p className="text-[10px] text-text-muted">{t("gantt.taskLabel")}</p>
+                      <p className="font-mono text-base font-bold">
+                        {migrationReport.tasksMigrated}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-bg-elevated p-2.5 text-center">
+                      <p className="text-[10px] text-text-muted">
+                        {t("appSettings.migration.skippedProjects")}
+                      </p>
+                      <p className="font-mono text-base font-bold">
+                        {migrationReport.skippedExistingProjects}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      {/* Onglet 5 : Licence intégrale GitHub (GNU AGPL v3.0 — FR & EN officiel) */}
       {activeTab === "license" ? (
         <Card>
           <CardHeader>

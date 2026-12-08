@@ -27,6 +27,7 @@ import type {
   GlobalSearchHit,
   HealthStatus,
   ImportedTaskRow,
+  LocalToPostgresMigrationReport,
   LoginRequest,
   MoveTaskRequest,
   NotificationItem,
@@ -212,7 +213,7 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       return {
         name: "NexusPM",
-        version: "1.1.0",
+        version: "1.1.1",
         platform: "browser-preview",
         arch: "web",
         supportedModes: ["local_offline", "online_postgres"],
@@ -344,6 +345,36 @@ export const ipcClient = {
       return buildMockSession();
     }
     return invoke<SessionStatus>("disconnect_workspace");
+  },
+
+  async migrateLocalToPostgres(
+    profileId?: string | null,
+  ): Promise<LocalToPostgresMigrationReport> {
+    if (!isTauriRuntime()) {
+      const targetProfile = profileId
+        ? mock.pgProfiles.find((p) => p.id === profileId)
+        : mock.pgProfiles[0];
+      if (!targetProfile && mock.mode !== "online_postgres") {
+        throw {
+          code: "VALIDATION_ERROR",
+          message: "Aucune connexion PostgreSQL active ou configurée.",
+        };
+      }
+      return {
+        targetLabel: targetProfile
+          ? `${targetProfile.name} (${targetProfile.host}:${targetProfile.port}/${targetProfile.database})`
+          : (mock.storageLabel ?? "PostgreSQL"),
+        spacesMigrated: mock.spaces.length,
+        foldersMigrated: mock.folders.length,
+        projectsMigrated: mock.projects.length,
+        tasksMigrated: mock.tasks.length,
+        skippedExistingProjects: 0,
+        migratedAt: new Date().toISOString(),
+      };
+    }
+    return invoke<LocalToPostgresMigrationReport>("migrate_local_to_postgres", {
+      profileId: profileId ?? null,
+    });
   },
 
   async setupFirstAdmin(request: SetupFirstAdminRequest): Promise<SessionStatus> {
@@ -1011,14 +1042,31 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       const idx = mock.tasks.findIndex((t) => t.id === request.taskId);
       if (idx < 0) throw { code: "NOT_FOUND", message: "Tâche introuvable." };
+      const target = mock.tasks[idx]!;
+      const siblings = mock.tasks
+        .filter(
+          (t) =>
+            t.projectId === target.projectId &&
+            t.parentTaskId === target.parentTaskId &&
+            t.statusId === request.statusId &&
+            t.id !== target.id,
+        )
+        .sort((a, b) => a.position - b.position);
+      const insertAt = Math.max(0, Math.min(request.position, siblings.length));
       const updated = {
-        ...mock.tasks[idx]!,
+        ...target,
         statusId: request.statusId,
-        position: request.position,
+        position: insertAt,
         updatedAt: new Date().toISOString(),
       };
-      mock.tasks[idx] = updated;
-      return updated;
+      siblings.splice(insertAt, 0, updated);
+      siblings.forEach((item, pos) => {
+        const mIdx = mock.tasks.findIndex((t) => t.id === item.id);
+        if (mIdx >= 0) {
+          mock.tasks[mIdx] = { ...item, position: pos };
+        }
+      });
+      return mock.tasks.find((t) => t.id === target.id)!;
     }
     return invoke<TaskSummary>("move_task", { request });
   },

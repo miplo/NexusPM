@@ -19,9 +19,22 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Notes de version — Version 1.1.0 (08 décembre 2026)
+## Notes de version — Version 1.1.1 (08 décembre 2026)
 
-### Nouveautés & améliorations v1.1.0
+### Correctifs & améliorations v1.1.1
+
+- **Estimation en Heures + Minutes** : dans la fiche tâche, le champ Estimation suit désormais la même saisie claire **heures (`h`) + minutes (`min`)** que le Suivi du temps.
+- **Kanban — Réorganisation dans une même colonne** : les cartes peuvent être réordonnées librement par glisser-déposer à l'intérieur d'une même colonne (persistance de l'ordre côté SQLite et PostgreSQL).
+- **Gantt — Tri par clic sur `TÂCHE`** : un clic sur l'en-tête **`TÂCHE`** trie automatiquement toutes les tâches et sous-tâches par ordre croissant (`A → Z`) puis décroissant (`Z → A`).
+- **Carte mentale — Connecteurs & curseur corrigés** : les points de connexion sur chaque carte permettent à nouveau de créer dynamiquement une sous-tâche (glisser un connecteur vers le vide) ou de reparenter une tâche (glisser vers une autre carte), et le curseur redevient normal au survol (main uniquement pendant le déplacement).
+- **Vue Plan — Retrait des villes inutiles** : possibilité de retirer n'importe quelle ville prédéfinie ou personnalisée de la carte des sites (avec option pour rétablir les villes par défaut).
+- **Navigation & Ergonomie** : **Journal d'audit** déplacé en bas du menu latéral juste au-dessus du profil utilisateur ; suppression du double symbole `©` dans la modale *À propos de NexusPM & Documentation*.
+- **Notifications (cloche) fiabilisées** : détection étendue aux tâches non assignées créées par l'utilisateur, retour visuel immédiat lors du clic sur « Vérifier les échéances », navigation directe sur clic et z-index relevé au-dessus des vues Tableur/Gantt.
+- **Migration Local → PostgreSQL & Service Informatique** :
+  - Nouveaux champs **Email** et **Téléphone du Service Informatique** dans *Paramètres de l'application → Informations sur votre organisation*.
+  - Nouvel onglet **Migration** permettant de transférer les données locales (`nexuspm.nxdb`) vers une base PostgreSQL configurée/connectée sans altérer la base locale — ou d'afficher automatiquement un message invitant à contacter le **Service Informatique** avec ses coordonnées lorsqu'aucune connexion PostgreSQL active n'est présente.
+
+### Précédemment en v1.1.0 (08 décembre 2026)
 
 - **Vue Tableur (`TableView`)** : affichage en grille compacte de type tableur avec numéros de ligne, sélection multiple et actions groupées (changement de statut / priorité en masse), colonne **Nom** épinglable, badges colorés de statut, drapeaux de priorité, édition inline, bouton **`+`** pour afficher/masquer les colonnes optionnelles et champs personnalisés, et ajout rapide en pied de tableau.
 - **Vue Équipe (`TeamView`)** : vue par collaborateur (et tâches non assignées) avec barre d'avancement, heures estimées/passées, alertes de retard, filtres rapides, création assignée directe et **glisser-déposer d'un collaborateur à un autre** pour réassigner instantanément.
@@ -54,8 +67,8 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 - **Import / Export natif Windows opérationnel** : écriture directe dans votre dossier `Téléchargements` via commande Rust sécurisée pour tous les formats (**CSV** compatible Excel `;` UTF-8, **Excel `.xlsx`**, **rapport PDF**, **sauvegarde JSON** incluant les sous-tâches, ainsi que les pièces jointes), avec confirmation du chemin exact et bouton **« Afficher dans le dossier »** (Explorateur Windows).
 - **Double packaging Windows sans perte de données** :
-  - `NexusPM_1.1.0_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
-  - `NexusPM_1.1.0_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.1.0.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
+  - `NexusPM_1.1.1_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
+  - `NexusPM_1.1.1_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.1.1.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
 - **Vue Gantt** : ajout d'un bouton **« Tout replier / Tout déplier »** en un clic dans la barre d'outils pour afficher ou masquer toutes les sous-tâches.
 - **Héritage des dates sur les sous-tâches** : toute nouvelle sous-tâche hérite par défaut de la date de début et de la date d'échéance de sa tâche parente.
 - **Licence** : passage à la licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
@@ -94,8 +107,8 @@ Deux exécutables sont générés à chaque release Windows (dans les artefacts 
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_1.1.0_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_1.1.0_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
+| `NexusPM_1.1.1_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_1.1.1_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
 
 > Vos données locales sont toujours isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos clés dans le **Gestionnaire d'identifiants Windows** — totalement séparées du dossier d'installation `%LOCALAPPDATA%\NexusPM\`. Les migrations de schéma (`V001` → `V003`) s'appliquent automatiquement à l'ouverture.
 
@@ -115,6 +128,7 @@ Consultez le guide complet : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLAT
 - [x] **v1.0.3 (08 décembre 2026)** — Chevrons replier/déplier par statut (Liste), sous-tâches dépliables en Kanban, chevron global en en-tête Gantt (`TÂCHE`), Carte mentale gauche-droite sans chevauchement + plein écran (`Échap`/`X`), vue **Charges** hiérarchisée parent → sous-tâches & tableau de bord projet personnalisable
 - [x] **v1.0.4 (08 décembre 2026)** — Colonnes Kanban -10 %, section **Paramètres de l'application** (jours travaillés + grisage/décompte Calendrier, 6 templates de couleurs Clair/Sombre, Informations légales sur votre organisation, texte intégral FR/EN de la Licence GNU AGPL v3.0)
 - [x] **v1.1.0 (08 décembre 2026)** — Nouvelles vues **Tableur**, **Équipe** et **Plan** (carte des sites hors-ligne + feuille de route), réorganisation drag & drop des Espaces et Projets dans la sidebar, cartes Calendrier Semaine/Jour enrichies façon Kanban & modale de confirmation irréversible sur toutes les actions Supprimer
+- [x] **v1.1.1 (08 décembre 2026)** — Estimation H+min, réordonnancement intra-colonne Kanban, tri croissant/décroissant Gantt sur `TÂCHE`, connecteurs & curseur Carte mentale corrigés, retrait libre des villes dans Plan, Journal d'audit en bas de sidebar, Notifications fiabilisées, correction double `©` À propos, coordonnées Service IT & onglet **Migration** Local → PostgreSQL
 
 ---
 

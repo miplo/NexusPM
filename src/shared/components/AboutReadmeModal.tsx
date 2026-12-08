@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, Copyright, HelpCircle, Mail, Scale } from "lucide-react";
+import { BookOpen, Calendar, HelpCircle, Mail, Scale } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import readmeRaw from "../../../README.md?raw";
@@ -6,7 +6,7 @@ import { Badge } from "./Badge";
 import { BrandLogo } from "./BrandLogo";
 import { Modal } from "./Modal";
 
-const APP_VERSION = "v1.1.0";
+const APP_VERSION = "v1.1.1";
 const COPYRIGHT_HOLDER = "SYNíR Studio";
 const CONTACT_EMAIL = "synir.studio@gmail.com";
 
@@ -302,8 +302,7 @@ export function AboutHelpButton() {
               </div>
 
               <div className="flex flex-col items-start gap-1 text-xs sm:items-end">
-                <span className="flex items-center gap-1.5 font-semibold text-text-primary">
-                  <Copyright className="h-3.5 w-3.5 text-brand-500" />
+                <span className="font-semibold text-text-primary">
                   © 2026 {COPYRIGHT_HOLDER}
                 </span>
                 <a

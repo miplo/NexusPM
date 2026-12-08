@@ -602,19 +602,67 @@ export function TaskDetailDrawer({
                     onChange={(e) => updateTaskMut.mutate({ dueDate: e.target.value || null })}
                   />
 
-                  <Input
-                    id="drawer-est"
-                    type="number"
-                    min={0}
-                    label={t("tasks.estimatedMinutes")}
-                    disabled={!canWrite}
-                    value={task.estimatedMinutes ?? ""}
-                    onChange={(e) =>
-                      updateTaskMut.mutate({
-                        estimatedMinutes: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-text-secondary">
+                      {t("tasks.estimatedDuration")}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        id="drawer-est-hours"
+                        type="number"
+                        min={0}
+                        max={9999}
+                        disabled={!canWrite}
+                        aria-label={`${t("tasks.estimatedDuration")} — ${t("tasks.hoursLabel")}`}
+                        placeholder="0"
+                        value={
+                          task.estimatedMinutes !== null
+                            ? String(Math.floor(task.estimatedMinutes / 60))
+                            : ""
+                        }
+                        onChange={(e) => {
+                          const h = Math.max(0, Number(e.target.value) || 0);
+                          const m =
+                            task.estimatedMinutes !== null ? task.estimatedMinutes % 60 : 0;
+                          const total = h * 60 + m;
+                          updateTaskMut.mutate({
+                            estimatedMinutes:
+                              e.target.value === "" && m === 0 ? null : total,
+                          });
+                        }}
+                        className="h-9 w-20 text-xs"
+                      />
+                      <span className="text-xs text-text-muted">h</span>
+                      <Input
+                        id="drawer-est-minutes"
+                        type="number"
+                        min={0}
+                        max={59}
+                        disabled={!canWrite}
+                        aria-label={`${t("tasks.estimatedDuration")} — ${t("tasks.minutesLabel")}`}
+                        placeholder="0"
+                        value={
+                          task.estimatedMinutes !== null
+                            ? String(task.estimatedMinutes % 60)
+                            : ""
+                        }
+                        onChange={(e) => {
+                          const h =
+                            task.estimatedMinutes !== null
+                              ? Math.floor(task.estimatedMinutes / 60)
+                              : 0;
+                          const m = Math.max(0, Math.min(59, Number(e.target.value) || 0));
+                          const total = h * 60 + m;
+                          updateTaskMut.mutate({
+                            estimatedMinutes:
+                              e.target.value === "" && h === 0 ? null : total,
+                          });
+                        }}
+                        className="h-9 w-20 text-xs"
+                      />
+                      <span className="text-xs text-text-muted">min</span>
+                    </div>
+                  </div>
                 </div>
 
                 <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">

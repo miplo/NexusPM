@@ -164,11 +164,11 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.1.0 + 08 décembre 2026 + GNU AGPL v3.0 + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.1.1 + 08 décembre 2026 + GNU AGPL v3.0 + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v1.1.0").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v1.1.1").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("08 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("README.md")).toBeInTheDocument();
@@ -231,13 +231,27 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(await screen.findByRole("button", { name: /dominante violette/i }));
     expect(document.documentElement.getAttribute("data-color-template")).toBe("violet");
 
-    // Informations sur votre organisation
+    // Informations sur votre organisation + Service Informatique
     fireEvent.click(screen.getByRole("button", { name: /informations sur votre organisation/i }));
     fireEvent.change(await screen.findByLabelText(/raison sociale/i), {
       target: { value: "SYNíR Entreprise SAS" },
     });
+    fireEvent.change(screen.getByLabelText(/email du service informatique/i), {
+      target: { value: "support-it@synir.fr" },
+    });
+    fireEvent.change(screen.getByLabelText(/téléphone du service informatique/i), {
+      target: { value: "01 23 45 67 89" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
     expect(await screen.findByText("SYNíR Entreprise SAS")).toBeInTheDocument();
+
+    // Onglet Migration sans connexion PostgreSQL active -> affiche les coordonnées du Service IT
+    fireEvent.click(screen.getByRole("button", { name: /^migration$/i }));
+    expect(
+      await screen.findByText(/aucune connexion postgresql active n'est actuellement présente/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText("support-it@synir.fr")).toBeInTheDocument();
+    expect(screen.getByText("01 23 45 67 89")).toBeInTheDocument();
 
     // Licence complète (Français par défaut + bascule vers l'original anglais GitHub)
     fireEvent.click(screen.getByRole("button", { name: /^licence$/i }));

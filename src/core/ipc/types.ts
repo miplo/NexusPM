@@ -46,6 +46,16 @@ export interface UserProfile {
   lastLoginAt: string | null;
 }
 
+export interface LocalToPostgresMigrationReport {
+  targetLabel: string;
+  spacesMigrated: number;
+  foldersMigrated: number;
+  projectsMigrated: number;
+  tasksMigrated: number;
+  skippedExistingProjects: number;
+  migratedAt: string;
+}
+
 export interface SessionStatus {
   connected: boolean;
   mode: StorageMode | null;

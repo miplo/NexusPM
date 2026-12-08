@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v1.1.0 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.1.1 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Cancel",
@@ -357,6 +357,7 @@
     "startDate": "Start",
     "dueDate": "Due date",
     "estimatedMinutes": "Estimate (min)",
+    "estimatedDuration": "Estimate (hours / min)",
     "milestone": "Milestone",
     "tags": "Tags",
     "addTagPlaceholder": "New tag...",
@@ -485,7 +486,9 @@
     "noDatedTasks": "Add start or due dates to tasks to schedule them on the Gantt timeline.",
     "dragHint": "Drag any bar to shift dates or drag left/right edges to resize.",
     "collapseAll": "Collapse all",
-    "expandAll": "Expand all"
+    "expandAll": "Expand all",
+    "sortAsc": "Sort tasks (A → Z)",
+    "sortDesc": "Sort tasks (Z → A)"
   },
   "calendar": {
     "month": "Month",
@@ -588,7 +591,9 @@
     "mentions": "@mention alerts",
     "chat": "Chat message alerts",
     "dueReminderHours": "Due date reminder window (hours)",
-    "checkReminders": "Check due reminders"
+    "checkReminders": "Check due reminders",
+    "checkCreated": "{{count}} new due reminder(s) created.",
+    "checkNone": "No new upcoming or overdue reminders."
   },
   "home": {
     "customSectionTitle": "My Home Dashboard",
@@ -600,10 +605,10 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v1.1.0)",
-      "recent1": "3 new task views: Table (spreadsheet grid with toggleable columns & bulk actions), Team (drag-and-drop reassignment), and Map / Plan (offline site map + roadmap).",
-      "recent2": "Drag-and-drop reordering of Spaces and Projects in the left sidebar, plus rich Kanban-style cards in Calendar Week & Day views.",
-      "recent3": "Irreversible deletion confirmation dialog enforced across ALL delete actions in the application.",
+      "recentTitle": "Latest updates (v1.1.1)",
+      "recent1": "Task estimate in hours + minutes, intra-column drag-and-drop card reordering in Kanban, and click-to-sort ascending/descending on TASK in Gantt.",
+      "recent2": "Mind Map fix (node handle connectors & normal cursor), removable default cities in Plan view, Audit Log moved to sidebar footer, and Notification Center improvements.",
+      "recent3": "New Migration tab (Local → PostgreSQL) in Application Settings with IT Support contact details from Organization Information.",
       "upcomingTitle": "Coming up on the roadmap",
       "upcoming1": "No-code workflow automations (conditional rules on status or due date changes).",
       "upcoming2": "Read-only client sharing portal and cross-project executive reports.",
@@ -782,6 +787,7 @@
       "workingDays": "Working days",
       "colors": "Color template",
       "organization": "Organization information",
+      "migration": "Migration",
       "license": "License"
     },
     "workingDays": {
@@ -858,12 +864,34 @@
       "managerTitle": "Title / Role",
       "managerTitlePlaceholder": "e.g. CEO / CIO",
       "dpoContact": "Privacy / DPO contact",
+      "itSupportTitle": "IT Support Department",
+      "itSupportEmail": "IT Support email",
+      "itSupportPhone": "IT Support phone",
       "legalNotice": "Additional legal notices",
       "legalNoticePlaceholder": "Share capital, registry details, internal privacy policy...",
       "saved": "Information saved",
       "summaryTitle": "Legal identity summary",
       "summarySubtitle": "Consolidated preview of deployment details.",
       "emptySummary": "No organization details have been filled in yet."
+    },
+    "migration": {
+      "title": "Migrate local data to PostgreSQL",
+      "subtitle": "Send your local spaces, folders, projects, tasks, subtasks, checklists, and dependencies to your organization's PostgreSQL database.",
+      "statusConnected": "PostgreSQL connection active",
+      "statusNoConnection": "No active connection",
+      "onlineActiveLabel": "Active PostgreSQL connection:",
+      "selectProfileLabel": "Select a configured PostgreSQL server and test the connection:",
+      "readyHint": "Migration copies all local spaces, folders, projects, statuses, custom fields, tasks, subtasks, checklists, and dependencies to PostgreSQL. Existing projects with the same name are safely skipped.",
+      "safeGuarantee": "Your local encrypted vault (nexuspm.nxdb) is never altered or deleted.",
+      "adminOnly": "Global Administrator role required.",
+      "migrating": "Migrating...",
+      "startButton": "Migrate data to PostgreSQL",
+      "noConnectionTitle": "No active PostgreSQL connection is currently available",
+      "noConnectionBody": "To switch to a PostgreSQL database and migrate your local data, please contact your IT Support Department for assistance and connection details.",
+      "editItContacts": "Edit contact details",
+      "itContactsMissing": "IT Support contact details have not been configured yet in \"Organization information\".",
+      "successTitle": "Migration completed successfully",
+      "skippedProjects": "Skipped existing"
     },
     "license": {
       "title": "Software License (GitHub)",
@@ -935,6 +963,9 @@
     "tabRoadmap": "Action Plan (Phases & Milestones)",
     "addCustomSite": "Place custom site",
     "cancelPlaceSite": "Cancel placement",
+    "restoreDefaultSites": "Restore default cities",
+    "removeSite": "Remove this city / site from the map",
+    "removeSiteShort": "Remove",
     "mapTitle": "Tasks by geographic site",
     "pinnedCount": "{{count}} / {{total}} pinned",
     "clickMapHint": "Click anywhere on the map to place a pin, then name your site.",

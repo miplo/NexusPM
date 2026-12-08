@@ -105,6 +105,8 @@ export interface OrganizationInfo {
   managerName: string;
   managerTitle: string;
   dpoContact: string;
+  itSupportEmail: string;
+  itSupportPhone: string;
   legalNotice: string;
 }
 
@@ -123,6 +125,8 @@ export const DEFAULT_ORGANIZATION_INFO: OrganizationInfo = {
   managerName: "",
   managerTitle: "",
   dpoContact: "",
+  itSupportEmail: "",
+  itSupportPhone: "",
   legalNotice: "",
 };
 

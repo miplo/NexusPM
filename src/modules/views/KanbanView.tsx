@@ -1,12 +1,17 @@
 import {
   DndContext,
   PointerSensor,
-  useDraggable,
+  closestCorners,
   useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
   CheckSquare,
@@ -71,9 +76,10 @@ function KanbanCard({
 }) {
   const { t } = useTranslation();
   const [subtasksExpanded, setSubtasksExpanded] = useState(false);
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
     disabled: !canWrite,
+    data: { kind: "card", statusId: task.statusId },
   });
 
   const assignee = users.find((u) => u.id === task.assigneeId);
@@ -84,7 +90,8 @@ function KanbanCard({
     <div
       ref={setNodeRef}
       style={{
-        transform: CSS.Translate.toString(transform),
+        transform: CSS.Transform.toString(transform),
+        transition,
       }}
       className={`rounded-xl border border-border-default bg-bg-elevated p-3 shadow-xs transition-shadow ${
         isDragging ? "z-30 opacity-80 shadow-lg ring-2 ring-brand-500" : "hover:border-brand-500/40"
@@ -273,7 +280,10 @@ function KanbanColumn({
   onToggleSubtaskDone?: (subtask: TaskSummary, targetStatusId: string) => void;
 }) {
   const { t } = useTranslation();
-  const { setNodeRef, isOver } = useDroppable({ id: status.id });
+  const { setNodeRef, isOver } = useDroppable({
+    id: `kanban-col:${status.id}`,
+    data: { kind: "column", statusId: status.id },
+  });
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
 
@@ -317,23 +327,28 @@ function KanbanColumn({
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5">
-        {tasks.map((task) => (
-          <KanbanCard
-            key={task.id}
-            task={task}
-            subtasks={subtasksByParent.get(task.id) ?? []}
-            doneStatusIds={doneStatusIds}
-            doneStatusId={doneStatusId}
-            todoStatusId={todoStatusId}
-            users={users}
-            canWrite={canWrite}
-            onSelect={() => onSelectTask(task.id)}
-            onSelectSubtask={onSelectTask}
-            onToggleSubtaskDone={onToggleSubtaskDone}
-          />
-        ))}
-      </div>
+      <SortableContext
+        items={tasks.map((tk) => tk.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <div className="flex flex-1 flex-col gap-2.5">
+          {tasks.map((task) => (
+            <KanbanCard
+              key={task.id}
+              task={task}
+              subtasks={subtasksByParent.get(task.id) ?? []}
+              doneStatusIds={doneStatusIds}
+              doneStatusId={doneStatusId}
+              todoStatusId={todoStatusId}
+              users={users}
+              canWrite={canWrite}
+              onSelect={() => onSelectTask(task.id)}
+              onSelectSubtask={onSelectTask}
+              onToggleSubtaskDone={onToggleSubtaskDone}
+            />
+          ))}
+        </div>
+      </SortableContext>
 
       {adding ? (
         <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2">
@@ -405,21 +420,55 @@ export function KanbanView({
     const { active, over } = event;
     if (!over) return;
     const taskId = String(active.id);
-    const targetStatusId = String(over.id);
     const task = tasks.find((t) => t.id === taskId);
-    if (!task || task.statusId === targetStatusId) return;
-    const colCount = tasks.filter((t) => t.statusId === targetStatusId).length;
-    onMoveTask(taskId, targetStatusId, colCount);
+    if (!task) return;
+
+    const overData = over.data.current as
+      | { kind: "card"; statusId: string }
+      | { kind: "column"; statusId: string }
+      | undefined;
+
+    const overId = String(over.id);
+    const targetStatusId =
+      overData?.statusId ??
+      (overId.startsWith("kanban-col:") ? overId.slice("kanban-col:".length) : null) ??
+      tasks.find((t) => t.id === overId)?.statusId;
+
+    if (!targetStatusId) return;
+
+    const targetColTasks = tasks
+      .filter((t) => t.statusId === targetStatusId)
+      .sort((a, b) => a.position - b.position);
+
+    if (overData?.kind === "card" && overId !== taskId) {
+      const targetIndex = targetColTasks.findIndex((t) => t.id === overId);
+      if (targetIndex < 0) return;
+      if (task.statusId === targetStatusId) {
+        const oldIndex = targetColTasks.findIndex((t) => t.id === taskId);
+        if (oldIndex === targetIndex) return;
+        onMoveTask(taskId, targetStatusId, targetIndex);
+      } else {
+        onMoveTask(taskId, targetStatusId, targetIndex);
+      }
+      return;
+    }
+
+    // Dépôt sur le fond d'une autre colonne
+    if (task.statusId !== targetStatusId) {
+      onMoveTask(taskId, targetStatusId, targetColTasks.length);
+    }
   };
 
   return (
-    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+    <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
       <div className="flex gap-4 overflow-x-auto pb-4">
         {statuses.map((st) => (
           <KanbanColumn
             key={st.id}
             status={st}
-            tasks={tasks.filter((t) => t.statusId === st.id)}
+            tasks={tasks
+              .filter((t) => t.statusId === st.id)
+              .sort((a, b) => a.position - b.position)}
             subtasksByParent={subtasksByParent}
             doneStatusIds={doneStatusIds}
             doneStatusId={doneStatusId}

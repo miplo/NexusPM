@@ -537,7 +537,7 @@ impl SqliteEncryptedStore {
                 "SELECT t.id, t.project_id, t.title, t.due_date
                  FROM tasks t
                  JOIN project_statuses ps ON ps.id = t.status_id
-                 WHERE t.assignee_id = ?1
+                 WHERE (t.assignee_id = ?1 OR (t.assignee_id IS NULL AND t.created_by = ?1))
                    AND t.due_date IS NOT NULL
                    AND ps.category != 'done'",
             )
