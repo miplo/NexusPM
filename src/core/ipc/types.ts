@@ -46,13 +46,30 @@ export interface UserProfile {
   lastLoginAt: string | null;
 }
 
+export type MigrationConflictMode = "skip_existing" | "overwrite" | "copy";
+
+export interface VaultBackupReport {
+  backedUp: boolean;
+  backupPath: string | null;
+  sizeBytes: number;
+}
+
 export interface LocalToPostgresMigrationReport {
   targetLabel: string;
+  conflictMode: MigrationConflictMode;
   spacesMigrated: number;
   foldersMigrated: number;
   projectsMigrated: number;
+  overwrittenProjects: number;
+  copiedProjects: number;
   tasksMigrated: number;
   skippedExistingProjects: number;
+  attachmentsMigrated: number;
+  attachmentsVerified: number;
+  attachmentsTotalBytes: number;
+  chatChannelsMigrated: number;
+  chatMessagesMigrated: number;
+  integrityWarnings: string[];
   migratedAt: string;
 }
 

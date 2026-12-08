@@ -4,6 +4,7 @@ import { queryClient } from "@core/query/queryClient";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { useThemeStore } from "@core/theme/useThemeStore";
+import { useUpdaterStore } from "@core/updater/useUpdaterStore";
 import { FirstAdminWizard, LoginScreen } from "@modules/auth";
 import { LauncherScreen } from "@modules/launcher";
 import { WorkspaceShell } from "@modules/spaces";
@@ -35,11 +36,13 @@ function AppRouter() {
 export function App() {
   const initTheme = useThemeStore((s) => s.initTheme);
   const initSettings = useAppSettingsStore((s) => s.initSettings);
+  const checkForUpdates = useUpdaterStore((s) => s.checkForUpdates);
 
   useEffect(() => {
     initSettings();
+    void checkForUpdates({ silent: true });
     return initTheme();
-  }, [initTheme, initSettings]);
+  }, [initTheme, initSettings, checkForUpdates]);
 
   return (
     <QueryClientProvider client={queryClient}>

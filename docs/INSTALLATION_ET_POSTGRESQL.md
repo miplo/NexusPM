@@ -1,6 +1,6 @@
-# Guide d'installation Windows & Déploiement PostgreSQL — NexusPM
+# Guide d'installation Windows, Déploiement PostgreSQL & Mises à jour — NexusPM v2.0
 
-Ce guide accompagne le Chef de Projet et les administrateurs pour installer l'application bureautique **NexusPM** sous Windows 10/11 et configurer le **Mode Local chiffré** ou le **Mode Online PostgreSQL + TLS + Temps Réel (`LISTEN / NOTIFY`)**.
+Ce guide accompagne le Chef de Projet et les administrateurs pour installer l'application bureautique **NexusPM** sous Windows 10/11, configurer le **Mode Local chiffré**, déployer le **Mode Online PostgreSQL + TLS + Temps Réel (`LISTEN / NOTIFY`)**, et activer les **mises à jour automatiques signées (Minisign)**.
 
 ---
 
@@ -20,19 +20,59 @@ npm install
 npm run tauri:build:release
 ```
 Les livrables compilés se trouvent dans :
-- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_1.1.1_x64-setup.exe`
-- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_1.1.1_x64-update.exe`
+- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_2.0.0_x64-setup.exe`
+- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_2.0.0_x64-update.exe`
 - **Exécutable autonome Release** : `src-tauri/target/release/nexuspm.exe`
 
 ### Mettre à jour un poste déjà installé (PC perso ou pro) sans rien perdre
-1. Exécutez **`NexusPM_1.1.1_x64-update.exe`** (aucun droit administrateur requis).
-2. L'assistant détecte automatiquement le dossier contenant votre installation existante (`%LOCALAPPDATA%\NexusPM\`) ou vous permet de le sélectionner.
-3. Il ferme proprement NexusPM s'il est ouvert, crée une **sauvegarde automatique** de votre coffre chiffré dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-1.1.1.bak`, puis met à jour uniquement `nexuspm.exe`.
-4. Vos projets, tâches, pièces jointes chiffrées, clé Windows Credential Manager et profils PostgreSQL restent **100 % intacts**. Les éventuelles migrations de base (`V001` → `V003`) s'exécutent automatiquement au redémarrage.
+Vous disposez de **deux mécanismes complémentaires** (tous deux créent une sauvegarde automatique du coffre dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-<version>.bak`) :
+1. **Mise à jour automatique intégrée** : au lancement (vérification silencieuse) ou via **À propos (`?`) / Paramètres → Mises à jour → Rechercher une mise à jour**. NexusPM vérifie la signature cryptographique **Minisign**, sauvegarde automatiquement `nexuspm.nxdb`, télécharge l'installeur et propose le redémarrage.
+2. **Mise à jour hors-ligne (`NexusPM_2.0.0_x64-update.exe`)** : exécutez l'assistant de mise à jour (aucun droit administrateur requis). Il détecte votre installation existante (`%LOCALAPPDATA%\NexusPM\`), ferme proprement NexusPM, sauvegarde `nexuspm.nxdb`, puis remplace uniquement `nexuspm.exe`.
 
 ---
 
-## 2. Mode Local (Offline chiffré AES-256-GCM)
+## 2. Mise à jour automatique (`tauri-plugin-updater`) & Clé de signature Minisign
+
+NexusPM v2.0 embarque `tauri-plugin-updater` pointant vers GitHub Releases :
+`https://github.com/miplo/NexusPM/releases/latest/download/latest.json`
+
+Pour activer la signature cryptographique des releases automatiques sur votre dépôt GitHub :
+
+### Étape 1 — Générer la paire de clés Minisign (une seule fois)
+```powershell
+npx tauri signer generate -w "$env:USERPROFILE\.tauri\nexuspm.key"
+```
+Choisissez un mot de passe robuste (optionnel mais recommandé). La commande génère :
+- Une **clé privée** : `%USERPROFILE%\.tauri\nexuspm.key` *(ne JAMAIS la commiter dans Git !)*
+- Une **clé publique** : `%USERPROFILE%\.tauri\nexuspm.key.pub`
+
+### Étape 2 — Renseigner la clé publique dans `src-tauri/tauri.conf.json`
+Copiez le contenu de `nexuspm.key.pub` dans `src-tauri/tauri.conf.json` à la place du placeholder :
+```json
+"plugins": {
+  "updater": {
+    "active": true,
+    "endpoints": [
+      "https://github.com/miplo/NexusPM/releases/latest/download/latest.json"
+    ],
+    "pubkey": "VOTRE_CLE_PUBLIQUE_MINISIGN_ICI",
+    "windows": {
+      "installMode": "passive"
+    }
+  }
+}
+```
+
+### Étape 3 — Ajouter les secrets dans GitHub Actions
+Dans votre dépôt GitHub → **Settings → Secrets and variables → Actions → New repository secret** :
+1. **`TAURI_SIGNING_PRIVATE_KEY`** : collez le contenu intégral du fichier `nexuspm.key`.
+2. **`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`** : indiquez le mot de passe choisi lors de la génération (laissez vide si aucun mot de passe n'a été défini).
+
+Dès que vous pousserez un tag `v*` (ex. `git tag -a v2.0.1 -m "Release v2.0.1" && git push origin v2.0.1`), le workflow `.github/workflows/ci-windows.yml` compilera, signera les binaires et publiera automatiquement la GitHub Release avec `latest.json` (`includeUpdaterJson: true`).
+
+---
+
+## 3. Mode Local (Offline chiffré AES-256-GCM)
 
 Idéal pour un usage individuel, nomade ou confidentiel sans serveur :
 
@@ -43,56 +83,41 @@ Idéal pour un usage individuel, nomade ou confidentiel sans serveur :
 4. Toutes les pièces jointes (tâches & chat) sont chiffrées individuellement en **AES-256-GCM** dans des fichiers `.enc` — **aucune donnée métier n'est jamais écrite en clair sur le disque**.
 5. Créez le premier compte **Administrateur global** (mot de passe haché **Argon2id**).
 
-> **Sauvegarde recommandée** : sauvegardez régulièrement `nexuspm.nxdb` ainsi que les exports JSON depuis le menu **Import / Export** de vos projets.
-
 ---
 
-## 3. Mode Online (PostgreSQL + TLS + Temps réel)
+## 4. Mode Online (PostgreSQL + TLS + Temps réel) & Migration
 
 Le Mode Online permet à toute une équipe Windows de travailler en **temps réel** sur la même base PostgreSQL **sans aucun serveur backend supplémentaire** (connexion directe TLS via Windows Schannel + push natif `LISTEN / NOTIFY`).
 
 ### Option A — PostgreSQL local de test avec Docker (2 minutes)
-Un fichier `docker/docker-compose.yml` est fourni dans le dépôt :
-
 ```powershell
 docker compose -f docker/docker-compose.yml up -d
 ```
-
 Paramètres à saisir dans le Launcher (**Ajouter un serveur PostgreSQL**) :
-- **Nom du profil** : `Docker Local`
-- **Hôte** : `localhost`
-- **Port** : `5432`
-- **Base de données** : `nexuspm`
-- **Utilisateur** : `nexuspm`
-- **Mot de passe** : `nexuspm_dev_pwd` (voir `docker/docker-compose.yml`)
+- **Hôte** : `localhost` · **Port** : `5432` · **Base** : `nexuspm` · **Utilisateur** : `nexuspm` · **Mot de passe** : `nexuspm_dev_pwd`
 - **Chiffrement TLS** : `Désactivé (localhost / Docker dev uniquement)` ou `Préférer TLS`
 
-### Option B — PostgreSQL Cloud gratuit / managé avec TLS (Recommandé pour une équipe distribuée)
-Compatible nativement avec **Neon**, **Supabase**, **Scaleway Managed Database**, **AWS RDS**, **Azure Database for PostgreSQL** :
-
+### Option B — PostgreSQL Cloud managé avec TLS (Neon, Supabase, Scaleway, RDS, Azure)
 1. Créez une base PostgreSQL 15+ ou 16+ chez votre hébergeur.
-2. Récupérez : `Host`, `Port` (5432), `Database`, `Username`, `Password`.
-3. Dans le Launcher NexusPM → **Mode Online (PostgreSQL)** → **Ajouter un serveur PostgreSQL** :
-   - Sélectionnez **Exiger TLS (Recommandé — Cloud & Production)**.
-   - Cliquez sur **Tester la connexion** : NexusPM valide la latence réseau, la version PostgreSQL et le chiffrement TLS Schannel.
-   - Cliquez sur **Enregistrer** (le mot de passe est enregistré exclusivement dans le **Gestionnaire d'identifiants Windows**, jamais dans `pg_profiles.json`).
-4. Cliquez sur **Connecter** : NexusPM exécute automatiquement les migrations SQL (`V001`, `V002`, `V003`) si la base est vide ou d'une version antérieure, puis ouvre l'assistant de création du premier **Administrateur global**.
+2. Dans le Launcher → **Ajouter un serveur PostgreSQL** → sélectionnez **Exiger TLS (Recommandé — Cloud & Production)** → cliquez sur **Tester la connexion** puis **Enregistrer**.
+3. Cliquez sur **Connecter** : NexusPM exécute automatiquement les migrations SQL (`V001`, `V002`, `V003`).
 
 ### Option C — Serveur PostgreSQL d'entreprise (On-Premise)
 ```sql
--- À exécuter en superuser sur votre serveur PostgreSQL d'entreprise :
 CREATE USER nexuspm_app WITH PASSWORD 'VOTRE_MOT_DE_PASSE_FORT';
 CREATE DATABASE nexuspm OWNER nexuspm_app ENCODING 'UTF8';
 GRANT ALL PRIVILEGES ON DATABASE nexuspm TO nexuspm_app;
 ```
 Activez `ssl = on` dans `postgresql.conf` et privilégiez `hostssl` dans `pg_hba.conf`.
 
----
-
-## 4. Fonctionnement du Temps Réel & Stockage Partagé
-
-- **Synchronisation instantanée (`LISTEN / NOTIFY`)** : dès qu'un collaborateur crée, déplace ou commente une tâche, envoie un message de chat ou déclenche une notification, PostgreSQL émet un événement sur le canal `nexuspm_events`. Tous les postes Windows connectés reçoivent l'événement en quelques millisecondes et rafraîchissent automatiquement leurs vues (Kanban, Liste, Gantt, Chat, Notifications).
-- **Pièces jointes partagées** : en Mode Online, les pièces jointes des tâches et du chat sont stockées dans PostgreSQL (`BYTEA`), afin que chaque collaborateur autorisé (selon ses droits RBAC) puisse les ouvrir immédiatement depuis son poste.
+### Migrer vos données locales (`nexuspm.nxdb`) + pièces jointes vers PostgreSQL
+Depuis **Paramètres de l'application → Migration** :
+1. Sélectionnez votre profil PostgreSQL cible (ou utilisez la connexion Online active).
+2. Choisissez votre **stratégie de résolution des conflits** en cas de doublon de projet :
+   - **Ignorer les existants** (défaut, aucun écrasement),
+   - **Mettre à jour / Écraser** (remplace les données et pièces jointes existantes),
+   - **Importer comme copie** (crée `<Nom> (Import local)`).
+3. Lancez la migration : NexusPM déchiffre en mémoire chaque pièce jointe locale (tâches & chat), calcule son empreinte **SHA-256**, l'insère dans PostgreSQL (`BYTEA`) dans une transaction atomique, vérifie `OCTET_LENGTH`, puis affiche un rapport complet d'intégrité — sans jamais modifier votre coffre local.
 
 ---
 
@@ -100,5 +125,5 @@ Activez `ssl = on` dans `postgresql.conf` et privilégiez `hostssl` dans `pg_hba
 
 - Les profils de connexion (`%LOCALAPPDATA%\miplo\NexusPM\data\pg_profiles.json`) ne contiennent **aucun mot de passe**.
 - Les mots de passe PostgreSQL et la clé AES locale sont isolés dans le **Gestionnaire d'identifiants Windows**.
-- Les droits d'accès (`Administrateur`, `Contributeur`, `Lecteur`) par Espace et par Projet sont vérifiés côté Rust avant chaque lecture/écriture.
+- Les droits d'accès (`Administrateur`, `Contributeur`, `Lecteur`) par Espace sont vérifiés côté Rust avant chaque lecture/écriture.
 - L'ensemble des actions critiques est consigné dans le **Journal d'activité (Audit Log)**.

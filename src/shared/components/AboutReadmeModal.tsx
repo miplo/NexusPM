@@ -2,11 +2,13 @@ import { BookOpen, Calendar, HelpCircle, Mail, Scale } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import readmeRaw from "../../../README.md?raw";
+import { useUpdaterStore } from "@core/updater/useUpdaterStore";
 import { Badge } from "./Badge";
 import { BrandLogo } from "./BrandLogo";
 import { Modal } from "./Modal";
+import { UpdatePanel } from "./UpdatePanel";
 
-const APP_VERSION = "v1.1.1";
+const APP_VERSION = "v2.0.0";
 const COPYRIGHT_HOLDER = "SYNíR Studio";
 const CONTACT_EMAIL = "synir.studio@gmail.com";
 
@@ -255,6 +257,8 @@ function ReadmeMarkdown({ content }: { content: string }) {
 export function AboutHelpButton() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const updaterStatus = useUpdaterStore((s) => s.status);
+  const hasUpdate = updaterStatus === "available" || updaterStatus === "ready_to_restart";
 
   return (
     <>
@@ -263,9 +267,15 @@ export function AboutHelpButton() {
         onClick={() => setOpen(true)}
         aria-label={t("about.helpButton")}
         title={t("about.helpButton")}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-elevated text-text-secondary transition-colors hover:border-brand-500/50 hover:text-text-primary cursor-pointer"
+        className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-elevated text-text-secondary transition-colors hover:border-brand-500/50 hover:text-text-primary cursor-pointer"
       >
         <HelpCircle className="h-4 w-4" />
+        {hasUpdate ? (
+          <span
+            className="absolute -top-1 -right-1 h-2.5 w-2.5 animate-pulse rounded-full border-2 border-bg-elevated bg-emerald-500"
+            title={t("updater.badgeAvailable")}
+          />
+        ) : null}
       </button>
 
       <Modal
@@ -315,6 +325,9 @@ export function AboutHelpButton() {
               </div>
             </div>
           </div>
+
+          {/* Panneau de mise à jour automatique intégrée (tauri-plugin-updater) */}
+          <UpdatePanel currentVersion={APP_VERSION} />
 
           {/* Contenu du README.md */}
           <div className="flex flex-col gap-3">

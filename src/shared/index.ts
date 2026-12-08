@@ -17,4 +17,5 @@ export { Modal, type ModalProps } from "./components/Modal";
 export { RichTextEditor, sanitizeRichHtml, type RichTextEditorProps } from "./components/RichTextEditor";
 export { Select, type SelectProps } from "./components/Select";
 export { ThemeToggle } from "./components/ThemeToggle";
+export { UpdatePanel } from "./components/UpdatePanel";
 export { cn } from "./utils/cn";

@@ -8,6 +8,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   quality:
     name: Lint, Typecheck & Tests (Frontend + Rust)
@@ -76,6 +79,9 @@ jobs:
         run: npm ci
 
       - name: Build Tauri Windows bundle (NSIS setup + updater .exe)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri:build:release
 
       - name: Upload Windows installers artifact (Setup + Update)
@@ -84,6 +90,66 @@ jobs:
           name: NexusPM-Windows-x64
           path: |
             src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe.sig
             src-tauri/target/release/bundle/nsis/*-update.exe
             src-tauri/target/release/nexuspm.exe
           if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release & Signed latest.json
+    needs: quality
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - name: Check signing secret availability
+        id: signing_check
+        shell: pwsh
+        env:
+          SIGN_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGN_KEY)) {
+            Write-Host "TAURI_SIGNING_PRIVATE_KEY non configuree : publication signee ignoree (ajoutez le secret GitHub pour activer latest.json)."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "has_key=false"
+          } else {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value "has_key=true"
+          }
+
+      - name: Checkout repository
+        if: steps.signing_check.outputs.has_key == 'true'
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        if: steps.signing_check.outputs.has_key == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Rust stable
+        if: steps.signing_check.outputs.has_key == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        if: steps.signing_check.outputs.has_key == 'true'
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        if: steps.signing_check.outputs.has_key == 'true'
+        run: npm ci
+
+      - name: Build & publish signed Tauri release with latest.json
+        if: steps.signing_check.outputs.has_key == 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "NexusPM ${{ github.ref_name }}"
+          releaseBody: "Consultez CHANGELOG.md pour les notes de version complètes de NexusPM ${{ github.ref_name }}."
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

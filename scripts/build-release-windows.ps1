@@ -28,7 +28,13 @@ try {
 
     if (-not $SkipTauriBuild) {
         Write-Host "[1/2] Construction Tauri Release + installeur complet (-setup.exe)..." -ForegroundColor Yellow
-        & npm run tauri:build
+        if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+            Write-Host "      Signature Minisign activee (TAURI_SIGNING_PRIVATE_KEY detectee)." -ForegroundColor Cyan
+            & npm run tauri:build
+        } else {
+            Write-Host "      TAURI_SIGNING_PRIVATE_KEY absente : build NSIS sans signature .sig (definissez la cle pour signer latest.json)." -ForegroundColor DarkYellow
+            & npm run tauri:build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
+        }
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Echec de npm run tauri:build (code $LASTEXITCODE)."
             exit $LASTEXITCODE

@@ -263,6 +263,101 @@ impl PostgresStore {
         })
     }
 
+    pub(super) fn pg_collab_add_message_verified(
+        &self,
+        input: CreateChatMessageInput,
+    ) -> AppResult<(ChatMessage, i64)> {
+        let mut client = self.lock_client()?;
+        let id = Uuid::new_v4();
+        let now = Utc::now();
+        let mentions_json =
+            serde_json::to_string(&input.mentions).unwrap_or_else(|_| "[]".into());
+        let parent_str = input.parent_message_id.map(|p| p.to_string());
+        let body = input.body_md.trim().to_string();
+        let author_str = input.author_id.to_string();
+        let id_str = id.to_string();
+        let expected_len = input
+            .attachment_bytes
+            .as_ref()
+            .map(|b| b.len() as i64)
+            .unwrap_or(0);
+
+        let mut tx = client.transaction().map_err(|e| {
+            AppError::Storage(format!("Ouverture transaction chat PG échouée : {e}"))
+        })?;
+
+        tx.execute(
+            "INSERT INTO chat_messages (id, channel_id, author_id, parent_message_id, body_md, mentions_json, attachment_name, attachment_mime, attachment_bytes, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+            &[
+                &id_str,
+                &input.channel_id.to_string(),
+                &author_str,
+                &parent_str,
+                &body,
+                &mentions_json,
+                &input.attachment_name,
+                &input.attachment_mime,
+                &input.attachment_bytes,
+                &now.to_rfc3339(),
+            ],
+        )
+        .map_err(|e| AppError::Storage(format!("Insertion message chat PG échouée : {e}")))?;
+
+        let stored_len: i64 = if input.attachment_bytes.is_some() {
+            let row = tx
+                .query_one(
+                    "SELECT COALESCE(OCTET_LENGTH(attachment_bytes), 0)::BIGINT FROM chat_messages WHERE id = $1",
+                    &[&id_str],
+                )
+                .map_err(|e| {
+                    AppError::Storage(format!(
+                        "Vérification OCTET_LENGTH pièce jointe chat PG échouée : {e}"
+                    ))
+                })?;
+            row.get(0)
+        } else {
+            0
+        };
+
+        if stored_len != expected_len {
+            return Err(AppError::Storage(format!(
+                "Échec intégrité OCTET_LENGTH pièce jointe chat : attendu {expected_len} octets, stocké {stored_len} octets."
+            )));
+        }
+
+        let (author_name, author_color): (String, String) = tx
+            .query_opt(
+                "SELECT display_name, avatar_color FROM users WHERE id = $1",
+                &[&author_str],
+            )
+            .ok()
+            .flatten()
+            .map(|r| (r.get(0), r.get(1)))
+            .unwrap_or_else(|| ("Utilisateur".into(), "#6366F1".into()));
+
+        tx.commit().map_err(|e| {
+            AppError::Storage(format!("Validation transaction chat PG échouée : {e}"))
+        })?;
+
+        Ok((
+            ChatMessage {
+                id,
+                channel_id: input.channel_id,
+                author_id: input.author_id,
+                author_name,
+                author_color,
+                parent_message_id: input.parent_message_id,
+                body_md: body,
+                mentions: input.mentions,
+                attachment_name: input.attachment_name,
+                attachment_mime: input.attachment_mime,
+                created_at: now,
+            },
+            stored_len,
+        ))
+    }
+
     pub(super) fn pg_collab_read_attachment(
         &self,
         message_id: Uuid,
