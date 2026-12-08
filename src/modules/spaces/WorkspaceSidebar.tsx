@@ -27,6 +27,7 @@ import {
   Power,
   ScrollText,
   Search,
+  Settings,
   Shield,
 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -165,6 +166,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const openTemplates = useWorkspaceNavStore((s) => s.openTemplates);
   const openAudit = useWorkspaceNavStore((s) => s.openAudit);
   const openAdmin = useWorkspaceNavStore((s) => s.openAdmin);
+  const openAppSettings = useWorkspaceNavStore((s) => s.openAppSettings);
   const setCommandPaletteOpen = useWorkspaceNavStore((s) => s.setCommandPaletteOpen);
 
   const [collapsedSpaces, setCollapsedSpaces] = useState<Record<string, boolean>>({});
@@ -371,6 +373,19 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
               </button>
             </>
           ) : null}
+
+          <button
+            type="button"
+            onClick={openAppSettings}
+            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
+              route.kind === "app-settings"
+                ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"
+                : "text-text-secondary hover:bg-bg-secondary hover:text-text-primary"
+            }`}
+          >
+            <Settings className="h-4 w-4" />
+            <span>{t("workspace.nav.appSettings")}</span>
+          </button>
 
           <div className="mt-4 flex items-center justify-between px-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">

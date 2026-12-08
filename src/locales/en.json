@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v1.0.3 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.0.4 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Cancel",
@@ -138,6 +138,7 @@
       "templates": "Project Templates",
       "audit": "Audit Log",
       "admin": "Admin & Permissions",
+      "appSettings": "Application Settings",
       "spaces": "Spaces",
       "newSpace": "New space",
       "noSpaces": "No accessible spaces.",
@@ -489,7 +490,12 @@
     "today": "Today",
     "dropHint": "Drag any task onto another day to reschedule its due date.",
     "addOnDate": "Add task on {{date}}",
-    "unscheduled": "Unscheduled"
+    "unscheduled": "Unscheduled",
+    "workingDaysCount": "{{count}} working day(s)",
+    "workingDayBadge": "Working day",
+    "nonWorkingDayBadge": "Non-working day",
+    "nonWorkingShort": "Off",
+    "nonWorkingDayHint": "Non-working day (usable, but not counted as a working day)"
   },
   "audit": {
     "title": "Activity Audit Log",
@@ -590,10 +596,10 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v1.0.3)",
-      "recent1": "Collapse/expand by status in List view, expandable subtasks inside Kanban cards, and global chevron in the Gantt TASK header.",
-      "recent2": "Redesigned Mind Map (clean left-to-right curves with zero overlaps, taller canvas, and fullscreen mode with Esc / X).",
-      "recent3": "Workload view with parent → subtask visual hierarchy and fully customizable Project Dashboard (resizable & drag-and-drop cards).",
+      "recentTitle": "Latest updates (v1.0.4)",
+      "recent1": "New Application Settings area: customizable working days (unchecked days grayed out in Calendar and excluded from working-day counts).",
+      "recent2": "6 harmonious color templates (default gray, violet, orange, red, blue, and green) seamlessly declined in Light & Dark modes.",
+      "recent3": "Dedicated Organization Information (legal & corporate details), full GNU AGPL v3.0 License viewer, and 10% slimmer Kanban columns.",
       "upcomingTitle": "Coming up on the roadmap",
       "upcoming1": "No-code workflow automations (conditional rules on status or due date changes).",
       "upcoming2": "Read-only client sharing portal and cross-project executive reports.",
@@ -764,5 +770,102 @@
     "licenseLabel": "License",
     "licenseValue": "GNU AGPL v3.0",
     "rightsReserved": "All rights reserved"
+  },
+  "appSettings": {
+    "title": "Application Settings",
+    "subtitle": "Configure working days, interface color template, your organization's legal details, and view the software license.",
+    "tabs": {
+      "workingDays": "Working days",
+      "colors": "Color template",
+      "organization": "Organization information",
+      "license": "License"
+    },
+    "workingDays": {
+      "title": "Working days schedule",
+      "subtitle": "Check the working days in your week (Monday through Friday by default).",
+      "countBadge": "{{count}} working day(s) / week",
+      "worked": "Working",
+      "nonWorked": "Non-working",
+      "presets": "Quick presets",
+      "presetMonFri": "Mon – Fri (Standard)",
+      "presetMonSat": "Mon – Sat",
+      "presetAll": "7 days / week",
+      "calendarNote": "In Calendar view, unchecked days are visually grayed out and hatched. You can still schedule or drop tasks on them, but they are excluded from working-day counts.",
+      "days": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "colors": {
+      "title": "Interface color template",
+      "subtitle": "Pick from 6 harmonious color palettes automatically styled for both Light and Dark themes.",
+      "templates": {
+        "gray": {
+          "name": "Gray dominant (default)",
+          "desc": "Original balanced slate & indigo palette."
+        },
+        "violet": {
+          "name": "Violet dominant",
+          "desc": "Soft lavender surfaces with modern amethyst accents."
+        },
+        "orange": {
+          "name": "Orange dominant",
+          "desc": "Warm amber & copper tones, vibrant and readable."
+        },
+        "red": {
+          "name": "Red dominant",
+          "desc": "Subtle rose surfaces with crisp crimson highlights."
+        },
+        "blue": {
+          "name": "Blue dominant",
+          "desc": "Clean azure & cobalt enterprise palette."
+        },
+        "green": {
+          "name": "Green dominant",
+          "desc": "Fresh sage & emerald calming tones."
+        }
+      }
+    },
+    "organization": {
+      "title": "Organization information",
+      "subtitle": "Enter corporate and legal identification details when NexusPM is deployed in a company or organization.",
+      "readOnlyBadge": "Read-only (Admin required to edit)",
+      "companyName": "Company / Organization name",
+      "companyNamePlaceholder": "e.g. Acme Corp",
+      "legalForm": "Legal form",
+      "legalFormPlaceholder": "e.g. LLC, Inc., SAS, Non-profit...",
+      "siret": "Registration ID / SIRET",
+      "vatNumber": "VAT number",
+      "address": "Headquarters address",
+      "addressPlaceholder": "e.g. 12 Innovation Street",
+      "postalCode": "Postal code",
+      "city": "City",
+      "country": "Country",
+      "phone": "Phone",
+      "email": "Contact email",
+      "website": "Website",
+      "managerName": "Responsible / Executive name",
+      "managerNamePlaceholder": "e.g. Jane Doe",
+      "managerTitle": "Title / Role",
+      "managerTitlePlaceholder": "e.g. CEO / CIO",
+      "dpoContact": "Privacy / DPO contact",
+      "legalNotice": "Additional legal notices",
+      "legalNoticePlaceholder": "Share capital, registry details, internal privacy policy...",
+      "saved": "Information saved",
+      "summaryTitle": "Legal identity summary",
+      "summarySubtitle": "Consolidated preview of deployment details.",
+      "emptySummary": "No organization details have been filled in yet."
+    },
+    "license": {
+      "title": "Software License (GitHub)",
+      "subtitle": "Full official text of the GNU Affero General Public License v3.0 (repository LICENSE file).",
+      "copy": "Copy text",
+      "copied": "Copied!"
+    }
   }
 }

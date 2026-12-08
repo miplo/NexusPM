@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Flag, Plus } from "lucide-react";
 import { useMemo, useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectStatus, TaskSummary } from "@core/ipc/client";
+import { useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { Badge, Button } from "@shared/index";
 import { PRIORITY_COLORS } from "./filterUtils";
 
@@ -46,12 +47,14 @@ export function CalendarView({
   onCreateTaskOnDate,
 }: CalendarViewProps) {
   const { t, i18n } = useTranslation();
+  const workingDays = useAppSettingsStore((s) => s.workingDays);
   const [mode, setMode] = useState<CalendarMode>("month");
   const [cursor, setCursor] = useState(() => new Date());
   const [dragOverDate, setDragOverDate] = useState<string | null>(null);
   const [quickDate, setQuickDate] = useState<string | null>(null);
   const [quickTitle, setQuickTitle] = useState("");
 
+  const workingDaySet = useMemo(() => new Set(workingDays), [workingDays]);
   const todayIso = toIsoDate(new Date());
   const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
 
@@ -99,17 +102,31 @@ export function CalendarView({
       ? cursor.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" })
       : cursor.toLocaleDateString(locale, { month: "long", year: "numeric" });
 
-  const weekdayLabels = useMemo(() => {
+  const weekdayColumns = useMemo(() => {
     const monday = startOfWeekMonday(new Date());
-    return Array.from({ length: 7 }, (_, i) =>
-      addDays(monday, i).toLocaleDateString(locale, { weekday: "short" }),
-    );
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(monday, i);
+      return {
+        dayOfWeek: date.getDay(),
+        label: date.toLocaleDateString(locale, { weekday: "short" }),
+      };
+    });
   }, [locale]);
+
+  /** Nombre de jours ouvrés dans la période affichée (exclut les jours non travaillés/grisés). */
+  const periodWorkingDaysCount = useMemo(() => {
+    if (mode === "month") {
+      return days.filter(
+        (d) => d.getMonth() === cursor.getMonth() && workingDaySet.has(d.getDay()),
+      ).length;
+    }
+    return days.filter((d) => workingDaySet.has(d.getDay())).length;
+  }, [days, mode, cursor, workingDaySet]);
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-default bg-bg-elevated px-4 py-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => navigate(-1)} aria-label="Précédent">
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -120,6 +137,17 @@ export function CalendarView({
             <ChevronRight className="h-4 w-4" />
           </Button>
           <span className="ml-2 text-sm font-semibold capitalize">{headerTitle}</span>
+          {mode === "day" ? (
+            <Badge variant={periodWorkingDaysCount > 0 ? "brand" : "neutral"}>
+              {periodWorkingDaysCount > 0
+                ? t("calendar.workingDayBadge")
+                : t("calendar.nonWorkingDayBadge")}
+            </Badge>
+          ) : (
+            <Badge variant="brand">
+              {t("calendar.workingDaysCount", { count: periodWorkingDaysCount })}
+            </Badge>
+          )}
         </div>
 
         <div className="flex items-center gap-1 rounded-lg border border-border-default bg-bg-secondary p-0.5">
@@ -145,11 +173,17 @@ export function CalendarView({
       <div className="overflow-hidden rounded-xl border border-border-default bg-bg-elevated">
         {mode !== "day" ? (
           <div className="grid grid-cols-7 border-b border-border-default bg-bg-secondary/60 text-center text-[11px] font-semibold uppercase text-text-muted">
-            {weekdayLabels.map((lbl) => (
-              <div key={lbl} className="py-2">
-                {lbl}
-              </div>
-            ))}
+            {weekdayColumns.map((col) => {
+              const isWorked = workingDaySet.has(col.dayOfWeek);
+              return (
+                <div
+                  key={col.dayOfWeek}
+                  className={`py-2 ${isWorked ? "" : "bg-bg-subtle/60 italic opacity-65"}`}
+                >
+                  {col.label}
+                </div>
+              );
+            })}
           </div>
         ) : null}
 
@@ -158,6 +192,7 @@ export function CalendarView({
             const iso = toIsoDate(d);
             const inCurrentMonth = d.getMonth() === cursor.getMonth();
             const isToday = iso === todayIso;
+            const isWorkingDay = workingDaySet.has(d.getDay());
             const dayTasks = tasks.filter((x) => x.dueDate === iso);
 
             return (
@@ -170,18 +205,34 @@ export function CalendarView({
                 }}
                 onDragLeave={() => setDragOverDate((cur) => (cur === iso ? null : cur))}
                 onDrop={(e) => handleDropOnDate(e, iso)}
+                title={!isWorkingDay ? t("calendar.nonWorkingDayHint") : undefined}
                 className={`min-h-28 border-b border-r border-border-default p-2 transition-colors ${
-                  dragOverDate === iso ? "bg-brand-50/60 dark:bg-brand-50/20" : ""
-                } ${mode === "month" && !inCurrentMonth ? "bg-bg-secondary/30 opacity-65" : ""}`}
+                  dragOverDate === iso
+                    ? "bg-brand-50/60 dark:bg-brand-50/20"
+                    : !isWorkingDay
+                      ? "nexus-non-working-day"
+                      : ""
+                } ${mode === "month" && !inCurrentMonth ? "opacity-55" : ""}`}
               >
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span
-                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                      isToday ? "bg-brand-600 text-white" : "text-text-secondary"
-                    }`}
-                  >
-                    {d.getDate()}
-                  </span>
+                <div className="mb-1.5 flex items-center justify-between gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${
+                        isToday
+                          ? "bg-brand-600 text-white"
+                          : isWorkingDay
+                            ? "text-text-secondary"
+                            : "text-text-muted"
+                      }`}
+                    >
+                      {d.getDate()}
+                    </span>
+                    {!isWorkingDay ? (
+                      <span className="rounded bg-bg-elevated/80 px-1.5 py-0.5 text-[9px] font-medium text-text-muted">
+                        {t("calendar.nonWorkingShort")}
+                      </span>
+                    ) : null}
+                  </div>
                   {canWrite ? (
                     <button
                       type="button"

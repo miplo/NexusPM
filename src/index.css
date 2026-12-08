@@ -44,6 +44,162 @@
   color-scheme: dark;
 }
 
+/* =========================================================================
+ * Templates de couleurs harmonieux (Clair & Sombre)
+ * Par défaut (dominante grise) : variables :root / .dark ci-dessus.
+ * ========================================================================= */
+
+:root[data-color-template="violet"] {
+  --bg-primary: #faf8ff;
+  --bg-secondary: #f3effe;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #e7dffb;
+  --border-default: #e4dbf9;
+  --border-strong: #cfc0f5;
+  --brand-50: #f3e8ff;
+  --brand-100: #e9d5ff;
+  --brand-500: #8b5cf6;
+  --brand-600: #7c3aed;
+  --brand-700: #6d28d9;
+}
+
+.dark[data-color-template="violet"] {
+  --bg-primary: #0f0b1a;
+  --bg-secondary: #171128;
+  --bg-elevated: #1e1635;
+  --bg-subtle: #2a2048;
+  --border-default: #302454;
+  --border-strong: #433472;
+  --brand-50: #2a1852;
+  --brand-100: #3d2275;
+  --brand-500: #a78bfa;
+  --brand-600: #8b5cf6;
+  --brand-700: #7c3aed;
+}
+
+:root[data-color-template="orange"] {
+  --bg-primary: #fffaf5;
+  --bg-secondary: #fdf2e9;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f7e2d0;
+  --border-default: #f3dcc8;
+  --border-strong: #e5c3a6;
+  --brand-50: #fff7ed;
+  --brand-100: #ffedd5;
+  --brand-500: #f97316;
+  --brand-600: #ea580c;
+  --brand-700: #c2410c;
+}
+
+.dark[data-color-template="orange"] {
+  --bg-primary: #16100b;
+  --bg-secondary: #1f1710;
+  --bg-elevated: #291e15;
+  --bg-subtle: #38291d;
+  --border-default: #423022;
+  --border-strong: #59412f;
+  --brand-50: #3d1c0a;
+  --brand-100: #59280e;
+  --brand-500: #fb923c;
+  --brand-600: #f97316;
+  --brand-700: #ea580c;
+}
+
+:root[data-color-template="red"] {
+  --bg-primary: #fff8f8;
+  --bg-secondary: #fceeee;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #f7dada;
+  --border-default: #f3d2d2;
+  --border-strong: #e4b5b5;
+  --brand-50: #fef2f2;
+  --brand-100: #fee2e2;
+  --brand-500: #ef4444;
+  --brand-600: #dc2626;
+  --brand-700: #b91c1c;
+}
+
+.dark[data-color-template="red"] {
+  --bg-primary: #170d0f;
+  --bg-secondary: #211215;
+  --bg-elevated: #2b171b;
+  --bg-subtle: #3b2025;
+  --border-default: #47262d;
+  --border-strong: #61353e;
+  --brand-50: #451219;
+  --brand-100: #631923;
+  --brand-500: #f87171;
+  --brand-600: #ef4444;
+  --brand-700: #dc2626;
+}
+
+:root[data-color-template="blue"] {
+  --bg-primary: #f4f9ff;
+  --bg-secondary: #eaf2fe;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #d6e6fb;
+  --border-default: #d2e2f7;
+  --border-strong: #b4ceef;
+  --brand-50: #eff6ff;
+  --brand-100: #dbeafe;
+  --brand-500: #3b82f6;
+  --brand-600: #2563eb;
+  --brand-700: #1d4ed8;
+}
+
+.dark[data-color-template="blue"] {
+  --bg-primary: #09111f;
+  --bg-secondary: #0f1a2e;
+  --bg-elevated: #14233d;
+  --bg-subtle: #1d3154;
+  --border-default: #223961;
+  --border-strong: #314f82;
+  --brand-50: #14264a;
+  --brand-100: #1d3669;
+  --brand-500: #60a5fa;
+  --brand-600: #3b82f6;
+  --brand-700: #2563eb;
+}
+
+:root[data-color-template="green"] {
+  --bg-primary: #f4fbf7;
+  --bg-secondary: #e9f6ef;
+  --bg-elevated: #ffffff;
+  --bg-subtle: #d3ebdf;
+  --border-default: #cfe7da;
+  --border-strong: #afd6c2;
+  --brand-50: #ecfdf5;
+  --brand-100: #d1fae5;
+  --brand-500: #10b981;
+  --brand-600: #059669;
+  --brand-700: #047857;
+}
+
+.dark[data-color-template="green"] {
+  --bg-primary: #091611;
+  --bg-secondary: #0f211a;
+  --bg-elevated: #142c23;
+  --bg-subtle: #1d3d31;
+  --border-default: #234739;
+  --border-strong: #31614e;
+  --brand-50: #0d3326;
+  --brand-100: #144a38;
+  --brand-500: #34d399;
+  --brand-600: #10b981;
+  --brand-700: #059669;
+}
+
+.nexus-non-working-day {
+  background-color: color-mix(in srgb, var(--bg-subtle) 58%, transparent);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    color-mix(in srgb, var(--border-strong) 18%, transparent) 6px,
+    color-mix(in srgb, var(--border-strong) 18%, transparent) 12px
+  );
+}
+
 @theme inline {
   --color-bg-primary: var(--bg-primary);
   --color-bg-secondary: var(--bg-secondary);
