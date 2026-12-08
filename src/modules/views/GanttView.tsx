@@ -1,4 +1,7 @@
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -87,6 +90,7 @@ export function GanttView({
   const [depToId, setDepToId] = useState("");
   // Sous-tâches affichées par défaut ; `collapsedIds` mémorise celles repliées manuellement
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
+  const [titleSort, setTitleSort] = useState<"none" | "asc" | "desc">("none");
 
   const pxPerDay = PX_PER_DAY[zoom];
   const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
@@ -158,8 +162,16 @@ export function GanttView({
       rows.push({ task, depth, hasChildren, start, end });
     };
 
-    for (const parent of tasks) {
-      const children = subtasksByParent.get(parent.id) ?? [];
+    const sortTasks = (list: TaskSummary[]) => {
+      if (titleSort === "none") return list;
+      const mul = titleSort === "asc" ? 1 : -1;
+      return [...list].sort(
+        (a, b) => a.title.localeCompare(b.title, locale, { numeric: true, sensitivity: "base" }) * mul,
+      );
+    };
+
+    for (const parent of sortTasks(tasks)) {
+      const children = sortTasks(subtasksByParent.get(parent.id) ?? []);
       const hasChildren = children.length > 0;
       pushTask(parent, 0, hasChildren);
       if (hasChildren && !collapsedIds[parent.id]) {
@@ -170,7 +182,7 @@ export function GanttView({
     }
 
     return rows;
-  }, [tasks, subtasksByParent, collapsedIds, today]);
+  }, [tasks, subtasksByParent, collapsedIds, today, titleSort, locale]);
 
   const allVisibleForDeps = useMemo(() => {
     const pool = allTasks && allTasks.length > 0 ? allTasks : tasks;
@@ -370,7 +382,25 @@ export function GanttView({
               ) : (
                 <span className="inline-block w-5 shrink-0" />
               )}
-              <span>{t("gantt.taskLabel")}</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setTitleSort((prev) => (prev === "asc" ? "desc" : "asc"))
+                }
+                title={
+                  titleSort === "asc" ? t("gantt.sortDesc") : t("gantt.sortAsc")
+                }
+                className="inline-flex flex-1 items-center gap-1.5 text-left uppercase transition-colors hover:text-text-primary cursor-pointer"
+              >
+                <span>{t("gantt.taskLabel")}</span>
+                {titleSort === "asc" ? (
+                  <ArrowUp className="h-3.5 w-3.5 text-brand-500" />
+                ) : titleSort === "desc" ? (
+                  <ArrowDown className="h-3.5 w-3.5 text-brand-500" />
+                ) : (
+                  <ArrowUpDown className="h-3 w-3 opacity-60" />
+                )}
+              </button>
             </div>
             {scheduledRows.map(({ task, depth, hasChildren }) => {
               const isCollapsed = Boolean(collapsedIds[task.id]);

@@ -200,6 +200,27 @@
   );
 }
 
+/* Carte mentale : éviter le curseur main permanent sur tout le canevas */
+.react-flow__pane {
+  cursor: default !important;
+}
+
+.react-flow__pane.dragging {
+  cursor: grabbing !important;
+}
+
+.react-flow__node {
+  cursor: pointer !important;
+}
+
+.react-flow__handle {
+  width: 9px !important;
+  height: 9px !important;
+  background: var(--brand-600) !important;
+  border: 2px solid var(--bg-elevated) !important;
+  cursor: crosshair !important;
+}
+
 @theme inline {
   --color-bg-primary: var(--bg-primary);
   --color-bg-secondary: var(--bg-secondary);

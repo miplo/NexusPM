@@ -5,6 +5,7 @@ import {
   Flag,
   MapPin,
   Plus,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent, type MouseEvent } from "react";
@@ -39,6 +40,7 @@ const DEFAULT_SITES: PlanSite[] = [
 
 interface PersistedPlanState {
   customSites: PlanSite[];
+  hiddenSiteIds: string[];
   taskSiteMap: Record<string, string>; // taskId -> siteId
 }
 
@@ -49,15 +51,18 @@ function storageKey(projectId: string): string {
 function loadPlanState(projectId: string): PersistedPlanState {
   try {
     const raw = window.localStorage.getItem(storageKey(projectId));
-    if (!raw) return { customSites: [], taskSiteMap: {} };
+    if (!raw) return { customSites: [], hiddenSiteIds: [], taskSiteMap: {} };
     const parsed = JSON.parse(raw) as Partial<PersistedPlanState>;
     return {
       customSites: Array.isArray(parsed.customSites) ? parsed.customSites : [],
+      hiddenSiteIds: Array.isArray(parsed.hiddenSiteIds)
+        ? parsed.hiddenSiteIds.filter((id): id is string => typeof id === "string")
+        : [],
       taskSiteMap:
         parsed.taskSiteMap && typeof parsed.taskSiteMap === "object" ? parsed.taskSiteMap : {},
     };
   } catch {
-    return { customSites: [], taskSiteMap: {} };
+    return { customSites: [], hiddenSiteIds: [], taskSiteMap: {} };
   }
 }
 
@@ -111,8 +116,11 @@ export function PlanView({
   };
 
   const allSites = useMemo(
-    () => [...DEFAULT_SITES, ...planState.customSites],
-    [planState.customSites],
+    () => [
+      ...DEFAULT_SITES.filter((s) => !planState.hiddenSiteIds.includes(s.id)),
+      ...planState.customSites,
+    ],
+    [planState.customSites, planState.hiddenSiteIds],
   );
 
   const doneStatusIds = useMemo(
@@ -206,7 +214,7 @@ export function PlanView({
     setSelectedSiteId(newSite.id);
   };
 
-  const handleRemoveCustomSite = (site: PlanSite) => {
+  const handleRemoveSite = (site: PlanSite) => {
     requestDeleteConfirmation({
       itemLabel: site.name,
       entityType: t("confirmDelete.types.planSite"),
@@ -216,11 +224,23 @@ export function PlanView({
           if (sId === site.id) delete nextMap[tkId];
         }
         updatePlan({
-          customSites: planState.customSites.filter((s) => s.id !== site.id),
+          customSites: site.custom
+            ? planState.customSites.filter((s) => s.id !== site.id)
+            : planState.customSites,
+          hiddenSiteIds: site.custom
+            ? planState.hiddenSiteIds
+            : Array.from(new Set([...planState.hiddenSiteIds, site.id])),
           taskSiteMap: nextMap,
         });
         if (selectedSiteId === site.id) setSelectedSiteId(null);
       },
+    });
+  };
+
+  const handleRestoreDefaultSites = () => {
+    updatePlan({
+      ...planState,
+      hiddenSiteIds: [],
     });
   };
 
@@ -291,17 +311,29 @@ export function PlanView({
         </div>
 
         {subMode === "sites" && canWrite ? (
-          <Button
-            size="sm"
-            variant={placingSite ? "primary" : "secondary"}
-            onClick={() => {
-              setPlacingSite((v) => !v);
-              setDraftCoords(null);
-            }}
-            leftIcon={<Plus className="h-3.5 w-3.5" />}
-          >
-            {placingSite ? t("planView.cancelPlaceSite") : t("planView.addCustomSite")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {planState.hiddenSiteIds.length > 0 ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={handleRestoreDefaultSites}
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+              >
+                {t("planView.restoreDefaultSites")}
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant={placingSite ? "primary" : "secondary"}
+              onClick={() => {
+                setPlacingSite((v) => !v);
+                setDraftCoords(null);
+              }}
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              {placingSite ? t("planView.cancelPlaceSite") : t("planView.addCustomSite")}
+            </Button>
+          </div>
         ) : null}
       </div>
 
@@ -456,14 +488,16 @@ export function PlanView({
                   <CardTitle className="text-sm">
                     {selectedSite ? selectedSite.name : t("planView.selectSiteTitle")}
                   </CardTitle>
-                  {selectedSite?.custom && canWrite ? (
+                  {selectedSite && canWrite ? (
                     <Button
                       size="sm"
                       variant="ghost"
-                      aria-label={t("common.delete")}
-                      onClick={() => handleRemoveCustomSite(selectedSite)}
+                      aria-label={t("planView.removeSite")}
+                      title={t("planView.removeSite")}
+                      onClick={() => handleRemoveSite(selectedSite)}
+                      leftIcon={<Trash2 className="h-3.5 w-3.5 text-status-danger" />}
                     >
-                      <Trash2 className="h-3.5 w-3.5 text-status-danger" />
+                      {t("planView.removeSiteShort")}
                     </Button>
                   ) : null}
                 </div>

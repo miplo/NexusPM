@@ -8,7 +8,9 @@ param(
     [switch]$SkipTauriBuild
 )
 
-$ErrorActionPreference = "Stop"
+# Important sous Windows PowerShell 5.1 : ne pas mettre "Stop" autour des commandes
+# natives (cargo, tauri, makensis) qui écrivent leur progression normale sur stderr.
+$ErrorActionPreference = "Continue"
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Push-Location $RepoRoot
@@ -17,16 +19,18 @@ try {
     $pkg = Get-Content -Path (Join-Path $RepoRoot "package.json") -Raw | ConvertFrom-Json
     $Version = $pkg.version
     if (-not $Version) {
-        throw "Impossible de lire la version dans package.json."
+        Write-Error "Impossible de lire la version dans package.json."
+        exit 1
     }
 
     Write-Host "=== NexusPM v$Version — Packaging Windows (Setup + Update) ===" -ForegroundColor Cyan
 
     if (-not $SkipTauriBuild) {
         Write-Host "[1/2] Construction Tauri Release + installeur complet (-setup.exe)..." -ForegroundColor Yellow
-        npm run tauri:build
+        & npm run tauri:build
         if ($LASTEXITCODE -ne 0) {
-            throw "Echec de npm run tauri:build (code $LASTEXITCODE)."
+            Write-Error "Echec de npm run tauri:build (code $LASTEXITCODE)."
+            exit $LASTEXITCODE
         }
     }
 
@@ -38,24 +42,27 @@ try {
     $NsiScript  = Join-Path $RepoRoot "installer\nexuspm-updater.nsi"
 
     if (-not (Test-Path $BinaryPath)) {
-        throw "Binaire introuvable : $BinaryPath. Lancez d'abord npm run tauri:build."
+        Write-Error "Binaire introuvable : $BinaryPath. Lancez d'abord npm run tauri:build."
+        exit 1
     }
 
     if (-not (Test-Path $NsisDir)) {
         New-Item -ItemType Directory -Path $NsisDir -Force | Out-Null
     }
 
-    # Localiser makensis.exe (Tauri le télécharge automatiquement dans %LOCALAPPDATA%\tauri\NSIS)
+    # Localiser makensis.exe (priorité à NSIS complet, puis cache NSIS de Tauri)
+    $MakensisFromPath = Get-Command makensis -ErrorAction SilentlyContinue
     $MakensisCandidates = @(
-        (Get-Command makensis -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source),
-        "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe",
+        $(if ($MakensisFromPath) { $MakensisFromPath.Source } else { $null }),
         "C:\Program Files (x86)\NSIS\makensis.exe",
-        "C:\Program Files\NSIS\makensis.exe"
+        "C:\Program Files\NSIS\makensis.exe",
+        "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe"
     ) | Where-Object { $_ -and (Test-Path $_) }
 
     $Makensis = $MakensisCandidates | Select-Object -First 1
     if (-not $Makensis) {
-        throw "makensis.exe introuvable. Installez NSIS 3.x ou exécutez d'abord npm run tauri:build."
+        Write-Error "makensis.exe introuvable. Installez NSIS 3.x ou exécutez d'abord npm run tauri:build."
+        exit 1
     }
 
     Write-Host "[2/2] Compilation de l'assistant de mise à jour (-update.exe) avec $Makensis..." -ForegroundColor Yellow
@@ -68,7 +75,13 @@ try {
         $NsiScript
 
     if ($LASTEXITCODE -ne 0) {
-        throw "Echec de la compilation NSIS de l'updater (code $LASTEXITCODE)."
+        Write-Error "Echec de la compilation NSIS de l'updater (code $LASTEXITCODE)."
+        exit $LASTEXITCODE
+    }
+
+    if (-not (Test-Path $UpdateExe)) {
+        Write-Error "L'exécutable de mise à jour n'a pas été généré : $UpdateExe"
+        exit 1
     }
 
     Write-Host ""

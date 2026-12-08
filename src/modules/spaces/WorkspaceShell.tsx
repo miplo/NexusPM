@@ -54,7 +54,7 @@ export function WorkspaceShell() {
       <WorkspaceSidebar tree={tree} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="z-10 flex shrink-0 items-center justify-between gap-4 border-b border-border-default bg-bg-elevated/85 px-6 py-3 backdrop-blur-md">
+        <header className="z-30 flex shrink-0 items-center justify-between gap-4 border-b border-border-default bg-bg-elevated/85 px-6 py-3 backdrop-blur-md">
           <div>
             <h1 className="text-base font-bold tracking-tight">
               {t("workspace.welcome", { name: user.displayName })}

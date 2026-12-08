@@ -492,15 +492,60 @@ impl PostgresStore {
     ) -> AppResult<TaskSummary> {
         let mut client = self.lock_client()?;
         let now_str = Utc::now().to_rfc3339();
-        let updated = client
+        let meta = client
+            .query_opt(
+                "SELECT project_id, parent_task_id FROM tasks WHERE id = $1",
+                &[&task_id.to_string()],
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let Some(meta_row) = meta else {
+            return Err(AppError::NotFound("Tâche introuvable.".into()));
+        };
+        let project_id_str: String = meta_row.get(0);
+        let parent_id_opt: Option<String> = meta_row.get(1);
+
+        let rows = if let Some(ref pid) = parent_id_opt {
+            client
+                .query(
+                    "SELECT id FROM tasks
+                     WHERE project_id = $1 AND status_id = $2 AND parent_task_id = $3 AND id != $4
+                     ORDER BY position ASC, created_at ASC",
+                    &[&project_id_str, &status_id.to_string(), pid, &task_id.to_string()],
+                )
+                .map_err(|e| AppError::Storage(e.to_string()))?
+        } else {
+            client
+                .query(
+                    "SELECT id FROM tasks
+                     WHERE project_id = $1 AND status_id = $2 AND parent_task_id IS NULL AND id != $3
+                     ORDER BY position ASC, created_at ASC",
+                    &[&project_id_str, &status_id.to_string(), &task_id.to_string()],
+                )
+                .map_err(|e| AppError::Storage(e.to_string()))?
+        };
+
+        let mut sibling_ids: Vec<String> = rows.into_iter().map(|r| r.get::<_, String>(0)).collect();
+        let insert_idx = (position.max(0) as usize).min(sibling_ids.len());
+        sibling_ids.insert(insert_idx, task_id.to_string());
+
+        client
             .execute(
-                "UPDATE tasks SET status_id = $1, position = $2, updated_at = $3 WHERE id = $4",
-                &[&status_id.to_string(), &position, &now_str, &task_id.to_string()],
+                "UPDATE tasks SET status_id = $1, updated_at = $2 WHERE id = $3",
+                &[&status_id.to_string(), &now_str, &task_id.to_string()],
             )
             .map_err(|e| AppError::Storage(format!("Déplacement tâche PG échoué : {e}")))?;
-        if updated == 0 {
-            return Err(AppError::NotFound("Tâche introuvable.".into()));
+
+        for (idx, id_str) in sibling_ids.iter().enumerate() {
+            let pos = idx as i64;
+            client
+                .execute(
+                    "UPDATE tasks SET position = $1 WHERE id = $2",
+                    &[&pos, id_str],
+                )
+                .map_err(|e| AppError::Storage(format!("Réordonnancement tâche PG échoué : {e}")))?;
         }
+
         let summary = fetch_task_summary(&mut client, task_id)?
             .ok_or_else(|| AppError::NotFound("Tâche introuvable.".into()))?;
         let payload = json!({

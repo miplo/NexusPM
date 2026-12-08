@@ -179,6 +179,7 @@ pub fn run() {
             commands::launcher::test_online_connection,
             commands::launcher::connect_online_mode,
             commands::launcher::disconnect_workspace,
+            commands::launcher::migrate_local_to_postgres,
             commands::auth::setup_first_admin,
             commands::auth::login,
             commands::auth::logout,

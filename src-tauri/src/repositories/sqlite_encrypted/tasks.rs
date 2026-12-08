@@ -540,15 +540,74 @@ impl SqliteEncryptedStore {
     ) -> AppResult<TaskSummary> {
         let conn = self.lock_conn()?;
         let now_str = Utc::now().to_rfc3339();
-        let updated = conn
-            .execute(
-                "UPDATE tasks SET status_id = ?1, position = ?2, updated_at = ?3 WHERE id = ?4",
-                params![status_id.to_string(), position, now_str, task_id.to_string()],
+        let meta: Option<(String, Option<String>)> = conn
+            .query_row(
+                "SELECT project_id, parent_task_id FROM tasks WHERE id = ?1",
+                [task_id.to_string()],
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
-            .map_err(|e| AppError::Storage(format!("Déplacement tâche échoué : {e}")))?;
-        if updated == 0 {
+            .optional()
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let Some((project_id_str, parent_id_opt)) = meta else {
             return Err(AppError::NotFound("Tâche introuvable.".into()));
+        };
+
+        // Récupérer les tâches sœurs dans la colonne cible (hors tâche déplacée)
+        let mut sibling_ids: Vec<String> = Vec::new();
+        if let Some(ref pid) = parent_id_opt {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id FROM tasks
+                     WHERE project_id = ?1 AND status_id = ?2 AND parent_task_id = ?3 AND id != ?4
+                     ORDER BY position ASC, created_at ASC",
+                )
+                .map_err(|e| AppError::Storage(e.to_string()))?;
+            let rows = stmt
+                .query_map(
+                    params![project_id_str, status_id.to_string(), pid, task_id.to_string()],
+                    |r| r.get::<_, String>(0),
+                )
+                .map_err(|e| AppError::Storage(e.to_string()))?;
+            for r in rows {
+                sibling_ids.push(r.map_err(|e| AppError::Storage(e.to_string()))?);
+            }
+        } else {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT id FROM tasks
+                     WHERE project_id = ?1 AND status_id = ?2 AND parent_task_id IS NULL AND id != ?3
+                     ORDER BY position ASC, created_at ASC",
+                )
+                .map_err(|e| AppError::Storage(e.to_string()))?;
+            let rows = stmt
+                .query_map(
+                    params![project_id_str, status_id.to_string(), task_id.to_string()],
+                    |r| r.get::<_, String>(0),
+                )
+                .map_err(|e| AppError::Storage(e.to_string()))?;
+            for r in rows {
+                sibling_ids.push(r.map_err(|e| AppError::Storage(e.to_string()))?);
+            }
         }
+
+        let insert_idx = (position.max(0) as usize).min(sibling_ids.len());
+        sibling_ids.insert(insert_idx, task_id.to_string());
+
+        conn.execute(
+            "UPDATE tasks SET status_id = ?1, updated_at = ?2 WHERE id = ?3",
+            params![status_id.to_string(), now_str, task_id.to_string()],
+        )
+        .map_err(|e| AppError::Storage(format!("Déplacement tâche échoué : {e}")))?;
+
+        for (idx, id_str) in sibling_ids.iter().enumerate() {
+            conn.execute(
+                "UPDATE tasks SET position = ?1 WHERE id = ?2",
+                params![idx as i64, id_str],
+            )
+            .map_err(|e| AppError::Storage(format!("Réordonnancement tâche échoué : {e}")))?;
+        }
+
         let summary = fetch_task_summary(&conn, task_id)?
             .ok_or_else(|| AppError::NotFound("Tâche introuvable.".into()))?;
         self.persist_locked(&conn)?;
