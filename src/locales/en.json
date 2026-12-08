@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v1.0.1 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.0.2 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Cancel",
@@ -540,7 +540,7 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v1.0.1)",
+      "recentTitle": "Latest updates (v1.0.2)",
       "recent1": "Rich text editor, subtask completion checkboxes & automatic parent date inheritance, plus a Collapse all / Expand all toggle in Gantt view.",
       "recent2": "Reliable native Windows exports (CSV, Excel .xlsx, PDF, JSON with Show in folder), full editable user profiles, centralized Admin RBAC, and 24 colors.",
       "recent3": "Clarified time tracking exploited in Workload, 3 project dates, (?) help popovers, ‹ / › + Esc navigation, GNU AGPL v3.0 license, and dual Windows installers (Setup + Update).",
