@@ -62,6 +62,7 @@ export function ListView({
   const [quickTitle, setQuickTitle] = useState("");
   const [quickStatusId, setQuickStatusId] = useState(statuses[0]?.id ?? "");
   const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const visibleCustomFields = customFields.slice(0, 3);
   const doneStatusIds = useMemo(
@@ -87,6 +88,10 @@ export function ListView({
 
   const toggleExpand = (taskId: string) => {
     setExpandedParents((prev) => ({ ...prev, [taskId]: !prev[taskId] }));
+  };
+
+  const toggleGroup = (groupKey: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
   };
 
   const groups: { key: string; label: string; color: string; statusId?: string; items: TaskSummary[] }[] =
@@ -153,13 +158,37 @@ export function ListView({
         </form>
       ) : null}
 
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const isGroupCollapsed = Boolean(collapsedGroups[group.key]);
+        return (
         <div
           key={group.key}
           className="overflow-hidden rounded-xl border border-border-default bg-bg-elevated"
         >
-          <div className="flex items-center justify-between border-b border-border-default bg-bg-secondary/60 px-4 py-2.5">
-            <div className="flex items-center gap-2">
+          <div
+            className={`flex items-center justify-between bg-bg-secondary/60 px-4 py-2.5 ${
+              isGroupCollapsed ? "" : "border-b border-border-default"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => toggleGroup(group.key)}
+              aria-expanded={!isGroupCollapsed}
+              aria-label={
+                isGroupCollapsed
+                  ? `${t("list.expandGroup")} ${group.label}`
+                  : `${t("list.collapseGroup")} ${group.label}`
+              }
+              title={isGroupCollapsed ? t("list.expandGroup") : t("list.collapseGroup")}
+              className="flex items-center gap-2 text-left transition-colors hover:text-brand-600 cursor-pointer"
+            >
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded text-text-muted hover:bg-bg-elevated hover:text-text-primary">
+                {isGroupCollapsed ? (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </span>
               <span
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: group.color }}
@@ -168,10 +197,10 @@ export function ListView({
                 {group.label}
               </span>
               <Badge variant="neutral">{group.items.length}</Badge>
-            </div>
+            </button>
           </div>
 
-          {group.items.length === 0 ? (
+          {isGroupCollapsed ? null : group.items.length === 0 ? (
             <div className="px-4 py-3 text-xs text-text-muted">{t("common.empty")}</div>
           ) : (
             <div className="overflow-x-auto">
@@ -488,7 +517,8 @@ export function ListView({
             </div>
           )}
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

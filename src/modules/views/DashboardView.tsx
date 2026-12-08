@@ -1,5 +1,14 @@
-import { AlertTriangle, CheckCircle2, Clock, Flag } from "lucide-react";
-import { useMemo } from "react";
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Clock,
+  Flag,
+  Flame,
+  LayoutGrid,
+  SlidersHorizontal,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Area,
@@ -17,23 +26,62 @@ import {
   YAxis,
 } from "recharts";
 import type { ProjectStatus, TaskPriority, TaskSummary, UserProfile } from "@core/ipc/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@shared/index";
+import { useSessionStore } from "@core/session/useSessionStore";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@shared/index";
 import { PRIORITY_COLORS } from "./filterUtils";
+import { ProjectDashboardCustomizePanel } from "./ProjectDashboardCustomizePanel";
+import {
+  loadProjectDashboardLayout,
+  resetProjectDashboardLayout,
+  saveProjectDashboardLayout,
+  type ProjectWidgetLayoutItem,
+} from "./projectDashboardWidgetsConfig";
 
 interface DashboardViewProps {
+  projectId: string;
   tasks: TaskSummary[];
   allTasks?: TaskSummary[];
   statuses: ProjectStatus[];
   users: UserProfile[];
+  onSelectTask?: (taskId: string) => void;
 }
 
-export function DashboardView({ tasks, allTasks, statuses, users }: DashboardViewProps) {
+export function DashboardView({
+  projectId,
+  tasks,
+  allTasks,
+  statuses,
+  users,
+  onSelectTask,
+}: DashboardViewProps) {
   const { t } = useTranslation();
+  const userId = useSessionStore((s) => s.status?.currentUser?.id ?? "anonymous");
+
+  const [customizing, setCustomizing] = useState(false);
+  const [layout, setLayout] = useState<ProjectWidgetLayoutItem[]>(() =>
+    loadProjectDashboardLayout(userId, projectId),
+  );
+
+  // Recharger le layout spécifique lorsqu'on change de projet ou d'utilisateur
+  useEffect(() => {
+    setLayout(loadProjectDashboardLayout(userId, projectId));
+    setCustomizing(false);
+  }, [userId, projectId]);
+
+  const updateLayout = (next: ProjectWidgetLayoutItem[]) => {
+    setLayout(next);
+    saveProjectDashboardLayout(userId, projectId, next);
+  };
+
+  const handleResetLayout = () => {
+    setLayout(resetProjectDashboardLayout(userId, projectId));
+  };
 
   const stats = useMemo(() => {
     const timePool = allTasks && allTasks.length > 0 ? allTasks : tasks;
     const doneStatusIds = new Set(statuses.filter((s) => s.category === "done").map((s) => s.id));
     const todayIso = new Date().toISOString().slice(0, 10);
+    const in14Days = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
 
     const total = tasks.length;
     const completed = tasks.filter((tItem) => doneStatusIds.has(tItem.statusId)).length;
@@ -97,7 +145,35 @@ export function DashboardView({ tasks, allTasks, statuses, users }: DashboardVie
       };
     });
 
+    const upcomingDeadlines = timePool
+      .filter(
+        (tk) =>
+          tk.dueDate &&
+          !doneStatusIds.has(tk.statusId) &&
+          tk.dueDate <= in14Days,
+      )
+      .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))
+      .slice(0, 8);
+
+    const priorityTasks = timePool
+      .filter(
+        (tk) =>
+          !doneStatusIds.has(tk.statusId) &&
+          (tk.priority === "urgent" || tk.priority === "high"),
+      )
+      .sort((a, b) => {
+        if (a.priority === b.priority) return (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999");
+        return a.priority === "urgent" ? -1 : 1;
+      })
+      .slice(0, 8);
+
+    const milestoneTasks = timePool
+      .filter((tk) => tk.isMilestone)
+      .sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+
     return {
+      todayIso,
+      doneStatusIds,
       total,
       completed,
       progressPct,
@@ -109,11 +185,281 @@ export function DashboardView({ tasks, allTasks, statuses, users }: DashboardVie
       byPriority,
       workload,
       burndown,
+      upcomingDeadlines,
+      priorityTasks,
+      milestoneTasks,
     };
   }, [tasks, allTasks, statuses, users, t]);
 
+  const renderWidget = (item: ProjectWidgetLayoutItem) => {
+    const spanClass = item.span === "full" ? "lg:col-span-2" : "";
+
+    switch (item.id) {
+      case "by_status":
+        return (
+          <Card key={item.id} className={spanClass}>
+            <CardHeader>
+              <CardTitle className="text-sm">{t("dashboard.byStatus")}</CardTitle>
+            </CardHeader>
+            <CardContent className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats.byStatus}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                    {stats.byStatus.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        );
+
+      case "by_priority":
+        return (
+          <Card key={item.id} className={spanClass}>
+            <CardHeader>
+              <CardTitle className="text-sm">{t("dashboard.byPriority")}</CardTitle>
+            </CardHeader>
+            <CardContent className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={stats.byPriority.filter((p) => p.count > 0)}
+                    dataKey="count"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={45}
+                    outerRadius={80}
+                    paddingAngle={3}
+                  >
+                    {stats.byPriority
+                      .filter((p) => p.count > 0)
+                      .map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        );
+
+      case "workload_by_assignee":
+        return (
+          <Card key={item.id} className={spanClass}>
+            <CardHeader>
+              <CardTitle className="text-sm">{t("dashboard.workloadByAssignee")}</CardTitle>
+            </CardHeader>
+            <CardContent className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stats.workload}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Bar
+                    dataKey="estimated"
+                    name={t("dashboard.estimatedHours")}
+                    fill="#6366F1"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="tracked"
+                    name={t("dashboard.trackedHours")}
+                    fill="#10B981"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        );
+
+      case "burndown":
+        return (
+          <Card key={item.id} className={spanClass}>
+            <CardHeader>
+              <CardTitle className="text-sm">{t("dashboard.burndown")}</CardTitle>
+            </CardHeader>
+            <CardContent className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={stats.burndown}>
+                  <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend />
+                  <Area
+                    type="monotone"
+                    dataKey="planned"
+                    name={t("dashboard.planned")}
+                    stroke="#6366F1"
+                    fill="#6366F1"
+                    fillOpacity={0.18}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="completed"
+                    name={t("dashboard.completed")}
+                    stroke="#10B981"
+                    fill="#10B981"
+                    fillOpacity={0.25}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        );
+
+      case "upcoming_deadlines":
+        return (
+          <Card key={item.id} className={spanClass}>
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <CalendarClock className="h-4 w-4 text-amber-500" />
+                {t("dashboard.widgets.upcoming_deadlines.title")}
+              </CardTitle>
+              <Badge variant="neutral">{stats.upcomingDeadlines.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {stats.upcomingDeadlines.length === 0 ? (
+                <p className="py-6 text-center text-xs text-text-muted">
+                  {t("home.widgets.upcoming_deadlines.empty")}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1.5">
+                  {stats.upcomingDeadlines.map((tk) => {
+                    const isLate = Boolean(tk.dueDate && tk.dueDate < stats.todayIso);
+                    return (
+                      <li key={tk.id}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectTask?.(tk.id)}
+                          className="flex w-full items-center justify-between gap-2 rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-left text-xs transition-colors hover:border-brand-500/40 cursor-pointer"
+                        >
+                          <span className="truncate font-medium text-text-primary">{tk.title}</span>
+                          <Badge variant={isLate ? "danger" : "warning"} className="shrink-0 font-mono text-[10px]">
+                            {tk.dueDate}
+                          </Badge>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        );
+
+      case "priority_tasks":
+        return (
+          <Card key={item.id} className={spanClass}>
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Flame className="h-4 w-4 text-rose-500" />
+                {t("dashboard.widgets.priority_tasks.title")}
+              </CardTitle>
+              <Badge variant="neutral">{stats.priorityTasks.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {stats.priorityTasks.length === 0 ? (
+                <p className="py-6 text-center text-xs text-text-muted">
+                  {t("home.widgets.my_priority_tasks.empty")}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1.5">
+                  {stats.priorityTasks.map((tk) => (
+                    <li key={tk.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectTask?.(tk.id)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-left text-xs transition-colors hover:border-brand-500/40 cursor-pointer"
+                      >
+                        <span className="truncate font-medium text-text-primary">{tk.title}</span>
+                        <span
+                          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold text-white"
+                          style={{ backgroundColor: PRIORITY_COLORS[tk.priority] }}
+                        >
+                          {t(`tasks.priorities.${tk.priority}`)}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        );
+
+      case "milestones_list":
+        return (
+          <Card key={item.id} className={spanClass}>
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Flag className="h-4 w-4 text-amber-500" />
+                {t("dashboard.widgets.milestones_list.title")}
+              </CardTitle>
+              <Badge variant="neutral">{stats.milestoneTasks.length}</Badge>
+            </CardHeader>
+            <CardContent>
+              {stats.milestoneTasks.length === 0 ? (
+                <p className="py-6 text-center text-xs text-text-muted">
+                  {t("dashboard.widgets.milestones_list.empty")}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1.5">
+                  {stats.milestoneTasks.map((tk) => {
+                    const done = stats.doneStatusIds.has(tk.statusId);
+                    return (
+                      <li key={tk.id}>
+                        <button
+                          type="button"
+                          onClick={() => onSelectTask?.(tk.id)}
+                          className="flex w-full items-center justify-between gap-2 rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-left text-xs transition-colors hover:border-brand-500/40 cursor-pointer"
+                        >
+                          <span
+                            className={`truncate font-medium ${
+                              done ? "line-through text-text-muted" : "text-text-primary"
+                            }`}
+                          >
+                            {tk.title}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {tk.dueDate ? (
+                              <span className="font-mono text-[10px] text-text-muted">
+                                {tk.dueDate}
+                              </span>
+                            ) : null}
+                            <Badge variant={done ? "success" : "brand"} className="text-[10px]">
+                              {done
+                                ? t("projects.statuses.categories.done")
+                                : t("projects.statuses.categories.in_progress")}
+                            </Badge>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        );
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5">
+      {/* 4 blocs KPI fixes : Avancement, En retard, Passé / Estimé, Jalons */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="flex items-center gap-3 p-4">
@@ -174,120 +520,58 @@ export function DashboardView({ tasks, allTasks, statuses, users }: DashboardVie
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">{t("dashboard.byStatus")}</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.byStatus}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                  {stats.byStatus.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
+      {customizing ? (
+        <ProjectDashboardCustomizePanel
+          items={layout}
+          onChange={updateLayout}
+          onReset={handleResetLayout}
+          onBack={() => setCustomizing(false)}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-text-primary">
+                {t("dashboard.customSectionTitle")}
+              </h2>
+              <p className="text-xs text-text-muted">{t("dashboard.customSectionSubtitle")}</p>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setCustomizing(true)}
+              leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+            >
+              {t("dashboard.customizeButton")}
+            </Button>
+          </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">{t("dashboard.byPriority")}</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={stats.byPriority.filter((p) => p.count > 0)}
-                  dataKey="count"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={80}
-                  paddingAngle={3}
-                >
-                  {stats.byPriority
-                    .filter((p) => p.count > 0)
-                    .map((entry) => (
-                      <Cell key={entry.name} fill={entry.color} />
-                    ))}
-                </Pie>
-                <Tooltip />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">{t("dashboard.workloadByAssignee")}</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={stats.workload}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Bar
-                  dataKey="estimated"
-                  name={t("dashboard.estimatedHours")}
-                  fill="#6366F1"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="tracked"
-                  name={t("dashboard.trackedHours")}
-                  fill="#10B981"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">{t("dashboard.burndown")}</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={stats.burndown}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Area
-                  type="monotone"
-                  dataKey="planned"
-                  name={t("dashboard.planned")}
-                  stroke="#6366F1"
-                  fill="#6366F1"
-                  fillOpacity={0.18}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="completed"
-                  name={t("dashboard.completed")}
-                  stroke="#10B981"
-                  fill="#10B981"
-                  fillOpacity={0.25}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
+          {layout.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-default bg-bg-elevated p-8 text-center">
+              <LayoutGrid className="h-8 w-8 text-text-muted" />
+              <div>
+                <p className="text-sm font-semibold text-text-primary">
+                  {t("home.emptyWidgetsTitle")}
+                </p>
+                <p className="mt-1 text-xs text-text-muted">
+                  {t("dashboard.emptyWidgetsDesc")}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => setCustomizing(true)}
+                leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+              >
+                {t("dashboard.customizeButton")}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid gap-5 lg:grid-cols-2">
+              {layout.map((item) => renderWidget(item))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

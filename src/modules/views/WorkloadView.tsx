@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  CornerDownRight,
   Pencil,
   Trash2,
   Users,
@@ -78,7 +79,14 @@ export function WorkloadView({
   const [editNote, setEditNote] = useState("");
 
   const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
-  const effectiveTasks = allTasks && allTasks.length > 0 ? allTasks : tasks;
+  const effectiveTasks = useMemo(
+    () => (allTasks && allTasks.length > 0 ? allTasks : tasks),
+    [allTasks, tasks],
+  );
+  const taskById = useMemo(
+    () => new Map(effectiveTasks.map((tk) => [tk.id, tk])),
+    [effectiveTasks],
+  );
 
   const timeEntriesQuery = useQuery({
     queryKey: ["project", projectId, "timeEntries"],
@@ -139,6 +147,50 @@ export function WorkloadView({
       const refDate = tk.dueDate ?? tk.startDate ?? toIso(new Date());
       return refDate >= startIso && refDate <= endIso;
     });
+  };
+
+  /**
+   * Regroupe les tâches d'une cellule par tâche parente afin de visualiser clairement
+   * de quelle tâche parente dépend chaque sous-tâche.
+   */
+  const groupCellTasksHierarchically = (cellTasks: TaskSummary[]) => {
+    const parentGroups: {
+      parent: TaskSummary | null;
+      parentInCell: boolean;
+      subtasks: TaskSummary[];
+    }[] = [];
+    const groupByParentId = new Map<
+      string,
+      { parent: TaskSummary | null; parentInCell: boolean; subtasks: TaskSummary[] }
+    >();
+
+    // 1. Ajouter d'abord les tâches racines présentes dans la cellule
+    const rootItems = cellTasks
+      .filter((tk) => !tk.parentTaskId)
+      .sort((a, b) => a.position - b.position);
+    for (const root of rootItems) {
+      const grp = { parent: root, parentInCell: true, subtasks: [] as TaskSummary[] };
+      groupByParentId.set(root.id, grp);
+      parentGroups.push(grp);
+    }
+
+    // 2. Rattacher chaque sous-tâche de la cellule à sa tâche parente
+    const subItems = cellTasks
+      .filter((tk) => Boolean(tk.parentTaskId))
+      .sort((a, b) => a.position - b.position);
+    for (const sub of subItems) {
+      const pid = sub.parentTaskId!;
+      let grp = groupByParentId.get(pid);
+      if (!grp) {
+        const parentObj = taskById.get(pid) ?? null;
+        grp = { parent: parentObj, parentInCell: false, subtasks: [] };
+        groupByParentId.set(pid, grp);
+        parentGroups.push(grp);
+      }
+      grp.subtasks.push(sub);
+    }
+
+    return parentGroups;
   };
 
   // Consolidation du suivi de temps par collaborateur
@@ -400,19 +452,61 @@ export function WorkloadView({
                           </div>
 
                           {cellTasks.length > 0 ? (
-                            <div className="mt-2 flex flex-col gap-1">
-                              {cellTasks.map((tk) => (
-                                <button
-                                  key={tk.id}
-                                  type="button"
-                                  onClick={() => onSelectTask(tk.id)}
-                                  className="flex items-center justify-between gap-2 rounded bg-bg-elevated px-2 py-1 text-left text-[11px] hover:text-brand-600 cursor-pointer"
+                            <div className="mt-2 flex flex-col gap-1.5">
+                              {groupCellTasksHierarchically(cellTasks).map((grp, gIdx) => (
+                                <div
+                                  key={grp.parent?.id ?? `orphan-${gIdx}`}
+                                  className="flex flex-col gap-1"
                                 >
-                                  <span className="truncate">{tk.title}</span>
-                                  <span className="shrink-0 font-mono text-[10px] text-text-muted">
-                                    {Math.round(((tk.estimatedMinutes ?? 60) / 60) * 10) / 10}h
-                                  </span>
-                                </button>
+                                  {grp.parent ? (
+                                    grp.parentInCell ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectTask(grp.parent!.id)}
+                                        className="flex items-center justify-between gap-2 rounded bg-bg-elevated px-2 py-1 text-left text-[11px] font-medium text-text-primary hover:text-brand-600 cursor-pointer"
+                                      >
+                                        <span className="truncate">{grp.parent.title}</span>
+                                        <span className="shrink-0 font-mono text-[10px] text-text-muted">
+                                          {Math.round(((grp.parent.estimatedMinutes ?? 60) / 60) * 10) /
+                                            10}
+                                          h
+                                        </span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectTask(grp.parent!.id)}
+                                        title={grp.parent.title}
+                                        className="flex items-center gap-1 rounded px-1.5 py-0.5 text-left text-[10px] font-semibold text-text-muted hover:text-brand-600 cursor-pointer"
+                                      >
+                                        <span className="truncate">{grp.parent.title}</span>
+                                      </button>
+                                    )
+                                  ) : null}
+
+                                  {grp.subtasks.length > 0 ? (
+                                    <div className="ml-2.5 flex flex-col gap-1 border-l-2 border-brand-500/35 pl-2">
+                                      {grp.subtasks.map((sub) => (
+                                        <button
+                                          key={sub.id}
+                                          type="button"
+                                          onClick={() => onSelectTask(sub.id)}
+                                          className="flex items-center justify-between gap-2 rounded bg-bg-elevated/80 px-2 py-1 text-left text-[11px] text-text-secondary hover:text-brand-600 cursor-pointer"
+                                        >
+                                          <span className="flex min-w-0 items-center gap-1">
+                                            <CornerDownRight className="h-3 w-3 shrink-0 text-brand-500/70" />
+                                            <span className="truncate">{sub.title}</span>
+                                          </span>
+                                          <span className="shrink-0 font-mono text-[10px] text-text-muted">
+                                            {Math.round(((sub.estimatedMinutes ?? 60) / 60) * 10) /
+                                              10}
+                                            h
+                                          </span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </div>
                               ))}
                             </div>
                           ) : null}
@@ -543,16 +637,40 @@ export function WorkloadView({
                         Boolean(entry.endedAt) &&
                         (canManage || (currentUser && entry.userId === currentUser.id));
                       const isEditing = editingEntryId === entry.id;
+                      const entryTask = taskById.get(entry.taskId);
+                      const parentTask = entryTask?.parentTaskId
+                        ? taskById.get(entryTask.parentTaskId)
+                        : null;
                       return (
                         <tr key={entry.id} className="hover:bg-bg-secondary/30">
                           <td className="px-4 py-2.5 font-medium">
-                            <button
-                              type="button"
-                              onClick={() => onSelectTask(entry.taskId)}
-                              className="text-left text-text-primary hover:text-brand-600 cursor-pointer"
-                            >
-                              {entry.taskTitle}
-                            </button>
+                            {parentTask ? (
+                              <div className="flex flex-col gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectTask(parentTask.id)}
+                                  className="text-left text-[10px] font-semibold text-text-muted hover:text-brand-600 cursor-pointer"
+                                >
+                                  {parentTask.title}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectTask(entry.taskId)}
+                                  className="inline-flex items-center gap-1 pl-2 text-left text-text-primary hover:text-brand-600 cursor-pointer"
+                                >
+                                  <CornerDownRight className="h-3 w-3 shrink-0 text-brand-500/70" />
+                                  <span>{entry.taskTitle}</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onSelectTask(entry.taskId)}
+                                className="text-left text-text-primary hover:text-brand-600 cursor-pointer"
+                              >
+                                {entry.taskTitle}
+                              </button>
+                            )}
                           </td>
                           <td className="px-3 py-2.5 text-text-secondary">{entry.userName}</td>
                           <td className="px-3 py-2.5 text-text-muted">

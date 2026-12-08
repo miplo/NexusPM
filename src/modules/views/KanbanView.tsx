@@ -10,47 +10,75 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   CheckSquare,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Flag,
   GripVertical,
+  ListTree,
   MessageSquare,
   Paperclip,
   Plus,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { ProjectStatus, TaskSummary, UserProfile } from "@core/ipc/client";
+import type { ProjectStatus, TaskPriority, TaskSummary, UserProfile } from "@core/ipc/client";
 import { Badge, Button, Input } from "@shared/index";
 import { formatDuration, PRIORITY_COLORS } from "./filterUtils";
 
 interface KanbanViewProps {
   tasks: TaskSummary[];
+  allTasks?: TaskSummary[];
   statuses: ProjectStatus[];
   users: UserProfile[];
   canWrite: boolean;
   onSelectTask: (taskId: string) => void;
   onQuickCreate: (title: string, statusId: string) => void;
   onMoveTask: (taskId: string, targetStatusId: string, position: number) => void;
+  onInlineUpdate?: (
+    task: TaskSummary,
+    patch: Partial<{
+      statusId: string;
+      priority: TaskPriority;
+      assigneeId: string | null;
+      dueDate: string | null;
+    }>,
+  ) => void;
 }
 
 function KanbanCard({
   task,
+  subtasks,
+  doneStatusIds,
+  doneStatusId,
+  todoStatusId,
   users,
   canWrite,
   onSelect,
+  onSelectSubtask,
+  onToggleSubtaskDone,
 }: {
   task: TaskSummary;
+  subtasks: TaskSummary[];
+  doneStatusIds: Set<string>;
+  doneStatusId?: string;
+  todoStatusId?: string;
   users: UserProfile[];
   canWrite: boolean;
   onSelect: () => void;
+  onSelectSubtask: (taskId: string) => void;
+  onToggleSubtaskDone?: (subtask: TaskSummary, targetStatusId: string) => void;
 }) {
   const { t } = useTranslation();
+  const [subtasksExpanded, setSubtasksExpanded] = useState(false);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
     disabled: !canWrite,
   });
 
   const assignee = users.find((u) => u.id === task.assigneeId);
+  const hasSubtasks = subtasks.length > 0;
+  const doneSubCount = subtasks.filter((s) => doneStatusIds.has(s.statusId)).length;
 
   return (
     <div
@@ -118,6 +146,29 @@ function KanbanCard({
 
       <div className="mt-3 flex items-center justify-between border-t border-border-default pt-2 text-[11px] text-text-muted">
         <div className="flex items-center gap-2.5">
+          {hasSubtasks ? (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setSubtasksExpanded((v) => !v)}
+              aria-expanded={subtasksExpanded}
+              aria-label={
+                subtasksExpanded ? t("tasks.collapseSubtasks") : t("tasks.expandSubtasks")
+              }
+              title={subtasksExpanded ? t("tasks.collapseSubtasks") : t("tasks.expandSubtasks")}
+              className="inline-flex items-center gap-1 rounded bg-bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-text-secondary transition-colors hover:bg-brand-50 hover:text-brand-600 cursor-pointer"
+            >
+              {subtasksExpanded ? (
+                <ChevronDown className="h-3 w-3" />
+              ) : (
+                <ChevronRight className="h-3 w-3" />
+              )}
+              <ListTree className="h-3 w-3" />
+              <span>
+                {doneSubCount}/{subtasks.length}
+              </span>
+            </button>
+          ) : null}
           {task.checklistTotal > 0 ? (
             <span className="inline-flex items-center gap-1">
               <CheckSquare className="h-3 w-3" />
@@ -153,6 +204,45 @@ function KanbanCard({
           </span>
         ) : null}
       </div>
+
+      {hasSubtasks && subtasksExpanded ? (
+        <div className="mt-2.5 flex flex-col gap-1 border-t border-border-default pt-2">
+          {subtasks.map((sub) => {
+            const subDone = doneStatusIds.has(sub.statusId);
+            return (
+              <div
+                key={sub.id}
+                className="flex items-center gap-2 rounded-md bg-bg-primary/70 px-2 py-1 text-[11px] hover:bg-bg-secondary/70"
+              >
+                <input
+                  type="checkbox"
+                  disabled={!canWrite || !onToggleSubtaskDone}
+                  checked={subDone}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  aria-label={`${t("tasks.toggleSubtaskDone")} ${sub.title}`}
+                  onChange={(e) => {
+                    const target = e.target.checked ? doneStatusId : todoStatusId;
+                    if (target && onToggleSubtaskDone) {
+                      onToggleSubtaskDone(sub, target);
+                    }
+                  }}
+                  className="h-3.5 w-3.5 shrink-0 rounded accent-emerald-600 cursor-pointer"
+                />
+                <button
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => onSelectSubtask(sub.id)}
+                  className={`min-w-0 flex-1 truncate text-left hover:text-brand-600 cursor-pointer ${
+                    subDone ? "line-through text-text-muted" : "text-text-primary"
+                  }`}
+                >
+                  {sub.title}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -160,17 +250,27 @@ function KanbanCard({
 function KanbanColumn({
   status,
   tasks,
+  subtasksByParent,
+  doneStatusIds,
+  doneStatusId,
+  todoStatusId,
   users,
   canWrite,
   onSelectTask,
   onQuickCreate,
+  onToggleSubtaskDone,
 }: {
   status: ProjectStatus;
   tasks: TaskSummary[];
+  subtasksByParent: Map<string, TaskSummary[]>;
+  doneStatusIds: Set<string>;
+  doneStatusId?: string;
+  todoStatusId?: string;
   users: UserProfile[];
   canWrite: boolean;
   onSelectTask: (id: string) => void;
   onQuickCreate: (title: string, statusId: string) => void;
+  onToggleSubtaskDone?: (subtask: TaskSummary, targetStatusId: string) => void;
 }) {
   const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({ id: status.id });
@@ -222,9 +322,15 @@ function KanbanColumn({
           <KanbanCard
             key={task.id}
             task={task}
+            subtasks={subtasksByParent.get(task.id) ?? []}
+            doneStatusIds={doneStatusIds}
+            doneStatusId={doneStatusId}
+            todoStatusId={todoStatusId}
             users={users}
             canWrite={canWrite}
             onSelect={() => onSelectTask(task.id)}
+            onSelectSubtask={onSelectTask}
+            onToggleSubtaskDone={onToggleSubtaskDone}
           />
         ))}
       </div>
@@ -254,18 +360,46 @@ function KanbanColumn({
 
 export function KanbanView({
   tasks,
+  allTasks,
   statuses,
   users,
   canWrite,
   onSelectTask,
   onQuickCreate,
   onMoveTask,
+  onInlineUpdate,
 }: KanbanViewProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
     }),
   );
+
+  const doneStatusIds = useMemo(
+    () => new Set(statuses.filter((s) => s.category === "done").map((s) => s.id)),
+    [statuses],
+  );
+  const doneStatusId = statuses.find((s) => s.category === "done")?.id ?? statuses[statuses.length - 1]?.id;
+  const todoStatusId = statuses.find((s) => s.category === "todo")?.id ?? statuses[0]?.id;
+
+  const subtasksByParent = useMemo(() => {
+    const map = new Map<string, TaskSummary[]>();
+    for (const tk of allTasks ?? []) {
+      if (!tk.parentTaskId) continue;
+      const list = map.get(tk.parentTaskId) ?? [];
+      list.push(tk);
+      map.set(tk.parentTaskId, list);
+    }
+    for (const [, list] of map) {
+      list.sort((a, b) => a.position - b.position);
+    }
+    return map;
+  }, [allTasks]);
+
+  const handleToggleSubtaskDone = onInlineUpdate
+    ? (subtask: TaskSummary, targetStatusId: string) =>
+        onInlineUpdate(subtask, { statusId: targetStatusId })
+    : undefined;
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -286,10 +420,15 @@ export function KanbanView({
             key={st.id}
             status={st}
             tasks={tasks.filter((t) => t.statusId === st.id)}
+            subtasksByParent={subtasksByParent}
+            doneStatusIds={doneStatusIds}
+            doneStatusId={doneStatusId}
+            todoStatusId={todoStatusId}
             users={users}
             canWrite={canWrite}
             onSelectTask={onSelectTask}
             onQuickCreate={onQuickCreate}
+            onToggleSubtaskDone={handleToggleSubtaskDone}
           />
         ))}
       </div>

@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v1.0.2 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.0.3 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Annuler",
@@ -215,7 +215,7 @@
       "gantt": "Gantt",
       "calendar": "Calendrier",
       "mindmap": "Carte mentale",
-      "workload": "Charge",
+      "workload": "Charges",
       "chat": "Discussion",
       "statuses": "Statuts",
       "fields": "Champs custom",
@@ -409,6 +409,10 @@
       "task": "Tâche"
     }
   },
+  "list": {
+    "collapseGroup": "Replier le groupe",
+    "expandGroup": "Déplier le groupe"
+  },
   "dashboard": {
     "progress": "Avancement",
     "overdue": "En retard",
@@ -416,12 +420,51 @@
     "timeVsEstimate": "Passé / Estimé",
     "byStatus": "Répartition par statut",
     "byPriority": "Répartition par priorité",
-    "workloadByAssignee": "Charge par collaborateur (heures)",
+    "workloadByAssignee": "Charges par collaborateur (heures)",
     "burndown": "Tendance & échéances cumulées",
     "estimatedHours": "Estimé (h)",
     "trackedHours": "Passé (h)",
     "planned": "Planifiées",
-    "completed": "Terminées"
+    "completed": "Terminées",
+    "customSectionTitle": "Cartes du projet",
+    "customSectionSubtitle": "Organisez les graphiques et indicateurs affichés sur la page d'accueil de ce projet.",
+    "customizeButton": "Personnaliser le tableau de bord",
+    "emptyWidgetsDesc": "Ajoutez des cartes (statuts, priorités, charges, échéances, jalons...) depuis l'écran de personnalisation.",
+    "customize": {
+      "backDashboard": "Retour au tableau de bord",
+      "title": "Personnaliser le tableau de bord du projet",
+      "subtitle": "Choisissez les cartes à afficher, ajustez leur largeur et réordonnez-les par glisser-déposer.",
+      "fixedBlocksNotice": "Les 4 indicateurs clés en haut (Avancement, En retard, Passé / Estimé, Jalons) restent fixes. Personnalisez librement les cartes ci-dessous.",
+      "activeTitle": "Cartes affichées sur ce projet",
+      "catalogSubtitle": "Ajoutez les graphiques et listes de suivi utiles au pilotage de ce projet."
+    },
+    "widgets": {
+      "by_status": {
+        "desc": "Histogramme du nombre de tâches par statut personnalisé."
+      },
+      "by_priority": {
+        "desc": "Répartition circulaire des tâches selon leur niveau de priorité."
+      },
+      "workload_by_assignee": {
+        "desc": "Comparaison des heures estimées et passées par collaborateur sur le projet."
+      },
+      "burndown": {
+        "desc": "Évolution cumulée des tâches planifiées et terminées au fil des échéances."
+      },
+      "upcoming_deadlines": {
+        "title": "Échéances proches & retards",
+        "desc": "Tâches du projet en retard ou à échéance dans les 14 prochains jours."
+      },
+      "priority_tasks": {
+        "title": "Tâches urgentes & prioritaires",
+        "desc": "Liste rapide des tâches ouvertes urgentes ou haute priorité du projet."
+      },
+      "milestones_list": {
+        "title": "Jalons du projet",
+        "desc": "Suivi des jalons clés du projet avec leurs dates cibles et statuts.",
+        "empty": "Aucun jalon défini sur ce projet pour le moment."
+      }
+    }
   },
   "gantt": {
     "zoom": "Zoom",
@@ -480,10 +523,17 @@
     "addChildTo": "Ajouter une sous-tâche à « {{title}} »",
     "reparentLabel": "Déplacer sous",
     "rootNode": "Racine du projet",
-    "openDetail": "Ouvrir la fiche"
+    "openDetail": "Ouvrir la fiche",
+    "fitView": "Recadrer",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "fullscreen": "Afficher en plein écran",
+    "exitFullscreen": "Quitter le plein écran",
+    "lockView": "Verrouiller la carte",
+    "unlockView": "Déverrouiller la carte"
   },
   "workload": {
-    "title": "Charge par collaborateur",
+    "title": "Charges par collaborateur",
     "tabCapacity": "Planification (Capacité)",
     "tabTimeReport": "Suivi du temps",
     "weeklyCapacity": "Capacité hebdo (h)",
@@ -540,10 +590,10 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v1.0.2)",
-      "recent1": "Éditeur enrichi, cases à cocher & héritage automatique des dates sur les sous-tâches, et switch Tout replier / Tout déplier en vue Gantt.",
-      "recent2": "Exports natifs Windows fiabilisés (CSV, Excel .xlsx, PDF, JSON avec ouverture directe dans l'Explorateur), fiches utilisateurs éditables, RBAC centralisé Admin et 24 couleurs.",
-      "recent3": "Suivi du temps clarifié exploité dans Charge, 3 dates projet, aide (?), navigation ‹ / › + Échap, licence GNU AGPL v3.0 et double packaging Windows (Setup + Mise à jour sans perte).",
+      "recentTitle": "Dernières nouveautés (v1.0.3)",
+      "recent1": "Repli/dépli par statut en vue Liste, sous-tâches dépliables directement sur les cartes Kanban et chevron global dans l'en-tête TÂCHE du Gantt.",
+      "recent2": "Carte mentale entièrement repensée (flux gauche-droite sans chevauchement, espace agrandi et mode plein écran avec Échap / X).",
+      "recent3": "Vue Charges avec hiérarchie visuelle tâche → sous-tâches et tableau de bord projet entièrement personnalisable (cartes redimensionnables & drag & drop).",
       "upcomingTitle": "Prochainement sur la feuille de route",
       "upcoming1": "Automatisations sans code (règles conditionnelles sur changement de statut ou échéance).",
       "upcoming2": "Portail de partage lecture seule et rapports consolidés multi-projets.",
@@ -646,7 +696,7 @@
       "bullet3": "Les heures enregistrées alimentent directement l'onglet Charge → Suivi du temps ainsi que le Tableau de bord du projet."
     },
     "workload": {
-      "title": "Vue Charge & Suivi du temps",
+      "title": "Vue Charges & Suivi du temps",
       "content": "Cette vue combine deux angles de pilotage pour l'équipe sur le projet actif.",
       "bullet1": "Planification (Capacité) : compare les heures estimées par semaine et par collaborateur face à la capacité hebdomadaire configurable (alertes visuelles de surcharge > 100 %).",
       "bullet2": "Suivi du temps : consolide toutes les heures réellement saisies (chronomètre et saisies manuelles) par collaborateur et affiche le journal détaillé éditable.",

@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v1.0.2 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.0.3 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Cancel",
@@ -409,6 +409,10 @@
       "task": "Task"
     }
   },
+  "list": {
+    "collapseGroup": "Collapse group",
+    "expandGroup": "Expand group"
+  },
   "dashboard": {
     "progress": "Progress",
     "overdue": "Overdue",
@@ -421,7 +425,46 @@
     "estimatedHours": "Estimated (h)",
     "trackedHours": "Tracked (h)",
     "planned": "Planned",
-    "completed": "Completed"
+    "completed": "Completed",
+    "customSectionTitle": "Project dashboard cards",
+    "customSectionSubtitle": "Customize the charts and indicators displayed on this project's home view.",
+    "customizeButton": "Customize dashboard",
+    "emptyWidgetsDesc": "Add cards (status breakdown, priorities, workload, deadlines, milestones...) from the customization panel.",
+    "customize": {
+      "backDashboard": "Back to dashboard",
+      "title": "Customize project dashboard",
+      "subtitle": "Pick which cards to display, adjust their width, and drag & drop to reorder.",
+      "fixedBlocksNotice": "The 4 top KPI cards (Progress, Overdue, Tracked / Estimated, Milestones) remain fixed. Freely customize the cards below.",
+      "activeTitle": "Active cards on this project",
+      "catalogSubtitle": "Add the charts and tracking lists most useful for monitoring this project."
+    },
+    "widgets": {
+      "by_status": {
+        "desc": "Bar chart showing task count across each custom status."
+      },
+      "by_priority": {
+        "desc": "Donut chart breaking down tasks by priority level."
+      },
+      "workload_by_assignee": {
+        "desc": "Comparison of estimated vs logged hours per team member."
+      },
+      "burndown": {
+        "desc": "Cumulative planned vs completed tasks trend across due dates."
+      },
+      "upcoming_deadlines": {
+        "title": "Upcoming deadlines & overdue",
+        "desc": "Project tasks that are overdue or due within the next 14 days."
+      },
+      "priority_tasks": {
+        "title": "Urgent & high-priority tasks",
+        "desc": "Quick list of open urgent and high-priority tasks in this project."
+      },
+      "milestones_list": {
+        "title": "Project milestones",
+        "desc": "Track key project milestones with target dates and completion status.",
+        "empty": "No milestones defined on this project yet."
+      }
+    }
   },
   "gantt": {
     "zoom": "Zoom",
@@ -480,7 +523,14 @@
     "addChildTo": "Add subtask under \"{{title}}\"",
     "reparentLabel": "Move under",
     "rootNode": "Project root",
-    "openDetail": "Open task drawer"
+    "openDetail": "Open task drawer",
+    "fitView": "Fit view",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fullscreen": "Enter fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "lockView": "Lock canvas",
+    "unlockView": "Unlock canvas"
   },
   "workload": {
     "title": "Team Workload",
@@ -540,10 +590,10 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v1.0.2)",
-      "recent1": "Rich text editor, subtask completion checkboxes & automatic parent date inheritance, plus a Collapse all / Expand all toggle in Gantt view.",
-      "recent2": "Reliable native Windows exports (CSV, Excel .xlsx, PDF, JSON with Show in folder), full editable user profiles, centralized Admin RBAC, and 24 colors.",
-      "recent3": "Clarified time tracking exploited in Workload, 3 project dates, (?) help popovers, ‹ / › + Esc navigation, GNU AGPL v3.0 license, and dual Windows installers (Setup + Update).",
+      "recentTitle": "Latest updates (v1.0.3)",
+      "recent1": "Collapse/expand by status in List view, expandable subtasks inside Kanban cards, and global chevron in the Gantt TASK header.",
+      "recent2": "Redesigned Mind Map (clean left-to-right curves with zero overlaps, taller canvas, and fullscreen mode with Esc / X).",
+      "recent3": "Workload view with parent → subtask visual hierarchy and fully customizable Project Dashboard (resizable & drag-and-drop cards).",
       "upcomingTitle": "Coming up on the roadmap",
       "upcoming1": "No-code workflow automations (conditional rules on status or due date changes).",
       "upcoming2": "Read-only client sharing portal and cross-project executive reports.",
