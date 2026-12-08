@@ -118,6 +118,14 @@ jobs:
         if: steps.signing_check.outputs.has_key == 'true'
         uses: actions/checkout@v6
 
+      - name: Read app version from tauri.conf.json
+        if: steps.signing_check.outputs.has_key == 'true'
+        id: app_meta
+        shell: pwsh
+        run: |
+          $conf = Get-Content -Raw "src-tauri/tauri.conf.json" | ConvertFrom-Json
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$($conf.version)"
+
       - name: Setup Node.js
         if: steps.signing_check.outputs.has_key == 'true'
         uses: actions/setup-node@v6
@@ -149,7 +157,20 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "NexusPM ${{ github.ref_name }}"
-          releaseBody: "Consultez CHANGELOG.md pour les notes de version complètes de NexusPM ${{ github.ref_name }}."
+          releaseBody: |
+            Consultez [CHANGELOG.md](https://github.com/miplo/NexusPM/blob/main/CHANGELOG.md) pour les notes de version complètes de NexusPM ${{ github.ref_name }}.
+
+            ---
+
+            ### 🔒 Sécurité, Windows SmartScreen & Vérification SHA-256
+
+            L'exécutable étant tout récent, Windows Defender SmartScreen affichera probablement son alerte habituelle au premier lancement (*« Windows a protégé votre ordinateur » → Informations complémentaires → Exécuter quand même*).
+
+            C'est normal en l'absence de certificat de signature commerciale : le dossier d'adhésion au programme **SignPath Foundation** (signature de code gratuite pour les projets Open Source) est en cours d'instruction (voir [CODE_SIGNING_POLICY.md](https://github.com/miplo/NexusPM/blob/main/CODE_SIGNING_POLICY.md)). En attendant, les binaires sont compilés directement et publiquement depuis le code source via GitHub Actions, et leur empreinte SHA-256 est vérifiable directement sur cette page de Release (section *Assets*) avec PowerShell :
+
+            ```powershell
+            Get-FileHash .\NexusPM_${{ steps.app_meta.outputs.version }}_x64-setup.exe -Algorithm SHA256
+            ```
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
