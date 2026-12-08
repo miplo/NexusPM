@@ -19,14 +19,25 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Notes de version — Version 1.0.2 (08 décembre 2026)
+## Notes de version — Version 1.0.3 (08 décembre 2026)
 
-### Nouveautés & correctifs v1.0.2
+### Nouveautés & améliorations v1.0.3
+
+- **Vue Liste** : ajout d'un chevron sur chaque groupe de statut (`À faire`, `En cours`, `Terminé`, etc.) pour replier ou déplier en un clic toutes les tâches du statut.
+- **Vue Kanban** : ajout sur chaque carte de tâche disposant de sous-tâches d'un chevron permettant de déplier/replier et cocher directement ses sous-tâches dans la carte.
+- **Vue Gantt** : ajout d'un chevron directement dans l'en-tête de colonne **`TÂCHE`** pour replier/déplier en un clic l'ensemble des sous-tâches du diagramme (synchronisé avec le bouton de barre d'outils).
+- **Carte mentale repensée (Mind Map)** :
+  - Arborescence gauche-droite claire avec connecteurs latéraux (droite → gauche), courbes fluides sans chevauchement et espacement dynamique adapté aux titres multi-lignes.
+  - Hauteur agrandie (`calc(100vh - 240px)`, min. `620 px`) et bouton **Plein écran** (icône carré entre `-` et le cadenas) avec sortie via **`Échap` (`Esc`)** ou la croix **`X`**, plus recadrage automatique.
+- **Vue Charges** (renommée de *Charge* en **Charges**) : affichage hiérarchique clair tâche parente → sous-tâches (connecteur indenté `↳` dans la grille hebdomadaire et dans le journal de suivi du temps).
+- **Tableau de bord projet personnalisable** : même système de personnalisation que l'accueil global (glisser-déposer, choix `1/2 largeur` / `Pleine largeur`, catalogue de 7 cartes dont statuts, priorités, charges, tendance, échéances, tâches prioritaires et jalons), en conservant fixes les **4 compteurs clés** en haut (*Avancement*, *En retard*, *Passé / Estimé*, *Jalons*).
+
+### Précédemment en v1.0.2 (08 décembre 2026)
 
 - **Import / Export natif Windows opérationnel** : écriture directe dans votre dossier `Téléchargements` via commande Rust sécurisée pour tous les formats (**CSV** compatible Excel `;` UTF-8, **Excel `.xlsx`**, **rapport PDF**, **sauvegarde JSON** incluant les sous-tâches, ainsi que les pièces jointes), avec confirmation du chemin exact et bouton **« Afficher dans le dossier »** (Explorateur Windows).
 - **Double packaging Windows sans perte de données** :
-  - `NexusPM_1.0.2_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
-  - `NexusPM_1.0.2_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.2.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
+  - `NexusPM_1.0.3_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
+  - `NexusPM_1.0.3_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.3.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
 - **Vue Gantt** : ajout d'un bouton **« Tout replier / Tout déplier »** en un clic dans la barre d'outils pour afficher ou masquer toutes les sous-tâches.
 - **Héritage des dates sur les sous-tâches** : toute nouvelle sous-tâche hérite par défaut de la date de début et de la date d'échéance de sa tâche parente.
 - **Licence** : passage à la licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
@@ -44,12 +55,12 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 - **Launcher hybride Local / Online** : ouverture ou création du coffre chiffré local AES-256-GCM, gestion complète des profils PostgreSQL avec test de connectivité/latence/TLS, assistant 1er Administrateur (`Argon2id`) et connexion sécurisée.
 - **Espaces, Dossiers, Projets & Templates** : arborescence sidebar, regroupement et glisser-déposer de projets dans les dossiers, 3 dates de pilotage projet, modèles réutilisables et **duplication profonde** avec décalage automatique des dates.
 - **Vues & Pilotage** :
-  - **Tableau de bord** : KPIs et 4 graphiques interactifs (`Recharts`).
-  - **Vue Liste** (groupement, tri, édition inline, chevron déplier/replier les sous-tâches) & **Vue Kanban** (drag & drop `@dnd-kit`).
-  - **Vue Gantt** : timeline zoomable (Jour/Semaine/Mois/Trimestre), sous-tâches affichées par défaut avec chevron par tâche + switch **Tout replier / Tout déplier**, déplacement/redimensionnement, **dépendances** (flèches SVG + anti-cycles) et **jalons**.
+  - **Tableau de bord personnalisable** : 4 KPIs fixes (*Avancement*, *En retard*, *Passé / Estimé*, *Jalons*) + cartes graphiques & listes configurables (drag & drop, 1/2 ou pleine largeur).
+  - **Vue Liste** (groupement par statut/priorité avec chevron replier/déplier par groupe, tri, édition inline, chevron déplier/replier les sous-tâches) & **Vue Kanban** (drag & drop `@dnd-kit`, sous-tâches dépliables et cochables sur chaque carte).
+  - **Vue Gantt** : timeline zoomable (Jour/Semaine/Mois/Trimestre), sous-tâches affichées par défaut avec chevron par tâche + chevron global en en-tête `TÂCHE`, déplacement/redimensionnement, **dépendances** (flèches SVG + anti-cycles) et **jalons**.
   - **Vue Calendrier** : Mois / Semaine / Jour avec **drag & drop** des échéances.
-  - **Vue Carte mentale (Mind Map)** : graphe hiérarchique interactif (`@xyflow/react`), création de branches/sous-tâches et réorganisation hiérarchique.
-  - **Vue Charge (Workload) & Suivi du temps** : répartition hebdomadaire par collaborateur vs capacité configurable avec alertes de surcharge **et** onglet dédié **Suivi du temps** (synthèse par collaborateur + journal éditable).
+  - **Vue Carte mentale (Mind Map)** : graphe hiérarchique gauche-droite sans chevauchement (`@xyflow/react`), mode **plein écran** (`Échap` / `X`), création de branches/sous-tâches et réorganisation hiérarchique.
+  - **Vue Charges (Workload) & Suivi du temps** : répartition hebdomadaire par collaborateur avec hiérarchie visuelle tâche → sous-tâches et alertes de surcharge **et** onglet dédié **Suivi du temps** (synthèse par collaborateur + journal éditable).
   - **Recherche globale `Ctrl+K`** (espaces, projets, tâches **et `#tags`**, filtrée RBAC) et **Filtres / Vues sauvegardés**.
 - **Collaboration, Alertes & Portabilité** :
   - **Espace d'échange (Chat)** : canaux par Espace et par Projet, réponses en fil, `@mentions`, pièces jointes et recherche — synchronisé en temps réel en Mode Online.
@@ -64,8 +75,8 @@ Deux exécutables sont générés à chaque release Windows (dans les artefacts 
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_1.0.2_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_1.0.2_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
+| `NexusPM_1.0.3_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_1.0.3_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
 
 > Vos données locales sont toujours isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos clés dans le **Gestionnaire d'identifiants Windows** — totalement séparées du dossier d'installation `%LOCALAPPDATA%\NexusPM\`. Les migrations de schéma (`V001` → `V003`) s'appliquent automatiquement à l'ouverture.
 
@@ -82,6 +93,7 @@ Consultez le guide complet : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLAT
 - [x] **Jalon 4** — Adaptateur Online PostgreSQL + TLS natif Windows + temps réel `LISTEN / NOTIFY`, profils Keyring, optimisation bundle, guide d'installation & packaging `.exe` final
 - [x] **v1.0.1 (08 décembre 2026)** — Migration SQL `V003`, fiches utilisateurs complètes & RBAC centralisé Admin, 3 dates projet, édition statuts/champs custom, palette 24 couleurs, éditeur riche, sous-tâches cochables + chevrons Liste/Gantt, suivi du temps dans Charge, recherche `#tags`, aide `?`, `‹`/`›` + `Échap`
 - [x] **v1.0.2 (08 décembre 2026)** — Exports natifs Windows (CSV/Excel/PDF/JSON + Explorateur), switch Gantt « Tout replier / Tout déplier », héritage automatique des dates parentes sur les sous-tâches, double packaging Windows (`-setup.exe` + `-update.exe` sans perte) & licence GNU AGPL v3.0
+- [x] **v1.0.3 (08 décembre 2026)** — Chevrons replier/déplier par statut (Liste), sous-tâches dépliables en Kanban, chevron global en en-tête Gantt (`TÂCHE`), Carte mentale gauche-droite sans chevauchement + plein écran (`Échap`/`X`), vue **Charges** hiérarchisée parent → sous-tâches & tableau de bord projet personnalisable
 
 ---
 

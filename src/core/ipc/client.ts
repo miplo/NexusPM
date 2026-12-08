@@ -212,7 +212,7 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       return {
         name: "NexusPM",
-        version: "1.0.2",
+        version: "1.0.3",
         platform: "browser-preview",
         arch: "web",
         supportedModes: ["local_offline", "online_postgres"],

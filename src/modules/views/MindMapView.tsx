@@ -1,15 +1,29 @@
 import "@xyflow/react/dist/style.css";
 import {
   Background,
+  ControlButton,
   Controls,
   MarkerType,
   MiniMap,
+  Position,
   ReactFlow,
   type Edge,
   type Node,
+  type ReactFlowInstance,
 } from "@xyflow/react";
-import { ExternalLink, GitBranch, Plus } from "lucide-react";
-import { useMemo, useState, type FormEvent } from "react";
+import {
+  ExternalLink,
+  Focus,
+  GitBranch,
+  Lock,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  Unlock,
+  X,
+} from "lucide-react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { Project, ProjectStatus, TaskSummary } from "@core/ipc/client";
 import { Button, Input } from "@shared/index";
@@ -24,6 +38,19 @@ interface MindMapViewProps {
   onReparentTask: (taskId: string, newParentId: string | null) => void;
 }
 
+const COLUMN_X_STEP = 340;
+const LEAF_Y_STEP = 96;
+const ROOT_BRANCH_EXTRA_GAP = 42;
+
+/**
+ * Estime la hauteur verticale nécessaire pour un nœud afin d'éviter tout chevauchement
+ * sur les titres longs (2-3 lignes).
+ */
+function estimateNodeSlotHeight(title: string): number {
+  const lines = Math.max(1, Math.ceil(title.length / 26));
+  return Math.max(LEAF_Y_STEP, 54 + lines * 20);
+}
+
 export function MindMapView({
   project,
   allTasks,
@@ -36,15 +63,41 @@ export function MindMapView({
   const { t } = useTranslation();
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [newNodeTitle, setNewNodeTitle] = useState("");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isInteractive, setIsInteractive] = useState(true);
+  const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
 
   const selectedTask = allTasks.find((tk) => tk.id === selectedTaskId) ?? null;
+
+  // Sortir du plein écran avec la touche Échap (Esc)
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isFullscreen]);
+
+  // Recadrer automatiquement la carte lors du passage plein écran / normal
+  useEffect(() => {
+    if (!rfInstance) return;
+    const timer = window.setTimeout(() => {
+      void rfInstance.fitView({ padding: 0.16, duration: 220 });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [isFullscreen, rfInstance, allTasks.length]);
 
   const { nodes, edges } = useMemo(() => {
     const childrenByParent = new Map<string, TaskSummary[]>();
     const roots: TaskSummary[] = [];
+    const taskIdSet = new Set(allTasks.map((tk) => tk.id));
 
     for (const tk of allTasks) {
-      if (tk.parentTaskId && allTasks.some((p) => p.id === tk.parentTaskId)) {
+      if (tk.parentTaskId && taskIdSet.has(tk.parentTaskId)) {
         const arr = childrenByParent.get(tk.parentTaskId) ?? [];
         arr.push(tk);
         childrenByParent.set(tk.parentTaskId, arr);
@@ -53,38 +106,55 @@ export function MindMapView({
       }
     }
 
+    roots.sort((a, b) => a.position - b.position);
+    for (const [, list] of childrenByParent) {
+      list.sort((a, b) => a.position - b.position);
+    }
+
     const builtNodes: Node[] = [];
     const builtEdges: Edge[] = [];
-    let leafRow = 0;
+    let currentY = 0;
 
     const layoutBranch = (task: TaskSummary, depth: number, parentNodeId: string): number => {
       const children = childrenByParent.get(task.id) ?? [];
       let y: number;
+
       if (children.length === 0) {
-        y = leafRow * 84;
-        leafRow += 1;
+        const slot = estimateNodeSlotHeight(task.title);
+        y = currentY;
+        currentY += slot;
       } else {
         const childYs = children.map((child) => layoutBranch(child, depth + 1, task.id));
         y = (childYs[0]! + childYs[childYs.length - 1]!) / 2;
       }
 
-      const stColor = statuses.find((s) => s.id === task.statusId)?.color ?? "#6366F1";
+      const status = statuses.find((s) => s.id === task.statusId);
+      const stColor = status?.color ?? "#6366F1";
       const isSelected = task.id === selectedTaskId;
 
       builtNodes.push({
         id: task.id,
-        position: { x: depth * 280, y },
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
+        position: { x: depth * COLUMN_X_STEP, y },
         data: { label: task.title },
         style: {
+          width: 230,
           borderRadius: 12,
-          border: isSelected ? `2px solid #4F46E5` : `1.5px solid ${stColor}`,
+          border: isSelected ? "2px solid #4F46E5" : `1.5px solid ${stColor}`,
+          borderLeft: `5px solid ${stColor}`,
           background: "var(--bg-elevated)",
           color: "var(--text-primary)",
-          padding: "8px 14px",
+          padding: "10px 14px",
           fontSize: 12,
-          fontWeight: 600,
-          boxShadow: isSelected ? "0 0 0 3px rgba(99, 102, 241, 0.25)" : undefined,
-          minWidth: 160,
+          fontWeight: depth === 1 ? 600 : 500,
+          lineHeight: 1.35,
+          textAlign: "left",
+          whiteSpace: "normal",
+          wordBreak: "break-word",
+          boxShadow: isSelected
+            ? "0 0 0 3px rgba(99, 102, 241, 0.28)"
+            : "0 1px 3px rgba(15, 23, 42, 0.08)",
         },
       });
 
@@ -92,31 +162,54 @@ export function MindMapView({
         id: `e-${parentNodeId}-${task.id}`,
         source: parentNodeId,
         target: task.id,
-        type: "smoothstep",
-        style: { stroke: stColor, strokeWidth: 1.75 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: stColor },
+        type: "default",
+        style: {
+          stroke: stColor,
+          strokeWidth: depth === 1 ? 2.25 : 1.75,
+        },
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: stColor,
+          width: 16,
+          height: 16,
+        },
       });
 
       return y;
     };
 
-    const rootYs = roots.map((r) => layoutBranch(r, 1, "project-root"));
+    const rootYs: number[] = [];
+    roots.forEach((r, idx) => {
+      if (idx > 0) {
+        currentY += ROOT_BRANCH_EXTRA_GAP;
+      }
+      rootYs.push(layoutBranch(r, 1, "project-root"));
+    });
+
     const rootY =
       rootYs.length > 0 ? (rootYs[0]! + rootYs[rootYs.length - 1]!) / 2 : 0;
 
     builtNodes.unshift({
       id: "project-root",
+      type: "input",
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
       position: { x: 0, y: rootY },
       data: { label: project.name },
       style: {
+        width: 220,
         borderRadius: 14,
         border: `2px solid ${project.color}`,
         background: project.color,
         color: "#FFFFFF",
-        padding: "10px 18px",
+        padding: "12px 18px",
         fontSize: 13,
         fontWeight: 700,
-        minWidth: 180,
+        lineHeight: 1.35,
+        textAlign: "center",
+        whiteSpace: "normal",
+        wordBreak: "break-word",
+        boxShadow: "0 4px 12px rgba(15, 23, 42, 0.14)",
       },
     });
 
@@ -131,7 +224,13 @@ export function MindMapView({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-50 flex flex-col gap-3 bg-bg-primary p-4"
+          : "flex flex-col gap-3"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-default bg-bg-elevated p-3">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           {canWrite ? (
@@ -155,47 +254,95 @@ export function MindMapView({
           )}
         </div>
 
-        {selectedTask ? (
-          <div className="flex flex-wrap items-center gap-2 border-l border-border-default pl-3">
-            {canWrite ? (
-              <div className="flex items-center gap-1.5 text-xs">
-                <GitBranch className="h-3.5 w-3.5 text-text-muted" />
-                <select
-                  aria-label={t("mindmap.reparentLabel")}
-                  value={selectedTask.parentTaskId ?? ""}
-                  onChange={(e) =>
-                    onReparentTask(selectedTask.id, e.target.value || null)
-                  }
-                  className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
-                >
-                  <option value="">{t("mindmap.rootNode")}</option>
-                  {allTasks
-                    .filter((other) => other.id !== selectedTask.id)
-                    .map((other) => (
-                      <option key={other.id} value={other.id}>
-                        {other.title}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedTask ? (
+            <div className="flex flex-wrap items-center gap-2 border-l border-border-default pl-3">
+              {canWrite ? (
+                <div className="flex items-center gap-1.5 text-xs">
+                  <GitBranch className="h-3.5 w-3.5 text-text-muted" />
+                  <select
+                    aria-label={t("mindmap.reparentLabel")}
+                    value={selectedTask.parentTaskId ?? ""}
+                    onChange={(e) =>
+                      onReparentTask(selectedTask.id, e.target.value || null)
+                    }
+                    className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
+                  >
+                    <option value="">{t("mindmap.rootNode")}</option>
+                    {allTasks
+                      .filter((other) => other.id !== selectedTask.id)
+                      .map((other) => (
+                        <option key={other.id} value={other.id}>
+                          {other.title}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ) : null}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => onSelectTask(selectedTask.id)}
+                leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+              >
+                {t("mindmap.openDetail")}
+              </Button>
+            </div>
+          ) : null}
+
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void rfInstance?.fitView({ padding: 0.16, duration: 220 })}
+            title={t("mindmap.fitView")}
+            leftIcon={<Focus className="h-3.5 w-3.5" />}
+          >
+            {t("mindmap.fitView")}
+          </Button>
+
+          {isFullscreen ? (
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => onSelectTask(selectedTask.id)}
-              leftIcon={<ExternalLink className="h-3.5 w-3.5" />}
+              onClick={() => setIsFullscreen(false)}
+              aria-label={t("mindmap.exitFullscreen")}
+              title={`${t("mindmap.exitFullscreen")} (Esc)`}
+              leftIcon={<X className="h-3.5 w-3.5" />}
             >
-              {t("mindmap.openDetail")}
+              {t("common.close")}
             </Button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
 
-      <div className="h-[520px] w-full overflow-hidden rounded-xl border border-border-default bg-bg-elevated">
+      <div
+        className={`relative w-full overflow-hidden rounded-xl border border-border-default bg-bg-elevated ${
+          isFullscreen ? "flex-1" : "h-[calc(100vh-240px)] min-h-[620px]"
+        }`}
+      >
+        {isFullscreen ? (
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(false)}
+            aria-label={t("mindmap.exitFullscreen")}
+            title={`${t("mindmap.exitFullscreen")} (Esc)`}
+            className="absolute right-3 top-3 z-20 inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border-default bg-bg-elevated/95 text-text-secondary shadow-sm transition-colors hover:border-brand-500/50 hover:text-text-primary cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        ) : null}
+
         <ReactFlow
           nodes={nodes}
           edges={edges}
+          onInit={setRfInstance}
           fitView
+          fitViewOptions={{ padding: 0.16 }}
+          minZoom={0.2}
+          maxZoom={2}
+          nodesDraggable={isInteractive}
+          nodesConnectable={false}
+          elementsSelectable={isInteractive}
           onNodeClick={(_, node) => {
             if (node.id === "project-root") {
               setSelectedTaskId(null);
@@ -211,7 +358,44 @@ export function MindMapView({
         >
           <Background gap={18} size={1} />
           <MiniMap pannable zoomable />
-          <Controls />
+          <Controls showZoom={false} showFitView={false} showInteractive={false}>
+            <ControlButton
+              onClick={() => void rfInstance?.zoomIn({ duration: 150 })}
+              title={t("mindmap.zoomIn")}
+              aria-label={t("mindmap.zoomIn")}
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </ControlButton>
+            <ControlButton
+              onClick={() => void rfInstance?.zoomOut({ duration: 150 })}
+              title={t("mindmap.zoomOut")}
+              aria-label={t("mindmap.zoomOut")}
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </ControlButton>
+            <ControlButton
+              onClick={() => setIsFullscreen((v) => !v)}
+              title={isFullscreen ? t("mindmap.exitFullscreen") : t("mindmap.fullscreen")}
+              aria-label={isFullscreen ? t("mindmap.exitFullscreen") : t("mindmap.fullscreen")}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+            </ControlButton>
+            <ControlButton
+              onClick={() => setIsInteractive((v) => !v)}
+              title={isInteractive ? t("mindmap.lockView") : t("mindmap.unlockView")}
+              aria-label={isInteractive ? t("mindmap.lockView") : t("mindmap.unlockView")}
+            >
+              {isInteractive ? (
+                <Unlock className="h-3.5 w-3.5" />
+              ) : (
+                <Lock className="h-3.5 w-3.5" />
+              )}
+            </ControlButton>
+          </Controls>
         </ReactFlow>
       </div>
     </div>

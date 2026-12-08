@@ -896,10 +896,12 @@ export function ProjectWorkspaceView({
 
       {activeTab === "dashboard" ? (
         <DashboardView
+          projectId={projectId}
           tasks={tasksQuery.data ?? []}
           allTasks={allTasks}
           statuses={statuses}
           users={users}
+          onSelectTask={(id) => openTask(id)}
         />
       ) : null}
 
@@ -921,6 +923,7 @@ export function ProjectWorkspaceView({
       {activeTab === "kanban" ? (
         <KanbanView
           tasks={filteredTasks}
+          allTasks={allTasks}
           statuses={statuses}
           users={users}
           canWrite={canWrite}
@@ -929,6 +932,7 @@ export function ProjectWorkspaceView({
           onMoveTask={(taskId, statusId, position) =>
             moveTaskMut.mutate({ taskId, statusId, position })
           }
+          onInlineUpdate={(task, patch) => updateTaskMut.mutate({ task, patch })}
         />
       ) : null}
 

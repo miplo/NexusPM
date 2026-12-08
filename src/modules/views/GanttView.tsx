@@ -352,8 +352,25 @@ export function GanttView({
         <div className="flex overflow-hidden rounded-xl border border-border-default bg-bg-elevated">
           {/* Colonne titres avec chevrons déplier/replier sous-tâches */}
           <div className="w-72 shrink-0 border-r border-border-default">
-            <div className="flex h-10 items-center border-b border-border-default bg-bg-secondary/60 px-3 text-xs font-semibold uppercase text-text-muted">
-              {t("gantt.taskLabel")}
+            <div className="flex h-10 items-center gap-1.5 border-b border-border-default bg-bg-secondary/60 px-2.5 text-xs font-semibold uppercase text-text-muted">
+              {parentIdsWithSubtasks.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleToggleAllSubtasks}
+                  aria-label={allSubtasksCollapsed ? t("gantt.expandAll") : t("gantt.collapseAll")}
+                  title={allSubtasksCollapsed ? t("gantt.expandAll") : t("gantt.collapseAll")}
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary cursor-pointer"
+                >
+                  {allSubtasksCollapsed ? (
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              ) : (
+                <span className="inline-block w-5 shrink-0" />
+              )}
+              <span>{t("gantt.taskLabel")}</span>
             </div>
             {scheduledRows.map(({ task, depth, hasChildren }) => {
               const isCollapsed = Boolean(collapsedIds[task.id]);

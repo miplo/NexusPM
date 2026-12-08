@@ -70,8 +70,12 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /nouvelle tâche/i }));
     expect(await screen.findByRole("button", { name: "Planifier Jalon 2" })).toBeInTheDocument();
 
-    // 3. Tableau de bord (KPIs & Graphiques)
+    // 3. Tableau de bord (KPIs & Graphiques + Personnalisation)
     fireEvent.click(screen.getByRole("button", { name: /tableau de bord/i }));
+    expect(await screen.findByText("Répartition par statut")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /personnaliser le tableau de bord/i }));
+    expect(await screen.findByText("Personnaliser le tableau de bord du projet")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /retour au tableau de bord/i }));
     expect(await screen.findByText("Répartition par statut")).toBeInTheDocument();
 
     // 4. Vue Gantt (Zoom & Dépendances)
@@ -87,7 +91,7 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /carte mentale/i }));
     expect(await screen.findByPlaceholderText(/ajouter une branche racine/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /^charge$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^charges$/i }));
     expect(await screen.findByRole("button", { name: /planification \(capacité\)/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^suivi du temps$/i }));
     expect(await screen.findByText(/journal des temps saisis/i)).toBeInTheDocument();
@@ -149,11 +153,11 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.2 + 08 décembre 2026 + GNU AGPL v3.0 + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.3 + 08 décembre 2026 + GNU AGPL v3.0 + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v1.0.2").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v1.0.3").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("08 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("README.md")).toBeInTheDocument();
