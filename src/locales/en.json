@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v1.0.4 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.1.0 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Cancel",
@@ -140,6 +140,7 @@
       "admin": "Admin & Permissions",
       "appSettings": "Application Settings",
       "spaces": "Spaces",
+      "reorderSpace": "Reorder this space",
       "newSpace": "New space",
       "noSpaces": "No accessible spaces.",
       "rootProjects": "Projects"
@@ -212,10 +213,13 @@
     "tabs": {
       "dashboard": "Dashboard",
       "list": "List",
+      "table": "Table",
       "kanban": "Kanban",
       "gantt": "Gantt",
       "calendar": "Calendar",
       "mindmap": "Mind Map",
+      "team": "Team",
+      "plan": "Map / Plan",
       "workload": "Workload",
       "chat": "Chat",
       "statuses": "Statuses",
@@ -596,10 +600,10 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v1.0.4)",
-      "recent1": "New Application Settings area: customizable working days (unchecked days grayed out in Calendar and excluded from working-day counts).",
-      "recent2": "6 harmonious color templates (default gray, violet, orange, red, blue, and green) seamlessly declined in Light & Dark modes.",
-      "recent3": "Dedicated Organization Information (legal & corporate details), full GNU AGPL v3.0 License viewer, and 10% slimmer Kanban columns.",
+      "recentTitle": "Latest updates (v1.1.0)",
+      "recent1": "3 new task views: Table (spreadsheet grid with toggleable columns & bulk actions), Team (drag-and-drop reassignment), and Map / Plan (offline site map + roadmap).",
+      "recent2": "Drag-and-drop reordering of Spaces and Projects in the left sidebar, plus rich Kanban-style cards in Calendar Week & Day views.",
+      "recent3": "Irreversible deletion confirmation dialog enforced across ALL delete actions in the application.",
       "upcomingTitle": "Coming up on the roadmap",
       "upcoming1": "No-code workflow automations (conditional rules on status or due date changes).",
       "upcoming2": "Read-only client sharing portal and cross-project executive reports.",
@@ -870,5 +874,77 @@
       "copy": "Copy text",
       "copied": "Copied!"
     }
+  },
+  "confirmDelete": {
+    "title": "Confirm permanent deletion",
+    "prompt": "You are about to permanently delete \"{{name}}\".",
+    "promptWithType": "You are about to permanently delete {{type}}:",
+    "irreversibleTitle": "Permanent action",
+    "irreversibleBody": "This deletion is permanent and cannot be undone (no rollback is possible).",
+    "confirmButton": "Delete permanently",
+    "types": {
+      "project": "this project",
+      "space": "this space",
+      "folder": "this folder",
+      "task": "this task",
+      "checklistItem": "this checklist item",
+      "timeEntry": "this time entry",
+      "attachment": "this attachment",
+      "comment": "this comment",
+      "status": "this status",
+      "customField": "this custom field",
+      "savedView": "this saved view",
+      "dependency": "this dependency",
+      "channel": "this chat channel",
+      "message": "this message",
+      "pgProfile": "this PostgreSQL profile",
+      "memberAccess": "this member access",
+      "planSite": "this custom site"
+    },
+    "details": {
+      "project": "All tasks, subtasks, comments, attachments, statuses, and time entries in this project will be permanently erased.",
+      "space": "All folders, projects, tasks, and chat channels inside this space will be permanently erased.",
+      "task": "This task along with its subtasks, checklists, comments, attachments, and time entries will be permanently erased.",
+      "channel": "All messages and attachments posted in this channel will be permanently erased."
+    }
+  },
+  "tableView": {
+    "selectedCount": "{{count}} task(s) selected",
+    "bulkStatus": "Change status...",
+    "bulkPriority": "Change priority...",
+    "selectAll": "Select all",
+    "pinColumn": "Pin Name column",
+    "unpinColumn": "Unpin Name column",
+    "toggleColumns": "Show / hide columns",
+    "addRow": "Add row"
+  },
+  "teamView": {
+    "hint": "Drag any task from one team member to another to reassign it instantly.",
+    "includeSubtasks": "Include subtasks",
+    "unassignedSubtitle": "Tasks awaiting assignment",
+    "emptyColumn": "No matching tasks.",
+    "filters": {
+      "all": "All",
+      "open": "Open",
+      "overdue": "Overdue",
+      "done": "Done"
+    }
+  },
+  "planView": {
+    "tabSites": "Site Map",
+    "tabRoadmap": "Action Plan (Phases & Milestones)",
+    "addCustomSite": "Place custom site",
+    "cancelPlaceSite": "Cancel placement",
+    "mapTitle": "Tasks by geographic site",
+    "pinnedCount": "{{count}} / {{total}} pinned",
+    "clickMapHint": "Click anywhere on the map to place a pin, then name your site.",
+    "siteNamePlaceholder": "e.g. North Branch, Warehouse B, Client HQ...",
+    "selectSiteTitle": "Site details",
+    "selectSiteHint": "Click any pin on the map to inspect the tasks assigned to that site.",
+    "emptySite": "No tasks assigned to this site yet.",
+    "assignTasksTitle": "Assign tasks to a site",
+    "siteSelectLabel": "Site for",
+    "noSite": "Unpinned",
+    "milestonesSection": "Key project milestones"
   }
 }

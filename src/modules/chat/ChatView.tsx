@@ -19,7 +19,7 @@ import {
   type ChatMessage,
   type UserProfile,
 } from "@core/ipc/client";
-import { Badge, Button, Input } from "@shared/index";
+import { Badge, Button, Input, requestDeleteConfirmation } from "@shared/index";
 
 interface ChatViewProps {
   spaceId: string;
@@ -224,7 +224,14 @@ export function ChatView({ spaceId, projectId = null, users, canPost, canManage 
                 {canManage && channels.length > 1 ? (
                   <button
                     type="button"
-                    onClick={() => deleteChannelMut.mutate(ch.id)}
+                    onClick={() =>
+                      requestDeleteConfirmation({
+                        itemLabel: `#${ch.name}`,
+                        entityType: t("confirmDelete.types.channel"),
+                        details: t("confirmDelete.details.channel"),
+                        onConfirm: () => deleteChannelMut.mutate(ch.id),
+                      })
+                    }
                     aria-label={t("common.delete")}
                     className="p-1 text-text-muted opacity-0 hover:text-status-danger group-hover:opacity-100 cursor-pointer"
                   >
@@ -305,7 +312,16 @@ export function ChatView({ spaceId, projectId = null, users, canPost, canManage 
                       {canPost ? (
                         <button
                           type="button"
-                          onClick={() => deleteMsgMut.mutate(msg.id)}
+                          onClick={() =>
+                            requestDeleteConfirmation({
+                              itemLabel:
+                                msg.bodyMd.trim().slice(0, 80) ||
+                                msg.attachmentName ||
+                                msg.authorName,
+                              entityType: t("confirmDelete.types.message"),
+                              onConfirm: () => deleteMsgMut.mutate(msg.id),
+                            })
+                          }
                           aria-label={t("common.delete")}
                           className="rounded p-1 text-text-muted hover:text-status-danger cursor-pointer"
                         >

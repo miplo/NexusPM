@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v1.0.4 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.1.0 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Annuler",
@@ -140,6 +140,7 @@
       "admin": "Administration & Droits",
       "appSettings": "Paramètres de l'application",
       "spaces": "Espaces",
+      "reorderSpace": "Réorganiser cet espace",
       "newSpace": "Nouvel espace",
       "noSpaces": "Aucun espace accessible.",
       "rootProjects": "Projets"
@@ -212,10 +213,13 @@
     "tabs": {
       "dashboard": "Tableau de bord",
       "list": "Liste",
+      "table": "Tableur",
       "kanban": "Kanban",
       "gantt": "Gantt",
       "calendar": "Calendrier",
       "mindmap": "Carte mentale",
+      "team": "Équipe",
+      "plan": "Plan",
       "workload": "Charges",
       "chat": "Discussion",
       "statuses": "Statuts",
@@ -596,10 +600,10 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v1.0.4)",
-      "recent1": "Nouvelle section « Paramètres de l'application » : jours ouvrés personnalisables (jours non travaillés grisés dans le Calendrier et exclus du décompte).",
-      "recent2": "6 templates de couleurs harmonieux (dominante grise par défaut, violette, orange, rouge, bleue et verte) compatibles thèmes Clair & Sombre.",
-      "recent3": "Pages dédiées « Informations sur votre organisation » (mentions légales entreprise), « Licence » intégrale GNU AGPL v3.0 et colonnes Kanban affinées (-10 %).",
+      "recentTitle": "Dernières nouveautés (v1.1.0)",
+      "recent1": "3 nouvelles vues : Tableur (colonnes configurables & actions groupées), Équipe (glisser-déposer de réassignation) et Plan (carte des sites hors-ligne + feuille de route).",
+      "recent2": "Réorganisation libre des Espaces et des Projets par glisser-déposer dans la barre de gauche, et cartes enrichies façon Kanban en Calendrier Semaine & Jour.",
+      "recent3": "Modale de confirmation irréversible généralisée sur TOUTES les actions Supprimer de l'application pour éviter toute perte accidentelle.",
       "upcomingTitle": "Prochainement sur la feuille de route",
       "upcoming1": "Automatisations sans code (règles conditionnelles sur changement de statut ou échéance).",
       "upcoming2": "Portail de partage lecture seule et rapports consolidés multi-projets.",
@@ -870,5 +874,77 @@
       "copy": "Copier le texte",
       "copied": "Copié !"
     }
+  },
+  "confirmDelete": {
+    "title": "Confirmer la suppression",
+    "prompt": "Vous êtes sur le point de supprimer définitivement « {{name}} ».",
+    "promptWithType": "Vous êtes sur le point de supprimer définitivement {{type}} :",
+    "irreversibleTitle": "Suppression définitive",
+    "irreversibleBody": "Cette action est irréversible et ne peut pas être annulée (aucun retour arrière / rollback possible).",
+    "confirmButton": "Supprimer définitivement",
+    "types": {
+      "project": "ce projet",
+      "space": "cet espace",
+      "folder": "ce dossier",
+      "task": "cette tâche",
+      "checklistItem": "cet élément de checklist",
+      "timeEntry": "cette saisie de temps",
+      "attachment": "cette pièce jointe",
+      "comment": "ce commentaire",
+      "status": "ce statut",
+      "customField": "ce champ personnalisé",
+      "savedView": "cette vue sauvegardée",
+      "dependency": "cette dépendance",
+      "channel": "ce canal de discussion",
+      "message": "ce message",
+      "pgProfile": "ce profil PostgreSQL",
+      "memberAccess": "cet accès membre",
+      "planSite": "ce site personnalisé"
+    },
+    "details": {
+      "project": "Toutes les tâches, sous-tâches, commentaires, pièces jointes, statuts et suivis de temps de ce projet seront définitivement effacés.",
+      "space": "Tous les dossiers, projets, tâches et discussions rattachés à cet espace seront définitivement effacés.",
+      "task": "La tâche, ses sous-tâches, checklists, commentaires, pièces jointes et saisies de temps seront définitivement effacés.",
+      "channel": "Tous les messages et pièces jointes publiés dans ce canal seront définitivement effacés."
+    }
+  },
+  "tableView": {
+    "selectedCount": "{{count}} tâche(s) sélectionnée(s)",
+    "bulkStatus": "Changer le statut...",
+    "bulkPriority": "Changer la priorité...",
+    "selectAll": "Tout sélectionner",
+    "pinColumn": "Épingler la colonne Nom",
+    "unpinColumn": "Désépingler la colonne Nom",
+    "toggleColumns": "Afficher / masquer des colonnes",
+    "addRow": "Ajouter une ligne"
+  },
+  "teamView": {
+    "hint": "Glissez une tâche d'un collaborateur vers un autre pour la réassigner instantanément.",
+    "includeSubtasks": "Inclure les sous-tâches",
+    "unassignedSubtitle": "Tâches en attente d'affectation",
+    "emptyColumn": "Aucune tâche correspondante.",
+    "filters": {
+      "all": "Toutes",
+      "open": "Ouvertes",
+      "overdue": "En retard",
+      "done": "Terminées"
+    }
+  },
+  "planView": {
+    "tabSites": "Carte des sites",
+    "tabRoadmap": "Plan d'action (Phases & Jalons)",
+    "addCustomSite": "Placer un site personnalisé",
+    "cancelPlaceSite": "Annuler le placement",
+    "mapTitle": "Localisation des tâches par site",
+    "pinnedCount": "{{count}} / {{total}} localisée(s)",
+    "clickMapHint": "Cliquez sur la carte à l'emplacement souhaité puis nommez votre site.",
+    "siteNamePlaceholder": "Ex. Agence Nord, Entrepôt B, Client Lyon...",
+    "selectSiteTitle": "Détails du site",
+    "selectSiteHint": "Cliquez sur une épingle de la carte pour afficher les tâches rattachées à ce site.",
+    "emptySite": "Aucune tâche affectée à ce site pour le moment.",
+    "assignTasksTitle": "Affecter les tâches à un site",
+    "siteSelectLabel": "Site pour",
+    "noSite": "Non localisée",
+    "milestonesSection": "Jalons clés du projet"
   }
 }

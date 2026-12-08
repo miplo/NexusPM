@@ -89,9 +89,18 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^calendrier$/i }));
     expect(await screen.findByText(/glissez une tâche/i)).toBeInTheDocument();
 
-    // 5b. Vue Carte mentale, Vue Charge & Espace d'échange (Jalon 3)
+    // 5b. Vues Tableur, Carte mentale, Équipe, Plan, Charges & Discussion
+    fireEvent.click(screen.getByRole("button", { name: /^tableur$/i }));
+    expect(await screen.findByRole("button", { name: /ajouter une ligne/i })).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: /carte mentale/i }));
     expect(await screen.findByPlaceholderText(/ajouter une branche racine/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^équipe$/i }));
+    expect(await screen.findByText(/glissez une tâche d'un collaborateur/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^plan$/i }));
+    expect(await screen.findByText(/localisation des tâches par site/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^charges$/i }));
     expect(await screen.findByRole("button", { name: /planification \(capacité\)/i })).toBeInTheDocument();
@@ -155,11 +164,11 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.4 + 08 décembre 2026 + GNU AGPL v3.0 + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.1.0 + 08 décembre 2026 + GNU AGPL v3.0 + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v1.0.4").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v1.1.0").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("08 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("README.md")).toBeInTheDocument();
@@ -203,6 +212,14 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
     expect(await screen.findByRole("heading", { name: "Projet Alpha Renommé" })).toBeInTheDocument();
     expect(await screen.findByText("2026-12-20")).toBeInTheDocument();
+
+    // Garde-fou de confirmation sur Supprimer un projet (annulation conserve le projet intact)
+    fireEvent.click(screen.getByRole("button", { name: /^supprimer$/i }));
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    expect(screen.getByText(/suppression définitive/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^annuler$/i }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Projet Alpha Renommé" })).toBeInTheDocument();
 
     // 4. Paramètres de l'application (Jours ouvrés, 6 templates couleurs, Organisation, Licence AGPL)
     fireEvent.click(screen.getByRole("button", { name: /paramètres de l'application/i }));

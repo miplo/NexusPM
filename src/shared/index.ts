@@ -4,6 +4,12 @@ export { BrandLogo } from "./components/BrandLogo";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./components/Button";
 export { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/Card";
 export { ColorPicker, NEXUS_COLORS, type ColorPickerProps } from "./components/ColorPicker";
+export {
+  GlobalConfirmDeleteModal,
+  requestDeleteConfirmation,
+  useConfirmDeleteStore,
+  type DeleteConfirmationRequest,
+} from "./components/ConfirmDeleteModal";
 export { HelpTip, type HelpTipProps } from "./components/HelpTip";
 export { Input, type InputProps } from "./components/Input";
 export { LocaleToggle } from "./components/LocaleToggle";

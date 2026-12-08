@@ -40,6 +40,7 @@ import {
   LocaleToggle,
   Modal,
   ThemeToggle,
+  requestDeleteConfirmation,
 } from "@shared/index";
 
 interface ProfileFormState {
@@ -350,7 +351,13 @@ export function LauncherScreen() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleDeleteProfile(p.id)}
+                              onClick={() =>
+                                requestDeleteConfirmation({
+                                  itemLabel: `${p.name} (${p.host}:${p.port}/${p.database})`,
+                                  entityType: t("confirmDelete.types.pgProfile"),
+                                  onConfirm: () => handleDeleteProfile(p.id),
+                                })
+                              }
                               aria-label={t("launcher.online.deleteProfile")}
                               className="rounded-md p-1.5 text-text-muted hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
                             >

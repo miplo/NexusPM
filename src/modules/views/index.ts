@@ -12,4 +12,7 @@ export { GanttView } from "./GanttView";
 export { KanbanView } from "./KanbanView";
 export { ListView } from "./ListView";
 export { MindMapView } from "./MindMapView";
+export { PlanView } from "./PlanView";
+export { TableView } from "./TableView";
+export { TeamView } from "./TeamView";
 export { WorkloadView } from "./WorkloadView";

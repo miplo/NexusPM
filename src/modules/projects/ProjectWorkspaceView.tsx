@@ -12,6 +12,7 @@ import {
   GanttChartSquare,
   List,
   ListChecks,
+  MapPin,
   MessageSquare,
   Network,
   Pencil,
@@ -19,7 +20,9 @@ import {
   RotateCcw,
   Settings,
   SlidersHorizontal,
+  Table2,
   Trash2,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
@@ -48,6 +51,9 @@ import {
   KanbanView,
   ListView,
   MindMapView,
+  PlanView,
+  TableView,
+  TeamView,
   WorkloadView,
   type TaskFilterState,
 } from "@modules/views";
@@ -64,6 +70,7 @@ import {
   Input,
   Modal,
   Select,
+  requestDeleteConfirmation,
 } from "@shared/index";
 
 const FIELD_TYPES: CustomFieldType[] = [
@@ -192,6 +199,7 @@ export function ProjectWorkspaceView({
       statusId?: string;
       dueDate?: string;
       parentTaskId?: string | null;
+      assigneeId?: string | null;
     }) =>
       ipcClient.createTask({
         projectId,
@@ -199,6 +207,7 @@ export function ProjectWorkspaceView({
         statusId: vars.statusId,
         dueDate: vars.dueDate,
         parentTaskId: vars.parentTaskId ?? null,
+        assigneeId: vars.assigneeId ?? null,
       }),
     onSuccess: () => {
       setErrorMsg(null);
@@ -240,6 +249,7 @@ export function ProjectWorkspaceView({
     mutationFn: (vars: {
       task: TaskSummary;
       patch: Partial<{
+        title: string;
         statusId: string;
         priority: TaskPriority;
         assigneeId: string | null;
@@ -250,7 +260,7 @@ export function ProjectWorkspaceView({
       ipcClient.updateTask({
         taskId: vars.task.id,
         statusId: vars.patch.statusId ?? vars.task.statusId,
-        title: vars.task.title,
+        title: vars.patch.title ?? vars.task.title,
         description: vars.task.description,
         priority: vars.patch.priority ?? vars.task.priority,
         assigneeId:
@@ -553,9 +563,12 @@ export function ProjectWorkspaceView({
 
   const isTaskView =
     activeTab === "list" ||
+    activeTab === "table" ||
     activeTab === "kanban" ||
     activeTab === "gantt" ||
-    activeTab === "calendar";
+    activeTab === "calendar" ||
+    activeTab === "team" ||
+    activeTab === "plan";
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-6">
@@ -668,7 +681,14 @@ export function ProjectWorkspaceView({
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => deleteProjectMut.mutate()}
+              onClick={() =>
+                requestDeleteConfirmation({
+                  itemLabel: project.name,
+                  entityType: t("confirmDelete.types.project"),
+                  details: t("confirmDelete.details.project"),
+                  onConfirm: () => deleteProjectMut.mutate(),
+                })
+              }
               leftIcon={<Trash2 className="h-3.5 w-3.5 text-status-danger" />}
             >
               {t("common.delete")}
@@ -692,10 +712,13 @@ export function ProjectWorkspaceView({
           [
             ["dashboard", BarChart3, "projects.tabs.dashboard"],
             ["list", List, "projects.tabs.list"],
+            ["table", Table2, "projects.tabs.table"],
             ["kanban", Columns3, "projects.tabs.kanban"],
             ["gantt", GanttChartSquare, "projects.tabs.gantt"],
             ["calendar", CalendarIcon, "projects.tabs.calendar"],
             ["mindmap", Network, "projects.tabs.mindmap"],
+            ["team", UserCheck, "projects.tabs.team"],
+            ["plan", MapPin, "projects.tabs.plan"],
             ["workload", Users, "projects.tabs.workload"],
             ["chat", MessageSquare, "projects.tabs.chat"],
           ] as const
@@ -881,7 +904,13 @@ export function ProjectWorkspaceView({
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteSavedViewMut.mutate(sv.id)}
+                    onClick={() =>
+                      requestDeleteConfirmation({
+                        itemLabel: sv.name,
+                        entityType: t("confirmDelete.types.savedView"),
+                        onConfirm: () => deleteSavedViewMut.mutate(sv.id),
+                      })
+                    }
                     aria-label={t("common.delete")}
                     className="text-text-muted hover:text-status-danger cursor-pointer"
                   >
@@ -913,6 +942,20 @@ export function ProjectWorkspaceView({
           customFields={customFields}
           users={users}
           filters={filters}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
+          onQuickCreate={(title, statusId) => createTaskMut.mutate({ title, statusId })}
+          onInlineUpdate={(task, patch) => updateTaskMut.mutate({ task, patch })}
+        />
+      ) : null}
+
+      {activeTab === "table" ? (
+        <TableView
+          tasks={filteredTasks}
+          allTasks={allTasks}
+          statuses={statuses}
+          customFields={customFields}
+          users={users}
           canWrite={canWrite}
           onSelectTask={(id) => openTask(id)}
           onQuickCreate={(title, statusId) => createTaskMut.mutate({ title, statusId })}
@@ -957,7 +1000,9 @@ export function ProjectWorkspaceView({
       {activeTab === "calendar" ? (
         <CalendarView
           tasks={filteredTasks}
+          allTasks={allTasks}
           statuses={statuses}
+          users={users}
           canWrite={canWrite}
           onSelectTask={(id) => openTask(id)}
           onRescheduleTask={(task, dueDate) =>
@@ -982,6 +1027,36 @@ export function ProjectWorkspaceView({
           onReparentTask={(taskId, newParentId) =>
             reparentTaskMut.mutate({ taskId, newParentId })
           }
+        />
+      ) : null}
+
+      {activeTab === "team" ? (
+        <TeamView
+          tasks={filteredTasks}
+          allTasks={allTasks}
+          statuses={statuses}
+          users={users}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
+          onReassignTask={(task, assigneeId) =>
+            updateTaskMut.mutate({ task, patch: { assigneeId } })
+          }
+          onQuickCreateForUser={(title, assigneeId) =>
+            createTaskMut.mutate({ title, assigneeId })
+          }
+        />
+      ) : null}
+
+      {activeTab === "plan" ? (
+        <PlanView
+          projectId={projectId}
+          tasks={filteredTasks}
+          allTasks={allTasks}
+          statuses={statuses}
+          customFields={customFields}
+          users={users}
+          canWrite={canWrite}
+          onSelectTask={(id) => openTask(id)}
         />
       ) : null}
 
@@ -1121,7 +1196,13 @@ export function ProjectWorkspaceView({
                                   size="sm"
                                   variant="ghost"
                                   disabled={statuses.length <= 1}
-                                  onClick={() => deleteStatusMut.mutate(st.id)}
+                                  onClick={() =>
+                                    requestDeleteConfirmation({
+                                      itemLabel: st.name,
+                                      entityType: t("confirmDelete.types.status"),
+                                      onConfirm: () => deleteStatusMut.mutate(st.id),
+                                    })
+                                  }
                                 >
                                   <Trash2 className="h-3.5 w-3.5 text-status-danger" />
                                 </Button>
@@ -1281,7 +1362,13 @@ export function ProjectWorkspaceView({
                                   <Button
                                     size="sm"
                                     variant="ghost"
-                                    onClick={() => deleteFieldMut.mutate(field.id)}
+                                    onClick={() =>
+                                      requestDeleteConfirmation({
+                                        itemLabel: field.name,
+                                        entityType: t("confirmDelete.types.customField"),
+                                        onConfirm: () => deleteFieldMut.mutate(field.id),
+                                      })
+                                    }
                                   >
                                     <Trash2 className="h-3.5 w-3.5 text-status-danger" />
                                   </Button>

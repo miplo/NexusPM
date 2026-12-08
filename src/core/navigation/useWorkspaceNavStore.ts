@@ -3,10 +3,13 @@ import { create } from "zustand";
 export type ProjectTab =
   | "dashboard"
   | "list"
+  | "table"
   | "kanban"
   | "gantt"
   | "calendar"
   | "mindmap"
+  | "team"
+  | "plan"
   | "workload"
   | "chat";
 
