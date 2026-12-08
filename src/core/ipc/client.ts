@@ -956,6 +956,9 @@ export const ipcClient = {
   async createTask(request: CreateTaskRequest): Promise<TaskSummary> {
     if (!isTauriRuntime()) {
       const now = new Date().toISOString();
+      const parent = request.parentTaskId
+        ? mock.tasks.find((t) => t.id === request.parentTaskId)
+        : undefined;
       const defaultStatus =
         request.statusId ??
         mock.statuses.find((s) => s.projectId === request.projectId)?.id ??
@@ -969,8 +972,8 @@ export const ipcClient = {
         description: request.description ?? "",
         priority: request.priority ?? "normal",
         assigneeId: request.assigneeId ?? null,
-        startDate: request.startDate ?? null,
-        dueDate: request.dueDate ?? null,
+        startDate: request.startDate ?? parent?.startDate ?? null,
+        dueDate: request.dueDate ?? parent?.dueDate ?? null,
         estimatedMinutes: request.estimatedMinutes ?? null,
         position: mock.tasks.filter((t) => t.projectId === request.projectId).length,
         isMilestone: request.isMilestone ?? false,
@@ -1510,6 +1513,44 @@ export const ipcClient = {
       return created;
     }
     return invoke<TaskSummary[]>("import_tasks_batch", { projectId, rows });
+  },
+
+  async saveExportFile(
+    fileName: string,
+    bytes: Uint8Array,
+    mimeType = "application/octet-stream",
+  ): Promise<string> {
+    if (!isTauriRuntime()) {
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      const blob = new Blob([copy], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return fileName;
+    }
+    const chunkSize = 0x8000;
+    const chunks: string[] = [];
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+      const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+      let s = "";
+      for (let j = 0; j < slice.length; j += 1) {
+        s += String.fromCharCode(slice[j]!);
+      }
+      chunks.push(s);
+    }
+    const dataBase64 = btoa(chunks.join(""));
+    return invoke<string>("save_export_file", { fileName, dataBase64 });
+  },
+
+  async revealExportedFile(path: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>("reveal_exported_file", { path });
   },
 
   // --- Mind Map hierarchy, Chat & Notifications (Jalon 3) ---

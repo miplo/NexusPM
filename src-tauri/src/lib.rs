@@ -250,6 +250,8 @@ pub fn run() {
             commands::audit_export::export_project_json,
             commands::audit_export::import_project_json,
             commands::audit_export::import_tasks_batch,
+            commands::audit_export::save_export_file,
+            commands::audit_export::reveal_exported_file,
             commands::collaboration::list_chat_channels,
             commands::collaboration::create_chat_channel,
             commands::collaboration::delete_chat_channel,

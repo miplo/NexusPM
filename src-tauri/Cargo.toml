@@ -1,6 +1,7 @@
 [package]
 name = "nexuspm"
 version = "1.0.1"
+license = "AGPL-3.0-only"
 description = "NexusPM — Application bureautique de gestion de projet (Local chiffré & Online PostgreSQL)"
 authors = ["MiPlo"]
 edition = "2021"

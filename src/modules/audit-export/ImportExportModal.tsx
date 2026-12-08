@@ -6,6 +6,7 @@ import {
   FileJson,
   FileSpreadsheet,
   FileText,
+  FolderOpen,
   Upload,
 } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
@@ -13,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import {
   extractErrorMessage,
   ipcClient,
+  isTauriRuntime,
   type CustomField,
   type Project,
   type ProjectExportBundle,
@@ -59,15 +61,30 @@ export function ImportExportModal({
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [exportedPath, setExportedPath] = useState<string | null>(null);
+  const [exportingKind, setExportingKind] = useState<string | null>(null);
 
-  const exportJsonMut = useMutation({
-    mutationFn: () => ipcClient.exportProjectJson(project.id),
-    onSuccess: (bundle) => {
-      setErrorMsg(null);
-      downloadJsonBackup(project.name, bundle);
-    },
-    onError: (err) => setErrorMsg(extractErrorMessage(err)),
-  });
+  const runExport = async (kind: string, fn: () => Promise<string>) => {
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setExportedPath(null);
+    setExportingKind(kind);
+    try {
+      const savedPath = await fn();
+      setExportedPath(savedPath);
+      setSuccessMsg(t("export.exportSuccess", { path: savedPath }));
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err));
+    } finally {
+      setExportingKind(null);
+    }
+  };
+
+  const handleExportJson = () =>
+    void runExport("json", async () => {
+      const bundle = await ipcClient.exportProjectJson(project.id);
+      return downloadJsonBackup(project.name, bundle);
+    });
 
   const importTasksMut = useMutation({
     mutationFn: async (file: File) => {
@@ -76,8 +93,10 @@ export function ImportExportModal({
     },
     onSuccess: (created) => {
       setErrorMsg(null);
+      setExportedPath(null);
       setSuccessMsg(t("export.importSuccess", { count: created.length }));
       void qc.invalidateQueries({ queryKey: ["project", project.id, "tasks"] });
+      void qc.invalidateQueries({ queryKey: ["project", project.id, "allTasks"] });
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
@@ -90,6 +109,7 @@ export function ImportExportModal({
     },
     onSuccess: (created) => {
       setErrorMsg(null);
+      setExportedPath(null);
       setSuccessMsg(t("export.restoreSuccess"));
       void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
       openProject(created.id, "dashboard");
@@ -133,9 +153,23 @@ export function ImportExportModal({
         ) : null}
 
         {successMsg ? (
-          <div className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{successMsg}</span>
+          <div className="flex flex-col gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-700 dark:text-emerald-300">
+            <div className="flex items-start gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="break-all">{successMsg}</span>
+            </div>
+            {exportedPath && isTauriRuntime() ? (
+              <div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void ipcClient.revealExportedFile(exportedPath)}
+                  leftIcon={<FolderOpen className="h-3.5 w-3.5" />}
+                >
+                  {t("export.revealFile")}
+                </Button>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -146,15 +180,21 @@ export function ImportExportModal({
           <div className="grid grid-cols-2 gap-2.5">
             <Button
               variant="secondary"
-              onClick={() => exportTasksToCsv(project, tasks, statuses, users)}
+              disabled={exportingKind !== null}
+              onClick={() =>
+                void runExport("csv", () => exportTasksToCsv(project, tasks, statuses, users))
+              }
               leftIcon={<Download className="h-4 w-4" />}
             >
               {t("export.exportCsv")}
             </Button>
             <Button
               variant="secondary"
+              disabled={exportingKind !== null}
               onClick={() =>
-                exportProjectToExcel(project, tasks, statuses, customFields, users)
+                void runExport("xlsx", () =>
+                  exportProjectToExcel(project, tasks, statuses, customFields, users),
+                )
               }
               leftIcon={<FileSpreadsheet className="h-4 w-4 text-emerald-600" />}
             >
@@ -162,15 +202,18 @@ export function ImportExportModal({
             </Button>
             <Button
               variant="secondary"
-              onClick={() => exportProjectToPdf(project, tasks, statuses, users)}
+              disabled={exportingKind !== null}
+              onClick={() =>
+                void runExport("pdf", () => exportProjectToPdf(project, tasks, statuses, users))
+              }
               leftIcon={<FileText className="h-4 w-4 text-rose-600" />}
             >
               {t("export.exportPdf")}
             </Button>
             <Button
               variant="secondary"
-              onClick={() => exportJsonMut.mutate()}
-              disabled={exportJsonMut.isPending}
+              disabled={exportingKind !== null}
+              onClick={handleExportJson}
               leftIcon={<FileJson className="h-4 w-4 text-brand-600" />}
             >
               {t("export.exportJson")}

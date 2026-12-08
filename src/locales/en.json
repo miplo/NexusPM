@@ -435,7 +435,9 @@
     "dependsOn": "Depends on",
     "taskLabel": "Task",
     "noDatedTasks": "Add start or due dates to tasks to schedule them on the Gantt timeline.",
-    "dragHint": "Drag any bar to shift dates or drag left/right edges to resize."
+    "dragHint": "Drag any bar to shift dates or drag left/right edges to resize.",
+    "collapseAll": "Collapse all",
+    "expandAll": "Expand all"
   },
   "calendar": {
     "month": "Month",
@@ -468,7 +470,9 @@
     "importCsvExcel": "Import CSV / Excel (.xlsx)",
     "importJson": "Restore JSON Project",
     "importSuccess": "{{count}} task(s) imported successfully.",
-    "restoreSuccess": "Project restored from JSON backup."
+    "restoreSuccess": "Project restored from JSON backup.",
+    "exportSuccess": "Export saved to: {{path}}",
+    "revealFile": "Show in folder"
   },
   "mindmap": {
     "hint": "Click a node to select it, add child subtasks, or reorganize hierarchy directly on the mind map.",
@@ -537,9 +541,9 @@
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
       "recentTitle": "Latest updates (v1.0.1)",
-      "recent1": "Rich text editor on tasks, subtask quick-completion checkboxes, and expand/collapse chevrons in List & Gantt.",
-      "recent2": "Full editable user profiles, centralized Admin RBAC, and an expanded 24-color palette across the app.",
-      "recent3": "Clarified time tracking (hours/minutes, edit/delete) exploited in Workload, 3 project dates, (?) help popovers, and ‹ / › + Esc navigation.",
+      "recent1": "Rich text editor, subtask completion checkboxes & automatic parent date inheritance, plus a Collapse all / Expand all toggle in Gantt view.",
+      "recent2": "Reliable native Windows exports (CSV, Excel .xlsx, PDF, JSON with Show in folder), full editable user profiles, centralized Admin RBAC, and 24 colors.",
+      "recent3": "Clarified time tracking exploited in Workload, 3 project dates, (?) help popovers, ‹ / › + Esc navigation, GNU AGPL v3.0 license, and dual Windows installers (Setup + Update).",
       "upcomingTitle": "Coming up on the roadmap",
       "upcoming1": "No-code workflow automations (conditional rules on status or due date changes).",
       "upcoming2": "Read-only client sharing portal and cross-project executive reports.",
@@ -684,7 +688,7 @@
     "gantt": {
       "title": "Gantt Timeline Controls",
       "content": "Plan schedules across tasks, subtasks, milestones, and dependencies.",
-      "bullet1": "Subtasks are expanded by default under their parent task: click the left chevron to collapse or expand them.",
+      "bullet1": "Subtasks are expanded by default under their parent task: use each task's chevron or the Collapse all / Expand all button in the top bar.",
       "bullet2": "Drag a bar to shift dates or drag its left/right edges to resize duration.",
       "bullet3": "Use the Dependencies panel below to link tasks (with cycle prevention)."
     },
@@ -707,6 +711,8 @@
     "modalSubtitle": "Software version details, copyright, and complete documentation.",
     "releaseDateLabel": "Release date",
     "releaseDateValue": "December 8, 2026",
+    "licenseLabel": "License",
+    "licenseValue": "GNU AGPL v3.0",
     "rightsReserved": "All rights reserved"
   }
 }

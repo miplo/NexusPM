@@ -1494,7 +1494,7 @@ export function ProjectWorkspaceView({
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         project={project}
-        tasks={tasksQuery.data ?? []}
+        tasks={allTasks}
         statuses={statuses}
         customFields={customFields}
         users={users}

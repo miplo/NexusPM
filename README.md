@@ -1,6 +1,6 @@
 # NexusPM
 
-Application bureautique Windows (`.exe`) de gestion de projet inspirée des applications modernes et récentes de gestion de projet, bâtie sur **Tauri v2**, **Rust**, **React 19**, **TypeScript** et **Tailwind CSS v4**.
+Application bureautique Windows (`.exe`) de gestion de projet inspirée des applications modernes et récentes de gestion de projet, bâtie sur **Tauri v2**, **Rust**, **React 19**, **TypeScript** et **Tailwind CSS v4**, distribuée sous licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
 
 ---
 
@@ -19,17 +19,30 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Fonctionnalités disponibles (Version 1.0.1 — 08 décembre 2026)
+## Notes de version — Version 1.0.1 (08 décembre 2026)
+
+### Nouveautés & améliorations v1.0.1
+
+- **Import / Export natif Windows opérationnel** : écriture directe dans votre dossier `Téléchargements` via commande Rust sécurisée pour tous les formats (**CSV** compatible Excel `;` UTF-8, **Excel `.xlsx`**, **rapport PDF**, **sauvegarde JSON** incluant les sous-tâches, ainsi que les pièces jointes), avec confirmation du chemin exact et bouton **« Afficher dans le dossier »** (Explorateur Windows).
+- **Double packaging Windows sans perte de données** :
+  - `NexusPM_1.0.1_x64-setup.exe` : **nouvelle installation** complète sur un nouveau poste Windows.
+  - `NexusPM_1.0.1_x64-update.exe` : **mise à jour d'une installation existante** avec fermeture propre de NexusPM, sauvegarde automatique de sécurité du coffre local (`nexuspm.nxdb.pre-1.0.1.bak`) et remplacement exclusif de `nexuspm.exe` — **zéro perte de données** (projets, tâches, pièces jointes, clé Windows Credential Manager et profils PostgreSQL conservés intacts).
+- **Sous-tâches enrichies** : validation rapide par case à cocher (`À faire` ↔ `Terminé`), **héritage automatique des dates de début et d'échéance** de la tâche parente à la création, chevrons déplier/replier en **Vue Liste** et en **Vue Gantt**, plus bouton **« Tout replier / Tout déplier »** en un clic dans la barre Gantt.
+- **Administration & Matrice RBAC centralisée** : fiches utilisateurs complètes éditables (Prénom, Nom, email immuable, Téléphone, Organisation, Titre, Service, Rôle global, Activé Oui/Non, Commentaire, 24 couleurs), réinitialisation de mot de passe, protection contre l'auto-désactivation et matrice RBAC par Espace réservée à l'Administrateur.
+- **Pilotage projets & paramétrage à la volée** : 3 dates de suivi projet (**Début**, **Échéance**, **Fin réelle**), édition complète des statuts et champs personnalisés, et palette étendue à **24 couleurs** dans toute l'application.
+- **Tâches, Suivi du temps & Ergonomie** : **éditeur de texte enrichi** pour la description, tags `#tag` indexés dans `Ctrl+K`, suivi du temps clarifié (chronomètre live + saisie Heures/Minutes éditable & supprimable) exploité dans **Charge → Suivi du temps**, navigation `‹` / `›` entre cartes, fermeture `Échap` généralisée et aide contextuelle `?`.
+- **Licence** : passage à la licence **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+
+---
+
+## Fonctionnalités complètes
 
 - **Launcher hybride Local / Online** : ouverture ou création du coffre chiffré local AES-256-GCM, gestion complète des profils PostgreSQL avec test de connectivité/latence/TLS, assistant 1er Administrateur (`Argon2id`) et connexion sécurisée.
-- **Administration & Matrice RBAC centralisée** : fiches utilisateurs complètes (Prénom, Nom, email immuable, Téléphone, Organisation, Titre, Service, Rôle global, Activé Oui/Non, Commentaire, 24 couleurs), réinitialisation de mot de passe, protection contre l'auto-désactivation et matrice RBAC par Espace réservée à l'Administrateur.
-- **Espaces, Dossiers, Projets & Templates** : arborescence sidebar, regroupement et glisser-déposer de projets dans les dossiers, 3 dates de pilotage projet (**Début**, **Échéance**, **Fin réelle**), modèles réutilisables et **duplication profonde** avec décalage automatique des dates.
-- **Paramétrage à la volée** : création, **modification**, réordonnancement et suppression de statuts personnalisés et champs personnalisés (8 types métier), avec palette étendue à **24 couleurs**.
-- **Gestion complète des tâches** : **éditeur de texte enrichi** pour la description, sous-tâches avec validation rapide par case à cocher, checklists, priorités, jalons, tags colorés indexés dans `Ctrl+K`, champs custom, commentaires `@mentions`, pièces jointes sécurisées, suivi du temps clarifié (chronomètre live + saisie Heures/Minutes éditable & supprimable), navigation `‹` / `›` entre cartes et fermeture `Échap` généralisée + aide contextuelle `?`.
+- **Espaces, Dossiers, Projets & Templates** : arborescence sidebar, regroupement et glisser-déposer de projets dans les dossiers, 3 dates de pilotage projet, modèles réutilisables et **duplication profonde** avec décalage automatique des dates.
 - **Vues & Pilotage** :
   - **Tableau de bord** : KPIs et 4 graphiques interactifs (`Recharts`).
   - **Vue Liste** (groupement, tri, édition inline, chevron déplier/replier les sous-tâches) & **Vue Kanban** (drag & drop `@dnd-kit`).
-  - **Vue Gantt** : timeline zoomable (Jour/Semaine/Mois/Trimestre), sous-tâches affichées par défaut avec chevron déplier/replier, déplacement/redimensionnement, **dépendances** (flèches SVG + anti-cycles) et **jalons**.
+  - **Vue Gantt** : timeline zoomable (Jour/Semaine/Mois/Trimestre), sous-tâches affichées par défaut avec chevron par tâche + switch **Tout replier / Tout déplier**, déplacement/redimensionnement, **dépendances** (flèches SVG + anti-cycles) et **jalons**.
   - **Vue Calendrier** : Mois / Semaine / Jour avec **drag & drop** des échéances.
   - **Vue Carte mentale (Mind Map)** : graphe hiérarchique interactif (`@xyflow/react`), création de branches/sous-tâches et réorganisation hiérarchique.
   - **Vue Charge (Workload) & Suivi du temps** : répartition hebdomadaire par collaborateur vs capacité configurable avec alertes de surcharge **et** onglet dédié **Suivi du temps** (synthèse par collaborateur + journal éditable).
@@ -37,7 +50,22 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 - **Collaboration, Alertes & Portabilité** :
   - **Espace d'échange (Chat)** : canaux par Espace et par Projet, réponses en fil, `@mentions`, pièces jointes et recherche — synchronisé en temps réel en Mode Online.
   - **Notifications hybrides** : cloche + badge non-lu, centre de notifications, préférences configurables, toasts in-app, rappels d'échéance programmés et alertes **Windows natives** (`tauri-plugin-notification`).
-  - **Journal d'activité (Audit Log)** filtrable et **Import / Export** (CSV, Excel `.xlsx`, PDF, JSON).
+  - **Journal d'activité (Audit Log)** filtrable et **Import / Export** natif Windows (CSV, Excel `.xlsx`, PDF, JSON).
+
+---
+
+## Installation & Mise à jour (Windows)
+
+Deux exécutables sont générés à chaque release Windows (dans les artefacts GitHub Actions `NexusPM-Windows-x64` ou via `npm run tauri:build:release`) :
+
+| Exécutable | Cas d'usage | Impact sur vos données locales |
+| --- | --- | --- |
+| `NexusPM_1.0.1_x64-setup.exe` | **Nouvelle installation** sur un nouveau PC Windows (crée les raccourcis et l'entrée Windows) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_1.0.1_x64-update.exe` | **Mise à jour d'un NexusPM déjà installé** (PC perso ou pro, sans droits admin requis) | **Zéro perte** : sauvegarde auto de `nexuspm.nxdb` dans `data\backups\`, puis remplacement uniquement de `nexuspm.exe` |
+
+> Vos données locales sont toujours isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos clés dans le **Gestionnaire d'identifiants Windows** — totalement séparées du dossier d'installation `%LOCALAPPDATA%\NexusPM\`. Les migrations de schéma (`V001` → `V003`) s'appliquent automatiquement à l'ouverture.
+
+Consultez le guide complet : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLATION_ET_POSTGRESQL.md).
 
 ---
 
@@ -48,13 +76,9 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 - [x] **Jalon 2** — Tableau de bord KPIs/graphiques, Vue Gantt (dépendances & jalons), Vue Calendrier drag & drop, Journal d'audit UI, Import/Export (CSV, Excel `.xlsx`, PDF, JSON)
 - [x] **Jalon 3** — Carte mentale (`@xyflow/react`), Vue Charge (Workload), Espace d'échange (Chat), Notifications hybrides In-App + Windows natif & rappels d'échéance
 - [x] **Jalon 4** — Adaptateur Online PostgreSQL + TLS natif Windows + temps réel `LISTEN / NOTIFY`, profils Keyring, optimisation bundle, guide d'installation & packaging `.exe` final
-- [x] **v1.0.1 (08 décembre 2026)** — Migration SQL `V003`, fiches utilisateurs complètes & RBAC centralisé Admin, 3 dates projet, édition statuts/champs custom, palette 24 couleurs, éditeur riche, sous-tâches cochables + chevrons Liste/Gantt, suivi du temps clarifié & exploité dans Charge, recherche globale `#tags`, aide contextuelle `?`, navigation `‹`/`›` & fermeture `Échap` généralisée
+- [x] **v1.0.1 (08 décembre 2026)** — Migration SQL `V003`, fiches utilisateurs complètes & RBAC centralisé Admin, 3 dates projet, édition statuts/champs custom, palette 24 couleurs, éditeur riche, sous-tâches cochables + héritage dates + switch Tout replier/déplier Gantt, exports natifs Windows (CSV/Excel/PDF/JSON), suivi du temps dans Charge, recherche `#tags`, aide `?`, `‹`/`›` + `Échap`, double packaging Setup/Update Windows & licence GNU AGPL v3.0
 
 ---
-
-## Documentation & Déploiement
-
-Consultez le guide complet : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLATION_ET_POSTGRESQL.md).
 
 ## Démarrage en développement
 
@@ -72,8 +96,8 @@ npm run test
 cargo test --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
-# Build Windows (.exe Release / NSIS)
-npm run tauri:build
+# Générer les 2 exécutables Windows Release (-setup.exe + -update.exe)
+npm run tauri:build:release
 ```
 
 ## PostgreSQL local de développement (Mode Online)
@@ -81,3 +105,11 @@ npm run tauri:build
 ```powershell
 docker compose -f docker/docker-compose.yml up -d
 ```
+
+---
+
+## Licence
+
+Copyright © 2026 **SYNíR Studio** (`synir.studio@gmail.com`).
+
+Ce projet est distribué sous licence **GNU Affero General Public License v3.0 (AGPL-3.0)**. Consultez le fichier [LICENSE](LICENSE) pour le texte complet de la licence.

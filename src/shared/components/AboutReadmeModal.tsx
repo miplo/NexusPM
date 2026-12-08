@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, Copyright, HelpCircle, Mail } from "lucide-react";
+import { BookOpen, Calendar, Copyright, HelpCircle, Mail, Scale } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import readmeRaw from "../../../README.md?raw";
@@ -169,6 +169,78 @@ function ReadmeMarkdown({ content }: { content: string }) {
       continue;
     }
 
+    if (trimmed.startsWith("> ")) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && (lines[i] ?? "").trim().startsWith("> ")) {
+        quoteLines.push((lines[i] ?? "").trim().slice(2));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={key++}
+          className="rounded-r-lg border-l-2 border-brand-500 bg-brand-500/5 px-3 py-2 text-xs leading-relaxed text-text-secondary"
+        >
+          {renderInlineMarkdown(quoteLines.join(" "))}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+      const tableLines: string[] = [];
+      while (
+        i < lines.length &&
+        (lines[i] ?? "").trim().startsWith("|") &&
+        (lines[i] ?? "").trim().endsWith("|")
+      ) {
+        tableLines.push((lines[i] ?? "").trim());
+        i++;
+      }
+      const parseCells = (row: string) =>
+        row
+          .slice(1, -1)
+          .split("|")
+          .map((cell) => cell.trim());
+      const [headerRow, separatorRow, ...bodyRows] = tableLines;
+      const isSeparator = separatorRow
+        ? /^\|?[\s:-]+(\|[\s:-]+)+\|?$/.test(separatorRow)
+        : false;
+      const headers = headerRow ? parseCells(headerRow) : [];
+      const rows = (isSeparator ? bodyRows : [separatorRow, ...bodyRows].filter(Boolean))
+        .filter((r): r is string => Boolean(r))
+        .map(parseCells);
+
+      blocks.push(
+        <div key={key++} className="overflow-x-auto rounded-lg border border-border-default">
+          <table className="w-full border-collapse text-left text-xs">
+            {headers.length > 0 && (
+              <thead className="bg-bg-secondary text-text-primary">
+                <tr>
+                  {headers.map((cell, idx) => (
+                    <th key={idx} className="border-b border-border-default px-3 py-2 font-semibold">
+                      {renderInlineMarkdown(cell)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+            )}
+            <tbody className="divide-y divide-border-subtle text-text-secondary">
+              {rows.map((cells, rIdx) => (
+                <tr key={rIdx} className="bg-bg-primary/60">
+                  {cells.map((cell, cIdx) => (
+                    <td key={cIdx} className="px-3 py-2 align-top leading-relaxed">
+                      {renderInlineMarkdown(cell)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
+
     blocks.push(
       <p key={key++} className="text-xs leading-relaxed text-text-secondary">
         {renderInlineMarkdown(trimmed)}
@@ -216,9 +288,15 @@ export function AboutHelpButton() {
                     </span>
                     <Badge variant="brand">{APP_VERSION}</Badge>
                   </div>
-                  <p className="mt-0.5 flex items-center gap-1.5 text-xs text-text-secondary">
-                    <Calendar className="h-3.5 w-3.5 text-text-muted" />
-                    {t("about.releaseDateLabel")} : <strong>{t("about.releaseDateValue")}</strong>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-secondary">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5 text-text-muted" />
+                      {t("about.releaseDateLabel")} : <strong>{t("about.releaseDateValue")}</strong>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Scale className="h-3.5 w-3.5 text-text-muted" />
+                      {t("about.licenseLabel")} : <strong>{t("about.licenseValue")}</strong>
+                    </span>
                   </p>
                 </div>
               </div>
@@ -226,7 +304,7 @@ export function AboutHelpButton() {
               <div className="flex flex-col items-start gap-1 text-xs sm:items-end">
                 <span className="flex items-center gap-1.5 font-semibold text-text-primary">
                   <Copyright className="h-3.5 w-3.5 text-brand-500" />
-                  © 2026 {COPYRIGHT_HOLDER} — {t("about.rightsReserved")}
+                  © 2026 {COPYRIGHT_HOLDER}
                 </span>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}

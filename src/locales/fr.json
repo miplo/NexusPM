@@ -435,7 +435,9 @@
     "dependsOn": "Dépend de",
     "taskLabel": "Tâche",
     "noDatedTasks": "Ajoutez une date de début ou d'échéance à vos tâches pour les piloter sur la timeline Gantt.",
-    "dragHint": "Glissez une barre pour décaler ses dates ou étirez ses bords pour redimensionner."
+    "dragHint": "Glissez une barre pour décaler ses dates ou étirez ses bords pour redimensionner.",
+    "collapseAll": "Tout replier",
+    "expandAll": "Tout déplier"
   },
   "calendar": {
     "month": "Mois",
@@ -468,7 +470,9 @@
     "importCsvExcel": "Importer CSV / Excel (.xlsx)",
     "importJson": "Restaurer un projet JSON",
     "importSuccess": "{{count}} tâche(s) importée(s) avec succès.",
-    "restoreSuccess": "Projet restauré depuis la sauvegarde JSON."
+    "restoreSuccess": "Projet restauré depuis la sauvegarde JSON.",
+    "exportSuccess": "Export enregistré dans : {{path}}",
+    "revealFile": "Afficher dans le dossier"
   },
   "mindmap": {
     "hint": "Cliquez sur un nœud pour le sélectionner, ajoutez une sous-tâche ou réorganisez la hiérarchie directement depuis la carte mentale.",
@@ -537,9 +541,9 @@
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
       "recentTitle": "Dernières nouveautés (v1.0.1)",
-      "recent1": "Éditeur de texte enrichi sur les tâches, cases à cocher sur les sous-tâches et chevrons déplier/replier en Liste & Gantt.",
-      "recent2": "Fiches utilisateurs complètes éditables, RBAC centralisé Admin et 24 couleurs harmonieuses sur toute l'application.",
-      "recent3": "Suivi du temps clarifié (heures/minutes, édition/suppression) exploité dans Charge, 3 dates projet, aide contextuelle (?) et navigation ‹ / › + Échap.",
+      "recent1": "Éditeur enrichi, cases à cocher & héritage automatique des dates sur les sous-tâches, et switch Tout replier / Tout déplier en vue Gantt.",
+      "recent2": "Exports natifs Windows fiabilisés (CSV, Excel .xlsx, PDF, JSON avec ouverture directe dans l'Explorateur), fiches utilisateurs éditables, RBAC centralisé Admin et 24 couleurs.",
+      "recent3": "Suivi du temps clarifié exploité dans Charge, 3 dates projet, aide (?), navigation ‹ / › + Échap, licence GNU AGPL v3.0 et double packaging Windows (Setup + Mise à jour sans perte).",
       "upcomingTitle": "Prochainement sur la feuille de route",
       "upcoming1": "Automatisations sans code (règles conditionnelles sur changement de statut ou échéance).",
       "upcoming2": "Portail de partage lecture seule et rapports consolidés multi-projets.",
@@ -684,7 +688,7 @@
     "gantt": {
       "title": "Pilotage sur le diagramme de Gantt",
       "content": "Visualisez l'enchaînement temporel des tâches, sous-tâches, jalons et dépendances.",
-      "bullet1": "Les sous-tâches sont affichées par défaut sous leur tâche parente : cliquez sur le chevron à gauche pour les replier ou les déplier.",
+      "bullet1": "Les sous-tâches sont affichées par défaut sous leur tâche parente : utilisez le chevron par tâche ou le bouton « Tout replier / Tout déplier » en haut à droite.",
       "bullet2": "Glissez une barre pour décaler ses dates ou étirez ses extrémités gauche/droite pour ajuster sa durée.",
       "bullet3": "Utilisez la zone Dépendances en bas pour lier deux tâches (avec protection anti-cycles)."
     },
@@ -707,6 +711,8 @@
     "modalSubtitle": "Informations de version, licence et guide complet du logiciel.",
     "releaseDateLabel": "Date de version",
     "releaseDateValue": "08 décembre 2026",
+    "licenseLabel": "Licence",
+    "licenseValue": "GNU AGPL v3.0",
     "rightsReserved": "Tous droits réservés"
   }
 }
