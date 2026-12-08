@@ -863,7 +863,10 @@
     },
     "license": {
       "title": "Software License (GitHub)",
-      "subtitle": "Full official text of the GNU Affero General Public License v3.0 (repository LICENSE file).",
+      "subtitle": "Full text of the GNU Affero General Public License v3.0 (official English text + French translation).",
+      "langFr": "Français",
+      "langEn": "English (Official)",
+      "frDisclaimer": "Unofficial French translation provided for convenience — only the original English text (LICENSE file on GitHub) is legally binding.",
       "copy": "Copy text",
       "copied": "Copied!"
     }

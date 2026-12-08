@@ -222,8 +222,10 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
     expect(await screen.findByText("SYNíR Entreprise SAS")).toBeInTheDocument();
 
-    // Licence complète GitHub
+    // Licence complète (Français par défaut + bascule vers l'original anglais GitHub)
     fireEvent.click(screen.getByRole("button", { name: /^licence$/i }));
+    expect(await screen.findByText(/LICENCE PUBLIQUE GÉNÉRALE GNU AFFERO/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /english \(officiel\)/i }));
     expect((await screen.findAllByText(/GNU AFFERO GENERAL PUBLIC LICENSE/i)).length).toBeGreaterThanOrEqual(2);
   });
 });
