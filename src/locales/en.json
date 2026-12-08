@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v1.0 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v1.0.1 — Local AES-256 & Online PostgreSQL"
   },
   "common": {
     "cancel": "Cancel",
@@ -10,6 +10,9 @@
     "create": "Create",
     "delete": "Delete",
     "edit": "Edit",
+    "close": "Close",
+    "yes": "Yes",
+    "no": "No",
     "name": "Name",
     "description": "Description",
     "color": "Color",
@@ -172,7 +175,9 @@
     "dueDate": "Target due date",
     "markAsTemplate": "Save as reusable template",
     "membersTitle": "Space members & permissions",
-    "membersSubtitle": "Permissions set here apply by default to all projects in the space (can be overridden per project).",
+    "membersSubtitle": "Permissions set here apply to all projects in the space.",
+    "membersReadOnlyHint": "Read-only overview of space access. Permissions are centrally managed in Admin & Permissions (Administrator only).",
+    "manageInAdmin": "Manage in Admin & Permissions",
     "addMember": "Assign role",
     "selectUser": "Select a user",
     "removeMember": "Remove",
@@ -191,8 +196,17 @@
     "useTemplate": "Use template",
     "renameTitle": "Rename project",
     "renameSubtitle": "Project names must be unique across the workspace.",
+    "editTitle": "Edit project",
+    "editSubtitle": "Update project name, description, color, and tracking dates.",
+    "datesSection": "Project dates",
+    "startDate": "Start date",
+    "dueDate": "Due date",
+    "endDate": "Actual end date",
+    "startDateShort": "Start",
+    "dueDateShort": "Due",
+    "endDateShort": "End",
     "settingsTitle": "Project Settings",
-    "settingsSubtitle": "Configure statuses, custom fields, and RBAC permissions for this project.",
+    "settingsSubtitle": "Configure statuses and custom fields for this project (access rights are managed in Admin & Permissions).",
     "settingsButton": "Settings",
     "tabs": {
       "dashboard": "Dashboard",
@@ -213,6 +227,7 @@
       "title": "On-the-fly Custom Statuses",
       "subtitle": "Tailor this project's workflow: names, colors, categories, and display order.",
       "addTitle": "Add a status",
+      "editTitle": "Edit status",
       "namePlaceholder": "e.g. QA Review",
       "category": "Category",
       "categories": {
@@ -227,6 +242,7 @@
       "title": "On-the-fly Custom Fields",
       "subtitle": "Extend tasks in this project with your own domain columns.",
       "addTitle": "Add a custom field",
+      "editTitle": "Edit custom field",
       "namePlaceholder": "e.g. Budget, Client, Environment...",
       "type": "Field type",
       "optionsLabel": "Dropdown options (comma-separated)",
@@ -265,25 +281,45 @@
   },
   "admin": {
     "title": "Administration & RBAC Matrix",
-    "subtitle": "Manage user accounts and fine-grained permissions per Space and Project.",
+    "subtitle": "Manage user profiles and control access rights per Space (Global Administrator only).",
     "tabs": {
       "users": "User accounts",
       "rbac": "Permissions Matrix (RBAC)"
     },
     "createUser": "Create user",
     "createUserTitle": "New user account",
+    "editUserTitle": "Edit user profile",
     "createUserDesc": "Password is hashed locally with Argon2id.",
     "displayName": "Full name",
+    "firstName": "First name",
+    "lastName": "Last name",
     "email": "Email address",
+    "emailReadOnlyHint": "Email is used as the login identifier and cannot be changed.",
+    "phone": "Phone",
+    "organization": "Organization",
+    "organizationCol": "Organization",
+    "jobTitle": "Job title",
+    "department": "Department",
+    "notes": "Comments / Notes",
+    "notesPlaceholder": "Additional notes about this user...",
+    "preferredLocale": "Language",
+    "activeField": "Account active",
     "password": "Initial password (≥ 8 chars)",
     "globalRole": "Global role",
     "status": "Status",
     "active": "Active",
     "inactive": "Disabled",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "youBadge": "You",
+    "cannotDeactivateSelf": "You cannot deactivate your own administrator account.",
+    "cannotEditSelfRole": "You cannot change your own administrator role.",
+    "globalAdminProtected": "A global administrator automatically has full access and cannot be removed.",
     "toggleActive": "Toggle active",
     "resetPassword": "Reset password",
     "resetPasswordTitle": "Reset password",
     "newPassword": "New password (≥ 8 chars)",
+    "rbacCentralizedDesc": "Assign access roles per Space. Only a Global Administrator can update this matrix.",
     "rbacSelectSpace": "Select a space",
     "rbacSelectProject": "Refine on a project (optional)",
     "rbacSpaceLevel": "Space-level permissions",
@@ -294,7 +330,15 @@
     "quickAddPlaceholder": "New task title...",
     "title": "Title",
     "description": "Description (Markdown)",
+    "descriptionRich": "Description",
     "descriptionPlaceholder": "Describe scope, acceptance criteria...",
+    "prevCard": "Previous card",
+    "nextCard": "Next card",
+    "parentTask": "Parent task",
+    "expandSubtasks": "Expand subtasks",
+    "collapseSubtasks": "Collapse subtasks",
+    "toggleSubtaskDone": "Complete subtask",
+    "subtaskDoneLabel": "Completed",
     "status": "Status",
     "priority": "Priority",
     "priorities": {
@@ -317,10 +361,16 @@
     "checklist": "Checklist",
     "addChecklistPlaceholder": "Add checklist item...",
     "timeTracking": "Time tracking",
+    "timeTotalLabel": "Total logged",
     "startTimer": "Start timer",
     "stopTimer": "Stop timer",
+    "timerRunning": "Timer running...",
+    "hoursLabel": "Hours",
+    "minutesLabel": "Minutes",
     "manualMinutes": "Minutes",
     "manualNote": "Note (optional)",
+    "manualNotePlaceholder": "e.g. Client workshop, bug fix...",
+    "timePositiveError": "Enter at least 1 minute (hours or minutes > 0).",
     "addTime": "Add",
     "attachments": "Attachments (AES-256 encrypted)",
     "uploadAttachment": "Attach file",
@@ -350,8 +400,8 @@
     "shareView": "Share with project team"
   },
   "search": {
-    "placeholder": "Search any space, project, or task...",
-    "emptyPrompt": "Type to search across all accessible spaces, projects, and tasks.",
+    "placeholder": "Search any space, project, task, or #tag...",
+    "emptyPrompt": "Type a keyword or #tag to search across all accessible spaces, projects, and tasks.",
     "noResults": "No matching results.",
     "types": {
       "space": "Space",
@@ -430,12 +480,26 @@
   },
   "workload": {
     "title": "Team Workload",
+    "tabCapacity": "Planning (Capacity)",
+    "tabTimeReport": "Time Tracking",
     "weeklyCapacity": "Weekly capacity (h)",
     "overload": "Overloaded",
     "nearLimit": "High load",
     "healthy": "Balanced",
     "member": "Team member",
-    "weekPrefix": "Wk"
+    "weekPrefix": "Wk",
+    "trackedShort": "Logged",
+    "totalTracked": "Total logged time",
+    "totalEstimated": "Total estimated time",
+    "consumedRatio": "Budget consumed",
+    "entriesCount": "Time entries",
+    "timeByMember": "Logged time breakdown by team member",
+    "entriesUnit": "entry(ies)",
+    "tasksUnit": "task(s)",
+    "timeJournal": "Time tracking journal",
+    "noTimeEntries": "No time logged on this project yet. Use the timer or manual entry inside any task.",
+    "dateCol": "Date",
+    "durationCol": "Duration"
   },
   "chat": {
     "channels": "Channels",
@@ -472,10 +536,10 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v1.0)",
-      "recent1": "Online PostgreSQL + native Windows TLS mode with real-time LISTEN/NOTIFY sync.",
-      "recent2": "Sidebar drag-and-drop for projects between folders and unique project renaming.",
-      "recent3": "Customizable home cards and streamlined gear-icon Project Settings modal.",
+      "recentTitle": "Latest updates (v1.0.1)",
+      "recent1": "Rich text editor on tasks, subtask quick-completion checkboxes, and expand/collapse chevrons in List & Gantt.",
+      "recent2": "Full editable user profiles, centralized Admin RBAC, and an expanded 24-color palette across the app.",
+      "recent3": "Clarified time tracking (hours/minutes, edit/delete) exploited in Workload, 3 project dates, (?) help popovers, and ‹ / › + Esc navigation.",
       "upcomingTitle": "Coming up on the roadmap",
       "upcoming1": "No-code workflow automations (conditional rules on status or due date changes).",
       "upcoming2": "Read-only client sharing portal and cross-project executive reports.",
@@ -536,12 +600,113 @@
       "added": "Active"
     }
   },
+  "richText": {
+    "placeholder": "Type a description or add notes here",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "strike": "Strikethrough",
+    "bulletList": "Bulleted list",
+    "numberedList": "Numbered list",
+    "highlight": "Highlight color",
+    "noHighlight": "No highlight",
+    "textColor": "Text color",
+    "defaultColor": "Default color",
+    "fontSize": "Font size",
+    "size": {
+      "small": "Small",
+      "normal": "Normal",
+      "large": "Large",
+      "xlarge": "Extra large"
+    },
+    "style": "Text style",
+    "paragraph": "Paragraph",
+    "heading1": "Heading 1",
+    "heading2": "Heading 2",
+    "heading3": "Heading 3",
+    "quote": "Quote",
+    "link": "Insert link",
+    "code": "Inline code",
+    "more": "More options",
+    "horizontalRule": "Horizontal divider",
+    "clearFormatting": "Clear formatting"
+  },
+  "help": {
+    "tooltip": "Help: {{title}}",
+    "gotIt": "Got it",
+    "timeTracking": {
+      "title": "How does time tracking work?",
+      "content": "Time tracking lets you log actual hours spent on a task (and its subtasks) to compare against your estimates.",
+      "bullet1": "The \"Total logged\" badge automatically sums all entries listed below plus any active timer.",
+      "bullet2": "For manual entries, specify hours (h) and/or minutes (min) with an optional note, then click Add. Every entry can be edited or deleted afterwards.",
+      "bullet3": "Logged time directly powers the Workload → Time Tracking report and the Project Dashboard."
+    },
+    "workload": {
+      "title": "Workload & Time Tracking",
+      "content": "This view brings together two planning perspectives for your team on the active project.",
+      "bullet1": "Planning (Capacity): compares estimated weekly hours per member against configurable weekly capacity (visual overload alerts > 100%).",
+      "bullet2": "Time Tracking: consolidates all logged hours (live timer & manual entries) per team member with a full editable journal.",
+      "bullet3": "Click any task title to jump straight to its detail drawer."
+    },
+    "projectDates": {
+      "title": "Understanding the 3 project dates",
+      "content": "NexusPM tracks both planned schedule dates and actual completion date.",
+      "bullet1": "Start date: planned or actual kickoff date.",
+      "bullet2": "Due date: target deadline.",
+      "bullet3": "Actual end date: real completion date (can be earlier than the due date if finished ahead of schedule, or later if delayed)."
+    },
+    "rbac": {
+      "title": "Centralized Permissions (RBAC)",
+      "content": "Access to spaces and projects is governed exclusively by Global Administrators.",
+      "bullet1": "Global Administrator: full access to all spaces, projects, and the Admin & Permissions panel.",
+      "bullet2": "Contributor: can create, edit, and track tasks, comments, and chat in authorized spaces, without changing permissions.",
+      "bullet3": "Reader: read-only access to projects and tasks in the space."
+    },
+    "admin": {
+      "title": "User & Permissions Administration",
+      "content": "Manage the full user directory and space access matrix from one place.",
+      "bullet1": "Click a user or Edit to update their complete profile (first name, last name, phone, organization, title, notes, color, status). Email remains immutable.",
+      "bullet2": "Administrators cannot deactivate or demote their own account to prevent lockout.",
+      "bullet3": "Use the Permissions Matrix (RBAC) tab to assign roles per Space."
+    },
+    "statuses": {
+      "title": "Custom Statuses",
+      "content": "Statuses drive Kanban columns, List groupings, and completion metrics.",
+      "bullet1": "Each status belongs to a category (To Do, In Progress, Done) used for quick subtask completion and KPIs.",
+      "bullet2": "Create, edit (name, color, category), reorder, or delete statuses at any time."
+    },
+    "customFields": {
+      "title": "Custom Fields",
+      "content": "Add domain-specific attributes to this project (budget, client, URL, dropdown, checkbox...).",
+      "bullet1": "The first 3 fields appear directly as columns in List View and all fields are editable inside the task drawer.",
+      "bullet2": "You can rename fields, update dropdown options, or toggle required status anytime."
+    },
+    "gantt": {
+      "title": "Gantt Timeline Controls",
+      "content": "Plan schedules across tasks, subtasks, milestones, and dependencies.",
+      "bullet1": "Subtasks are expanded by default under their parent task: click the left chevron to collapse or expand them.",
+      "bullet2": "Drag a bar to shift dates or drag its left/right edges to resize duration.",
+      "bullet3": "Use the Dependencies panel below to link tasks (with cycle prevention)."
+    },
+    "tags": {
+      "title": "Tags & Global Search",
+      "content": "Tags let you categorize tasks across projects within a space.",
+      "bullet1": "Attach one or more colored tags to filter your views rapidly.",
+      "bullet2": "Tags are indexed in Ctrl+K global search (type the tag name or #tag)."
+    },
+    "search": {
+      "title": "Global Search (Ctrl+K)",
+      "content": "Instantly find any accessible item respecting your RBAC permissions.",
+      "bullet1": "Searches across spaces, projects, task titles, descriptions, and attached #tags.",
+      "bullet2": "Press Escape (Esc) anytime to close the palette."
+    }
+  },
   "about": {
     "helpButton": "Help, About & README",
     "modalTitle": "About NexusPM & Documentation",
     "modalSubtitle": "Software version details, copyright, and complete documentation.",
     "releaseDateLabel": "Release date",
-    "releaseDateValue": "December 7, 2026",
+    "releaseDateValue": "December 8, 2026",
     "rightsReserved": "All rights reserved"
   }
 }

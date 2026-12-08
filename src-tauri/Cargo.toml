@@ -1,6 +1,6 @@
 [package]
 name = "nexuspm"
-version = "0.1.0"
+version = "1.0.1"
 description = "NexusPM — Application bureautique de gestion de projet (Local chiffré & Online PostgreSQL)"
 authors = ["MiPlo"]
 edition = "2021"

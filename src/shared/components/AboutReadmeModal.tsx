@@ -6,7 +6,7 @@ import { Badge } from "./Badge";
 import { BrandLogo } from "./BrandLogo";
 import { Modal } from "./Modal";
 
-const APP_VERSION = "v1.0.0";
+const APP_VERSION = "v1.0.1";
 const COPYRIGHT_HOLDER = "SYNíR Studio";
 const CONTACT_EMAIL = "synir.studio@gmail.com";
 

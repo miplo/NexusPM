@@ -6,6 +6,8 @@ use chrono::Utc;
 use postgres::Row;
 use uuid::Uuid;
 
+const PG_USER_SELECT_COLS: &str = "id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at, first_name, last_name, phone, organization, job_title, department, notes";
+
 fn map_user(row: &Row) -> AppResult<(UserProfile, String)> {
     let id = parse_uuid(row.get::<_, &str>(0))?;
     let email: String = row.get(1);
@@ -21,12 +23,26 @@ fn map_user(row: &Row) -> AppResult<(UserProfile, String)> {
         Some(s) => Some(parse_dt(&s)?),
         None => None,
     };
+    let first_name: String = row.get(10);
+    let last_name: String = row.get(11);
+    let phone: String = row.get(12);
+    let organization: String = row.get(13);
+    let job_title: String = row.get(14);
+    let department: String = row.get(15);
+    let notes: String = row.get(16);
 
     Ok((
         UserProfile {
             id,
             email,
             display_name,
+            first_name,
+            last_name,
+            phone,
+            organization,
+            job_title,
+            department,
+            notes,
             global_role,
             is_active,
             avatar_color,
@@ -60,12 +76,9 @@ impl PostgresStore {
 
     pub(super) fn pg_users_list(&self) -> AppResult<Vec<UserProfile>> {
         let mut client = self.lock_client()?;
+        let sql = format!("SELECT {PG_USER_SELECT_COLS} FROM users ORDER BY LOWER(display_name) ASC");
         let rows = client
-            .query(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users ORDER BY LOWER(display_name) ASC",
-                &[],
-            )
+            .query(&sql, &[])
             .map_err(|e| AppError::Storage(e.to_string()))?;
         rows.iter().map(|r| Ok(map_user(r)?.0)).collect()
     }
@@ -77,15 +90,29 @@ impl PostgresStore {
         let now_str = now.to_rfc3339();
         let email = input.email.trim().to_lowercase();
         let name = input.display_name.trim().to_string();
+        let first_name = input.first_name.trim().to_string();
+        let last_name = input.last_name.trim().to_string();
+        let phone = input.phone.trim().to_string();
+        let organization = input.organization.trim().to_string();
+        let job_title = input.job_title.trim().to_string();
+        let department = input.department.trim().to_string();
+        let notes = input.notes.trim().to_string();
 
         client
             .execute(
-                "INSERT INTO users (id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, TRUE, $6, $7, $8, $9)",
+                "INSERT INTO users (id, email, display_name, first_name, last_name, phone, organization, job_title, department, notes, password_hash, global_role, is_active, avatar_color, locale, created_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, TRUE, $13, $14, $15, $16)",
                 &[
                     &id.to_string(),
                     &email,
                     &name,
+                    &first_name,
+                    &last_name,
+                    &phone,
+                    &organization,
+                    &job_title,
+                    &department,
+                    &notes,
                     &input.password_hash,
                     &global_role_str(input.global_role),
                     &input.avatar_color,
@@ -106,6 +133,13 @@ impl PostgresStore {
             id,
             email,
             display_name: name,
+            first_name,
+            last_name,
+            phone,
+            organization,
+            job_title,
+            department,
+            notes,
             global_role: input.global_role,
             is_active: true,
             avatar_color: input.avatar_color,
@@ -123,11 +157,25 @@ impl PostgresStore {
         let mut client = self.lock_client()?;
         let now_str = Utc::now().to_rfc3339();
         let name = input.display_name.trim().to_string();
+        let first_name = input.first_name.trim().to_string();
+        let last_name = input.last_name.trim().to_string();
+        let phone = input.phone.trim().to_string();
+        let organization = input.organization.trim().to_string();
+        let job_title = input.job_title.trim().to_string();
+        let department = input.department.trim().to_string();
+        let notes = input.notes.trim().to_string();
         let updated = client
             .execute(
-                "UPDATE users SET display_name = $1, global_role = $2, is_active = $3, avatar_color = $4, locale = $5, updated_at = $6 WHERE id = $7",
+                "UPDATE users SET display_name = $1, first_name = $2, last_name = $3, phone = $4, organization = $5, job_title = $6, department = $7, notes = $8, global_role = $9, is_active = $10, avatar_color = $11, locale = $12, updated_at = $13 WHERE id = $14",
                 &[
                     &name,
+                    &first_name,
+                    &last_name,
+                    &phone,
+                    &organization,
+                    &job_title,
+                    &department,
+                    &notes,
                     &global_role_str(input.global_role),
                     &input.is_active,
                     &input.avatar_color,
@@ -140,11 +188,9 @@ impl PostgresStore {
         if updated == 0 {
             return Err(AppError::NotFound("Utilisateur introuvable.".into()));
         }
+        let sql = format!("SELECT {PG_USER_SELECT_COLS} FROM users WHERE id = $1");
         let row = client
-            .query_one(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at FROM users WHERE id = $1",
-                &[&user_id.to_string()],
-            )
+            .query_one(&sql, &[&user_id.to_string()])
             .map_err(|e| AppError::Storage(e.to_string()))?;
         Ok(map_user(&row)?.0)
     }
@@ -170,12 +216,9 @@ impl PostgresStore {
 
     pub(super) fn pg_users_find_by_email(&self, email: &str) -> AppResult<Option<UserRecord>> {
         let mut client = self.lock_client()?;
+        let sql = format!("SELECT {PG_USER_SELECT_COLS} FROM users WHERE LOWER(email) = $1");
         let row = client
-            .query_opt(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users WHERE LOWER(email) = $1",
-                &[&email.trim().to_lowercase()],
-            )
+            .query_opt(&sql, &[&email.trim().to_lowercase()])
             .map_err(|e| AppError::Storage(e.to_string()))?;
         match row {
             Some(r) => {
@@ -191,12 +234,9 @@ impl PostgresStore {
 
     pub(super) fn pg_users_find_by_id(&self, id: Uuid) -> AppResult<Option<UserProfile>> {
         let mut client = self.lock_client()?;
+        let sql = format!("SELECT {PG_USER_SELECT_COLS} FROM users WHERE id = $1");
         let row = client
-            .query_opt(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users WHERE id = $1",
-                &[&id.to_string()],
-            )
+            .query_opt(&sql, &[&id.to_string()])
             .map_err(|e| AppError::Storage(e.to_string()))?;
         match row {
             Some(r) => Ok(Some(map_user(&r)?.0)),

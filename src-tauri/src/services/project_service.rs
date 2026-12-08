@@ -4,7 +4,7 @@ use crate::domain::project::{
     CustomFieldType, Project, ProjectMember, ProjectStatus, StatusCategory,
     UpdateCustomFieldInput, UpdateProjectInput, UpdateStatusInput,
 };
-use crate::domain::rbac::{has_permission, Permission, ScopeRole};
+use crate::domain::rbac::{has_permission, GlobalRole, Permission, ScopeRole};
 use crate::domain::user::UserProfile;
 use crate::repositories::datastore::DataStore;
 use chrono::NaiveDate;
@@ -32,6 +32,8 @@ pub struct CreateProjectRequest {
     pub is_template: Option<bool>,
     pub start_date: Option<String>,
     pub due_date: Option<String>,
+    #[serde(default)]
+    pub end_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -46,6 +48,8 @@ pub struct UpdateProjectRequest {
     pub is_template: bool,
     pub start_date: Option<String>,
     pub due_date: Option<String>,
+    #[serde(default)]
+    pub end_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -213,6 +217,7 @@ pub fn create_project(
         is_template: req.is_template.unwrap_or(false),
         start_date: req.start_date.filter(|s| !s.trim().is_empty()),
         due_date: req.due_date.filter(|s| !s.trim().is_empty()),
+        end_date: req.end_date.filter(|s| !s.trim().is_empty()),
         created_by: actor.id,
     })?;
 
@@ -253,6 +258,7 @@ pub fn update_project(
             is_template: req.is_template,
             start_date: req.start_date.filter(|s| !s.trim().is_empty()),
             due_date: req.due_date.filter(|s| !s.trim().is_empty()),
+            end_date: req.end_date.filter(|s| !s.trim().is_empty()),
         },
     )?;
 
@@ -342,7 +348,11 @@ pub fn upsert_project_member(
     actor: &UserProfile,
     req: SetProjectMemberRequest,
 ) -> AppResult<Vec<ProjectMember>> {
-    require_project_perm(store, actor, req.project_id, Permission::ManageMembers)?;
+    if actor.global_role != GlobalRole::Admin {
+        return Err(AppError::Forbidden(
+            "Seul un administrateur global peut gérer les droits d'accès aux projets.".into(),
+        ));
+    }
     store.upsert_project_member(req.project_id, req.user_id, req.role)?;
     store.list_project_members(req.project_id)
 }
@@ -353,7 +363,16 @@ pub fn remove_project_member(
     project_id: Uuid,
     user_id: Uuid,
 ) -> AppResult<Vec<ProjectMember>> {
-    require_project_perm(store, actor, project_id, Permission::ManageMembers)?;
+    if actor.global_role != GlobalRole::Admin {
+        return Err(AppError::Forbidden(
+            "Seul un administrateur global peut retirer un droit d'accès projet.".into(),
+        ));
+    }
+    if user_id == actor.id {
+        return Err(AppError::Validation(
+            "Impossible de vous retirer vous-même de ce projet.".into(),
+        ));
+    }
     store.remove_project_member(project_id, user_id)?;
     store.list_project_members(project_id)
 }
@@ -542,13 +561,20 @@ mod tests {
         )
         .expect("admin");
 
-        // Impossible de désactiver le dernier administrateur actif
+        // Impossible de désactiver ou rétrograder son propre compte administrateur
         let demote_err = admin_service::update_user(
             &store,
             &admin,
             AdminUpdateUserRequest {
                 user_id: admin.id,
                 display_name: admin.display_name.clone(),
+                first_name: None,
+                last_name: None,
+                phone: None,
+                organization: None,
+                job_title: None,
+                department: None,
+                notes: None,
                 global_role: GlobalRole::Member,
                 is_active: true,
                 avatar_color: admin.avatar_color.clone(),
@@ -563,6 +589,13 @@ mod tests {
             AdminCreateUserRequest {
                 email: "alice@nexus.fr".into(),
                 display_name: "Alice".into(),
+                first_name: Some("Alice".into()),
+                last_name: Some("Martin".into()),
+                phone: None,
+                organization: None,
+                job_title: None,
+                department: None,
+                notes: None,
                 password: "Password123!".into(),
                 global_role: GlobalRole::Member,
                 avatar_color: None,
@@ -596,6 +629,7 @@ mod tests {
                 is_template: Some(false),
                 start_date: None,
                 due_date: None,
+                end_date: None,
             },
         )
         .expect("proj a");
@@ -613,6 +647,7 @@ mod tests {
                 is_template: Some(false),
                 start_date: None,
                 due_date: None,
+                end_date: None,
             },
         )
         .expect("proj b");

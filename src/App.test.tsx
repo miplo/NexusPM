@@ -88,7 +88,9 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     expect(await screen.findByPlaceholderText(/ajouter une branche racine/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^charge$/i }));
-    expect(await screen.findByText("Charge par collaborateur")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /planification \(capacité\)/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^suivi du temps$/i }));
+    expect(await screen.findByText(/journal des temps saisis/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /^discussion$/i }));
     const chatInput = await screen.findByPlaceholderText(/écrire un message dans #général/i);
@@ -147,10 +149,12 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v1.0.1 + 08 décembre 2026 + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect(await screen.findByText(/SYNíR Studio/i)).toBeInTheDocument();
     expect(screen.getByText("synir.studio@gmail.com")).toBeInTheDocument();
+    expect(screen.getAllByText("v1.0.1").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("08 décembre 2026")).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
 
@@ -174,20 +178,23 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^créer$/i }));
     expect(await screen.findByRole("heading", { name: "Projet Alpha" })).toBeInTheDocument();
 
-    // Roue crantée Paramètres -> 3 onglets à gauche
+    // Roue crantée Paramètres -> 2 onglets à gauche (Statuts & Champs custom, RBAC centralisé dans Admin)
     fireEvent.click(screen.getByRole("button", { name: /paramètres du projet/i }));
     expect(await screen.findByText(/statuts personnalisés à la volée/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /champs custom/i }));
     expect(await screen.findByText(/champs personnalisés à la volée/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /droits \(rbac\)/i }));
-    expect(await screen.findByText(/surcharge des droits sur ce projet/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /droits \(rbac\)/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
 
-    // Renommer le projet via le crayon d'en-tête
-    fireEvent.click(screen.getByRole("button", { name: /renommer le projet/i }));
+    // Modifier le projet (nom + dates) via le crayon d'en-tête
+    fireEvent.click(screen.getByRole("button", { name: /modifier le projet/i }));
     const renameInput = await screen.findByLabelText(/^nom$/i);
     fireEvent.change(renameInput, { target: { value: "Projet Alpha Renommé" } });
+    fireEvent.change(screen.getByLabelText(/date de fin réelle/i), {
+      target: { value: "2026-12-20" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /^enregistrer$/i }));
     expect(await screen.findByRole("heading", { name: "Projet Alpha Renommé" })).toBeInTheDocument();
+    expect(await screen.findByText("2026-12-20")).toBeInTheDocument();
   });
 });

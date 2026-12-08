@@ -19,6 +19,11 @@ const SQLITE_MIGRATIONS: &[SqlMigration] = &[
         name: "002_chat_and_notifications",
         sql: include_str!("sqlite/002_chat_and_notifications.sql"),
     },
+    SqlMigration {
+        version: 3,
+        name: "003_v1_0_1_enhancements",
+        sql: include_str!("sqlite/003_v1_0_1_enhancements.sql"),
+    },
 ];
 
 const POSTGRES_MIGRATIONS: &[SqlMigration] = &[
@@ -31,6 +36,11 @@ const POSTGRES_MIGRATIONS: &[SqlMigration] = &[
         version: 2,
         name: "002_chat_and_notifications",
         sql: include_str!("postgres/002_chat_and_notifications.sql"),
+    },
+    SqlMigration {
+        version: 3,
+        name: "003_v1_0_1_enhancements",
+        sql: include_str!("postgres/003_v1_0_1_enhancements.sql"),
     },
 ];
 

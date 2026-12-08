@@ -41,6 +41,27 @@ export function NotificationCenter() {
   const [tab, setTab] = useState<"list" | "prefs">("list");
   const [toasts, setToasts] = useState<NotificationItem[]>([]);
   const checkedOnceRef = useRef(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [open]);
 
   const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
 
@@ -129,7 +150,7 @@ export function NotificationCenter() {
 
   return (
     <>
-      <div className="relative">
+      <div ref={containerRef} className="relative">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}

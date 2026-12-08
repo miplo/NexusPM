@@ -23,8 +23,8 @@ use crate::domain::space::{
 };
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskSummary, TimeEntry,
-    UpdateTaskInput,
+    GlobalSearchHit, ProjectTimeEntry, SavedView, Tag, TaskDependency, TaskDetail, TaskSummary,
+    TimeEntry, UpdateTaskInput,
 };
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use crate::migrations::run_sqlite_migrations;
@@ -570,12 +570,25 @@ impl DataStore for SqliteEncryptedStore {
         self.time_add_manual(task_id, user_id, duration_seconds, note)
     }
 
+    fn update_time_entry(
+        &self,
+        entry_id: Uuid,
+        duration_seconds: i64,
+        note: &str,
+    ) -> AppResult<TimeEntry> {
+        self.time_update(entry_id, duration_seconds, note)
+    }
+
     fn delete_time_entry(&self, entry_id: Uuid) -> AppResult<()> {
         self.time_delete(entry_id)
     }
 
     fn get_time_entry_meta(&self, entry_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>> {
         self.time_meta(entry_id)
+    }
+
+    fn list_project_time_entries(&self, project_id: Uuid) -> AppResult<Vec<ProjectTimeEntry>> {
+        self.time_list_project(project_id)
     }
 
     fn list_saved_views(&self, project_id: Uuid, user_id: Uuid) -> AppResult<Vec<SavedView>> {
@@ -746,6 +759,13 @@ mod tests {
                 .create_user(CreateUserInput {
                     email: "admin@nexuspm.local".into(),
                     display_name: "Chef de Projet".into(),
+                    first_name: "Chef".into(),
+                    last_name: "de Projet".into(),
+                    phone: String::new(),
+                    organization: String::new(),
+                    job_title: String::new(),
+                    department: String::new(),
+                    notes: String::new(),
                     password_hash: hash,
                     global_role: GlobalRole::Admin,
                     avatar_color: "#4F46E5".into(),
@@ -782,6 +802,13 @@ mod tests {
             .create_user(CreateUserInput {
                 email: "admin@nexus.fr".into(),
                 display_name: "Admin".into(),
+                first_name: String::new(),
+                last_name: String::new(),
+                phone: String::new(),
+                organization: String::new(),
+                job_title: String::new(),
+                department: String::new(),
+                notes: String::new(),
                 password_hash: hash_password("AdminPass123!").expect("hash"),
                 global_role: GlobalRole::Admin,
                 avatar_color: "#4F46E5".into(),
@@ -820,6 +847,7 @@ mod tests {
                 is_template: true,
                 start_date: Some("2026-01-01".into()),
                 due_date: Some("2026-01-15".into()),
+                end_date: None,
                 created_by: admin.id,
             })
             .expect("template");

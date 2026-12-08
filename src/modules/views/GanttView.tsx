@@ -1,8 +1,8 @@
-import { Flag, Link2, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Flag, Link2, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectStatus, TaskDependency, TaskSummary } from "@core/ipc/client";
-import { Button, Select } from "@shared/index";
+import { Button, HelpTip, Select } from "@shared/index";
 
 type GanttZoom = "day" | "week" | "month" | "quarter";
 
@@ -17,6 +17,7 @@ const ROW_HEIGHT = 44;
 
 interface GanttViewProps {
   tasks: TaskSummary[];
+  allTasks?: TaskSummary[];
   statuses: ProjectStatus[];
   dependencies: TaskDependency[];
   canWrite: boolean;
@@ -61,6 +62,7 @@ interface DragState {
 
 export function GanttView({
   tasks,
+  allTasks,
   statuses,
   dependencies,
   canWrite,
@@ -74,6 +76,8 @@ export function GanttView({
   const [drag, setDrag] = useState<DragState | null>(null);
   const [depFromId, setDepFromId] = useState("");
   const [depToId, setDepToId] = useState("");
+  // Sous-tâches affichées par défaut ; `collapsedIds` mémorise celles repliées manuellement
+  const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
 
   const pxPerDay = PX_PER_DAY[zoom];
   const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
@@ -83,9 +87,35 @@ export function GanttView({
     return new Date(now.getFullYear(), now.getMonth(), now.getDate());
   }, []);
 
-  // Résoudre les bornes effectives de chaque tâche (si aucune date, fallback sur aujourd'hui + 2j)
+  const subtasksByParent = useMemo(() => {
+    const map = new Map<string, TaskSummary[]>();
+    for (const tk of allTasks ?? []) {
+      if (!tk.parentTaskId) continue;
+      const list = map.get(tk.parentTaskId) ?? [];
+      list.push(tk);
+      map.set(tk.parentTaskId, list);
+    }
+    for (const [, list] of map) {
+      list.sort((a, b) => a.position - b.position);
+    }
+    return map;
+  }, [allTasks]);
+
+  const toggleCollapse = (parentId: string) => {
+    setCollapsedIds((prev) => ({ ...prev, [parentId]: !prev[parentId] }));
+  };
+
+  // Liste hiérarchique des lignes visibles (tâches parentes + sous-tâches dépliées par défaut)
   const scheduledRows = useMemo(() => {
-    return tasks.map((task) => {
+    const rows: {
+      task: TaskSummary;
+      depth: number;
+      hasChildren: boolean;
+      start: Date;
+      end: Date;
+    }[] = [];
+
+    const pushTask = (task: TaskSummary, depth: number, hasChildren: boolean) => {
       const start = task.startDate
         ? parseIsoDay(task.startDate)
         : task.dueDate
@@ -97,9 +127,27 @@ export function GanttView({
           ? start
           : addDays(start, 3);
       const end = rawEnd < start ? start : rawEnd;
-      return { task, start, end };
-    });
-  }, [tasks, today]);
+      rows.push({ task, depth, hasChildren, start, end });
+    };
+
+    for (const parent of tasks) {
+      const children = subtasksByParent.get(parent.id) ?? [];
+      const hasChildren = children.length > 0;
+      pushTask(parent, 0, hasChildren);
+      if (hasChildren && !collapsedIds[parent.id]) {
+        for (const sub of children) {
+          pushTask(sub, 1, false);
+        }
+      }
+    }
+
+    return rows;
+  }, [tasks, subtasksByParent, collapsedIds, today]);
+
+  const allVisibleForDeps = useMemo(() => {
+    const pool = allTasks && allTasks.length > 0 ? allTasks : tasks;
+    return pool;
+  }, [allTasks, tasks]);
 
   const { rangeStart, totalDays } = useMemo(() => {
     let minD = addDays(today, -7);
@@ -220,7 +268,18 @@ export function GanttView({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-default bg-bg-elevated px-4 py-3">
-        <p className="text-xs text-text-secondary">{t("gantt.dragHint")}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-text-secondary">{t("gantt.dragHint")}</p>
+          <HelpTip
+            title={t("help.gantt.title")}
+            content={t("help.gantt.content")}
+            bullets={[
+              t("help.gantt.bullet1"),
+              t("help.gantt.bullet2"),
+              t("help.gantt.bullet3"),
+            ]}
+          />
+        </div>
         <div className="flex items-center gap-1 rounded-lg border border-border-default bg-bg-secondary p-0.5">
           {(["day", "week", "month", "quarter"] as GanttZoom[]).map((z) => (
             <button
@@ -245,29 +304,64 @@ export function GanttView({
         </div>
       ) : (
         <div className="flex overflow-hidden rounded-xl border border-border-default bg-bg-elevated">
-          {/* Colonne titres */}
-          <div className="w-64 shrink-0 border-r border-border-default">
+          {/* Colonne titres avec chevrons déplier/replier sous-tâches */}
+          <div className="w-72 shrink-0 border-r border-border-default">
             <div className="flex h-10 items-center border-b border-border-default bg-bg-secondary/60 px-3 text-xs font-semibold uppercase text-text-muted">
               {t("gantt.taskLabel")}
             </div>
-            {scheduledRows.map(({ task }) => (
-              <div
-                key={task.id}
-                style={{ height: ROW_HEIGHT }}
-                className="flex items-center justify-between gap-2 border-b border-border-default px-3 text-xs"
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectTask(task.id)}
-                  className="flex min-w-0 items-center gap-1.5 truncate font-medium text-text-primary hover:text-brand-600 cursor-pointer"
+            {scheduledRows.map(({ task, depth, hasChildren }) => {
+              const isCollapsed = Boolean(collapsedIds[task.id]);
+              return (
+                <div
+                  key={task.id}
+                  style={{ height: ROW_HEIGHT }}
+                  className={`flex items-center gap-1.5 border-b border-border-default text-xs ${
+                    depth > 0 ? "bg-bg-primary/45 pl-8 pr-3" : "px-2.5"
+                  }`}
                 >
-                  {task.isMilestone ? (
-                    <Flag className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                  ) : null}
-                  <span className="truncate">{task.title}</span>
-                </button>
-              </div>
-            ))}
+                  {depth === 0 ? (
+                    hasChildren ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleCollapse(task.id)}
+                        aria-label={
+                          isCollapsed ? t("tasks.expandSubtasks") : t("tasks.collapseSubtasks")
+                        }
+                        title={
+                          isCollapsed ? t("tasks.expandSubtasks") : t("tasks.collapseSubtasks")
+                        }
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+                      >
+                        {isCollapsed ? (
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="inline-block w-5 shrink-0" />
+                    )
+                  ) : (
+                    <span className="text-text-muted">↳</span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectTask(task.id)}
+                    className={`flex min-w-0 flex-1 items-center gap-1.5 truncate hover:text-brand-600 cursor-pointer ${
+                      depth > 0
+                        ? "font-normal text-text-secondary"
+                        : "font-medium text-text-primary"
+                    }`}
+                  >
+                    {task.isMilestone ? (
+                      <Flag className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                    ) : null}
+                    <span className="truncate">{task.title}</span>
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
           {/* Timeline scrollable */}
@@ -345,7 +439,7 @@ export function GanttView({
                 </svg>
 
                 {/* Lignes & Barres */}
-                {scheduledRows.map(({ task, start, end }) => {
+                {scheduledRows.map(({ task, depth, start, end }) => {
                   const coords = barCoords.get(task.id)!;
                   const stColor =
                     statuses.find((s) => s.id === task.statusId)?.color ?? "#6366F1";
@@ -354,7 +448,9 @@ export function GanttView({
                     <div
                       key={task.id}
                       style={{ height: ROW_HEIGHT }}
-                      className="relative border-b border-border-default"
+                      className={`relative border-b border-border-default ${
+                        depth > 0 ? "bg-bg-primary/45" : ""
+                      }`}
                     >
                       {task.isMilestone ? (
                         <div
@@ -393,9 +489,12 @@ export function GanttView({
                             left: coords.left,
                             width: coords.width,
                             backgroundColor: stColor,
+                            opacity: depth > 0 ? 0.85 : 1,
                           }}
                           title={`${task.title} (${formatIsoDay(start)} → ${formatIsoDay(end)})`}
-                          className="group absolute top-2 z-20 flex h-7 items-center rounded-md px-2 text-[11px] font-medium text-white shadow-xs cursor-grab active:cursor-grabbing"
+                          className={`group absolute z-20 flex items-center rounded-md px-2 text-[11px] font-medium text-white shadow-xs cursor-grab active:cursor-grabbing ${
+                            depth > 0 ? "top-2.5 h-6" : "top-2 h-7"
+                          }`}
                         >
                           {canWrite ? (
                             <span
@@ -448,7 +547,7 @@ export function GanttView({
           {t("gantt.dependencies")} ({dependencies.length})
         </div>
 
-        {canWrite && tasks.length >= 2 ? (
+        {canWrite && allVisibleForDeps.length >= 2 ? (
           <form onSubmit={handleLinkSubmit} className="mb-3 flex flex-wrap items-end gap-2">
             <div className="min-w-48 flex-1">
               <Select
@@ -458,9 +557,9 @@ export function GanttView({
                 onChange={(e) => setDepToId(e.target.value)}
               >
                 <option value="">— {t("gantt.taskLabel")} —</option>
-                {tasks.map((tk) => (
+                {allVisibleForDeps.map((tk) => (
                   <option key={tk.id} value={tk.id}>
-                    {tk.title}
+                    {tk.parentTaskId ? `↳ ${tk.title}` : tk.title}
                   </option>
                 ))}
               </Select>
@@ -473,11 +572,11 @@ export function GanttView({
                 onChange={(e) => setDepFromId(e.target.value)}
               >
                 <option value="">— {t("gantt.dependsOn")} —</option>
-                {tasks
+                {allVisibleForDeps
                   .filter((tk) => tk.id !== depToId)
                   .map((tk) => (
                     <option key={tk.id} value={tk.id}>
-                      {tk.title}
+                      {tk.parentTaskId ? `↳ ${tk.title}` : tk.title}
                     </option>
                   ))}
               </Select>
@@ -496,9 +595,11 @@ export function GanttView({
         {dependencies.length > 0 ? (
           <ul className="flex flex-wrap gap-2">
             {dependencies.map((dep) => {
-              const succ = tasks.find((tk) => tk.id === dep.taskId)?.title ?? dep.taskId;
+              const succ =
+                allVisibleForDeps.find((tk) => tk.id === dep.taskId)?.title ?? dep.taskId;
               const pred =
-                tasks.find((tk) => tk.id === dep.dependsOnTaskId)?.title ?? dep.dependsOnTaskId;
+                allVisibleForDeps.find((tk) => tk.id === dep.dependsOnTaskId)?.title ??
+                dep.dependsOnTaskId;
               return (
                 <li
                   key={dep.id}

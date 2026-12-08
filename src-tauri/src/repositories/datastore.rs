@@ -17,8 +17,8 @@ use crate::domain::space::{
 };
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskSummary, TimeEntry,
-    UpdateTaskInput,
+    GlobalSearchHit, ProjectTimeEntry, SavedView, Tag, TaskDependency, TaskDetail, TaskSummary,
+    TimeEntry, UpdateTaskInput,
 };
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use uuid::Uuid;
@@ -165,8 +165,15 @@ pub trait DataStore: Send + Sync {
         duration_seconds: i64,
         note: &str,
     ) -> AppResult<TimeEntry>;
+    fn update_time_entry(
+        &self,
+        entry_id: Uuid,
+        duration_seconds: i64,
+        note: &str,
+    ) -> AppResult<TimeEntry>;
     fn delete_time_entry(&self, entry_id: Uuid) -> AppResult<()>;
     fn get_time_entry_meta(&self, entry_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>>;
+    fn list_project_time_entries(&self, project_id: Uuid) -> AppResult<Vec<ProjectTimeEntry>>;
 
     // Vues / Filtres sauvegardés & Recherche globale Ctrl+K
     fn list_saved_views(&self, project_id: Uuid, user_id: Uuid) -> AppResult<Vec<SavedView>>;

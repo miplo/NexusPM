@@ -8,6 +8,8 @@ use chrono::Utc;
 use rusqlite::{params, OptionalExtension};
 use uuid::Uuid;
 
+const USER_SELECT_COLS: &str = "id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at, first_name, last_name, phone, organization, job_title, department, notes";
+
 fn map_user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<(UserProfile, String)> {
     let id_str: String = row.get(0)?;
     let email: String = row.get(1)?;
@@ -19,6 +21,13 @@ fn map_user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<(UserProfile, Strin
     let locale: String = row.get(7)?;
     let created_str: String = row.get(8)?;
     let last_login_str: Option<String> = row.get(9)?;
+    let first_name: String = row.get(10)?;
+    let last_name: String = row.get(11)?;
+    let phone: String = row.get(12)?;
+    let organization: String = row.get(13)?;
+    let job_title: String = row.get(14)?;
+    let department: String = row.get(15)?;
+    let notes: String = row.get(16)?;
 
     let id = parse_uuid_col(0, &id_str)?;
     let global_role = parse_global_role(&role_str).map_err(|e| {
@@ -35,6 +44,13 @@ fn map_user_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<(UserProfile, Strin
             id,
             email,
             display_name,
+            first_name,
+            last_name,
+            phone,
+            organization,
+            job_title,
+            department,
+            notes,
             global_role,
             is_active: is_active != 0,
             avatar_color,
@@ -65,11 +81,11 @@ impl SqliteEncryptedStore {
 
     pub(super) fn users_list(&self) -> AppResult<Vec<UserProfile>> {
         let conn = self.lock_conn()?;
+        let sql = format!(
+            "SELECT {USER_SELECT_COLS} FROM users ORDER BY display_name COLLATE NOCASE ASC"
+        );
         let mut stmt = conn
-            .prepare(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users ORDER BY display_name COLLATE NOCASE ASC",
-            )
+            .prepare(&sql)
             .map_err(|e| AppError::Storage(format!("Liste utilisateurs échouée : {e}")))?;
 
         let rows = stmt
@@ -93,12 +109,19 @@ impl SqliteEncryptedStore {
         let email = input.email.trim().to_lowercase();
 
         conn.execute(
-            "INSERT INTO users (id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9)",
+            "INSERT INTO users (id, email, display_name, first_name, last_name, phone, organization, job_title, department, notes, password_hash, global_role, is_active, avatar_color, locale, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 1, ?13, ?14, ?15, ?16)",
             params![
                 id.to_string(),
                 email,
                 input.display_name.trim(),
+                input.first_name.trim(),
+                input.last_name.trim(),
+                input.phone.trim(),
+                input.organization.trim(),
+                input.job_title.trim(),
+                input.department.trim(),
+                input.notes.trim(),
                 input.password_hash,
                 global_role_str(input.global_role),
                 input.avatar_color,
@@ -122,6 +145,13 @@ impl SqliteEncryptedStore {
             id,
             email,
             display_name: input.display_name.trim().to_string(),
+            first_name: input.first_name.trim().to_string(),
+            last_name: input.last_name.trim().to_string(),
+            phone: input.phone.trim().to_string(),
+            organization: input.organization.trim().to_string(),
+            job_title: input.job_title.trim().to_string(),
+            department: input.department.trim().to_string(),
+            notes: input.notes.trim().to_string(),
             global_role: input.global_role,
             is_active: true,
             avatar_color: input.avatar_color,
@@ -141,10 +171,17 @@ impl SqliteEncryptedStore {
         let updated = conn
             .execute(
                 "UPDATE users
-                 SET display_name = ?1, global_role = ?2, is_active = ?3, avatar_color = ?4, locale = ?5, updated_at = ?6
-                 WHERE id = ?7",
+                 SET display_name = ?1, first_name = ?2, last_name = ?3, phone = ?4, organization = ?5, job_title = ?6, department = ?7, notes = ?8, global_role = ?9, is_active = ?10, avatar_color = ?11, locale = ?12, updated_at = ?13
+                 WHERE id = ?14",
                 params![
                     input.display_name.trim(),
+                    input.first_name.trim(),
+                    input.last_name.trim(),
+                    input.phone.trim(),
+                    input.organization.trim(),
+                    input.job_title.trim(),
+                    input.department.trim(),
+                    input.notes.trim(),
                     global_role_str(input.global_role),
                     if input.is_active { 1 } else { 0 },
                     input.avatar_color,
@@ -159,13 +196,9 @@ impl SqliteEncryptedStore {
             return Err(AppError::NotFound("Utilisateur introuvable.".into()));
         }
 
+        let sql = format!("SELECT {USER_SELECT_COLS} FROM users WHERE id = ?1");
         let (profile, _) = conn
-            .query_row(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users WHERE id = ?1",
-                [user_id.to_string()],
-                map_user_row,
-            )
+            .query_row(&sql, [user_id.to_string()], map_user_row)
             .map_err(|e| AppError::Storage(format!("Relecture utilisateur échouée : {e}")))?;
 
         self.persist_locked(&conn)?;
@@ -196,13 +229,9 @@ impl SqliteEncryptedStore {
 
     pub(super) fn users_find_by_email(&self, email: &str) -> AppResult<Option<UserRecord>> {
         let conn = self.lock_conn()?;
+        let sql = format!("SELECT {USER_SELECT_COLS} FROM users WHERE email = ?1");
         let row = conn
-            .query_row(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users WHERE email = ?1",
-                [email.trim().to_lowercase()],
-                map_user_row,
-            )
+            .query_row(&sql, [email.trim().to_lowercase()], map_user_row)
             .optional()
             .map_err(|e| AppError::Storage(format!("Recherche utilisateur par email échouée : {e}")))?;
 
@@ -214,13 +243,9 @@ impl SqliteEncryptedStore {
 
     pub(super) fn users_find_by_id(&self, id: Uuid) -> AppResult<Option<UserProfile>> {
         let conn = self.lock_conn()?;
+        let sql = format!("SELECT {USER_SELECT_COLS} FROM users WHERE id = ?1");
         let row = conn
-            .query_row(
-                "SELECT id, email, display_name, password_hash, global_role, is_active, avatar_color, locale, created_at, last_login_at
-                 FROM users WHERE id = ?1",
-                [id.to_string()],
-                map_user_row,
-            )
+            .query_row(&sql, [id.to_string()], map_user_row)
             .optional()
             .map_err(|e| AppError::Storage(format!("Recherche utilisateur par ID échouée : {e}")))?;
 

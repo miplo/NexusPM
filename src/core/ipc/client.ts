@@ -38,6 +38,7 @@ import type {
   ProjectExportBundle,
   ProjectMember,
   ProjectStatus,
+  ProjectTimeEntry,
   SavePgProfileRequest,
   SavedView,
   ScopeRole,
@@ -211,7 +212,7 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       return {
         name: "NexusPM",
-        version: "0.1.0",
+        version: "1.0.1",
         platform: "browser-preview",
         arch: "web",
         supportedModes: ["local_offline", "online_postgres"],
@@ -364,6 +365,13 @@ export const ipcClient = {
         id: nextMockId(),
         email: request.email.trim().toLowerCase(),
         displayName: request.displayName.trim(),
+        firstName: request.displayName.trim().split(" ")[0] ?? "",
+        lastName: request.displayName.trim().split(" ").slice(1).join(" "),
+        phone: "",
+        organization: "",
+        jobTitle: "",
+        department: "",
+        notes: "",
         globalRole: "ADMIN",
         isActive: true,
         avatarColor: "#4F46E5",
@@ -417,10 +425,21 @@ export const ipcClient = {
   async adminCreateUser(request: AdminCreateUserRequest): Promise<UserProfile> {
     if (!isTauriRuntime()) {
       const now = new Date().toISOString();
+      const firstName = request.firstName?.trim() ?? "";
+      const lastName = request.lastName?.trim() ?? "";
+      const displayName =
+        request.displayName.trim() || `${firstName} ${lastName}`.trim();
       const profile: UserProfile = {
         id: nextMockId(),
         email: request.email.trim().toLowerCase(),
-        displayName: request.displayName.trim(),
+        displayName,
+        firstName,
+        lastName,
+        phone: request.phone?.trim() ?? "",
+        organization: request.organization?.trim() ?? "",
+        jobTitle: request.jobTitle?.trim() ?? "",
+        department: request.department?.trim() ?? "",
+        notes: request.notes?.trim() ?? "",
         globalRole: request.globalRole,
         isActive: true,
         avatarColor: request.avatarColor ?? "#6366F1",
@@ -438,9 +457,34 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       const item = mock.users.find((u) => u.profile.id === request.userId);
       if (!item) throw { code: "NOT_FOUND", message: "Utilisateur introuvable." };
+      if (mock.currentUser?.id === request.userId) {
+        if (!request.isActive) {
+          throw {
+            code: "VALIDATION_ERROR",
+            message: "Impossible de désactiver votre propre compte administrateur.",
+          };
+        }
+        if (request.globalRole !== "ADMIN") {
+          throw {
+            code: "VALIDATION_ERROR",
+            message: "Impossible de rétrograder votre propre rôle administrateur.",
+          };
+        }
+      }
       item.profile = {
         ...item.profile,
-        displayName: request.displayName,
+        displayName: request.displayName.trim() || item.profile.displayName,
+        firstName: request.firstName !== undefined ? request.firstName.trim() : item.profile.firstName,
+        lastName: request.lastName !== undefined ? request.lastName.trim() : item.profile.lastName,
+        phone: request.phone !== undefined ? request.phone.trim() : item.profile.phone,
+        organization:
+          request.organization !== undefined
+            ? request.organization.trim()
+            : item.profile.organization,
+        jobTitle: request.jobTitle !== undefined ? request.jobTitle.trim() : item.profile.jobTitle,
+        department:
+          request.department !== undefined ? request.department.trim() : item.profile.department,
+        notes: request.notes !== undefined ? request.notes.trim() : item.profile.notes,
         globalRole: request.globalRole,
         isActive: request.isActive,
         avatarColor: request.avatarColor,
@@ -648,6 +692,7 @@ export const ipcClient = {
         isTemplate: request.isTemplate ?? false,
         startDate: request.startDate ?? null,
         dueDate: request.dueDate ?? null,
+        endDate: request.endDate ?? null,
         createdBy: mock.currentUser?.id ?? nextMockId(),
         createdAt: now,
         updatedAt: now,
@@ -1196,6 +1241,40 @@ export const ipcClient = {
     return invoke<TimeEntry>("add_manual_time", { taskId, durationMinutes, note: note ?? null });
   },
 
+  async updateTimeEntry(
+    entryId: string,
+    durationMinutes: number,
+    note?: string,
+  ): Promise<TimeEntry> {
+    if (!isTauriRuntime()) {
+      const item = mock.timeEntries.find((te) => te.id === entryId);
+      if (!item) throw { code: "NOT_FOUND", message: "Entrée de temps introuvable." };
+      item.durationSeconds = durationMinutes * 60;
+      item.note = note?.trim() ?? "";
+      return item;
+    }
+    return invoke<TimeEntry>("update_time_entry", {
+      entryId,
+      durationMinutes,
+      note: note ?? null,
+    });
+  },
+
+  async listProjectTimeEntries(projectId: string): Promise<ProjectTimeEntry[]> {
+    if (!isTauriRuntime()) {
+      const taskMap = new Map(
+        mock.tasks.filter((t) => t.projectId === projectId).map((t) => [t.id, t.title]),
+      );
+      return mock.timeEntries
+        .filter((te) => taskMap.has(te.taskId))
+        .map((te) => ({
+          ...te,
+          taskTitle: taskMap.get(te.taskId) ?? "",
+        }));
+    }
+    return invoke<ProjectTimeEntry[]>("list_project_time_entries", { projectId });
+  },
+
   async deleteTimeEntry(entryId: string): Promise<void> {
     if (!isTauriRuntime()) {
       mock.timeEntries = mock.timeEntries.filter((te) => te.id !== entryId);
@@ -1266,14 +1345,21 @@ export const ipcClient = {
           });
         }
       }
+      const tagQ = q.replace(/^#/, "");
       for (const t of mock.tasks) {
-        if (t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)) {
+        const tagMatch = t.tags.some((tg) => tg.name.toLowerCase().includes(tagQ));
+        if (
+          t.title.toLowerCase().includes(q) ||
+          t.description.toLowerCase().includes(q) ||
+          tagMatch
+        ) {
           const p = mock.projects.find((x) => x.id === t.projectId);
+          const tagSuffix = t.tags.length > 0 ? ` · ${t.tags.map((tg) => `#${tg.name}`).join(" ")}` : "";
           hits.push({
             entityType: "task",
             id: t.id,
             title: t.title,
-            subtitle: p?.name ?? "",
+            subtitle: `${p?.name ?? ""}${tagSuffix}`,
             spaceId: p?.spaceId ?? nextMockId(),
             projectId: t.projectId,
             color: mock.statuses.find((st) => st.id === t.statusId)?.color ?? "#6366F1",

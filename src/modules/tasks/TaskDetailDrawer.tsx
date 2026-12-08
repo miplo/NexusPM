@@ -1,12 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Check,
   CheckSquare,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Download,
   Flag,
   MessageSquare,
   Paperclip,
+  Pencil,
   Play,
   Plus,
   Send,
@@ -23,9 +27,20 @@ import {
   type CustomField,
   type ProjectStatus,
   type TaskPriority,
+  type TaskSummary,
+  type TimeEntry,
   type UserProfile,
 } from "@core/ipc/client";
-import { Badge, Button, Input, Select } from "@shared/index";
+import { useSessionStore } from "@core/session/useSessionStore";
+import {
+  Badge,
+  Button,
+  HelpTip,
+  Input,
+  NEXUS_COLORS,
+  RichTextEditor,
+  Select,
+} from "@shared/index";
 import { formatDuration } from "@modules/views/filterUtils";
 
 interface TaskDetailDrawerProps {
@@ -36,6 +51,8 @@ interface TaskDetailDrawerProps {
   customFields: CustomField[];
   users: UserProfile[];
   canWrite: boolean;
+  canManage?: boolean;
+  navigationTaskIds?: string[];
   onClose: () => void;
   onSelectTask: (taskId: string) => void;
 }
@@ -48,11 +65,14 @@ export function TaskDetailDrawer({
   customFields,
   users,
   canWrite,
+  canManage = false,
+  navigationTaskIds = [],
   onClose,
   onSelectTask,
 }: TaskDetailDrawerProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
+  const currentUser = useSessionStore((s) => s.status?.currentUser);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
@@ -61,9 +81,32 @@ export function TaskDetailDrawer({
   const [checkTitle, setCheckTitle] = useState("");
   const [commentBody, setCommentBody] = useState("");
   const [newTagName, setNewTagName] = useState("");
+  const [newTagColor, setNewTagColor] = useState<string>(NEXUS_COLORS[0]);
+
+  // Suivi du temps manuel (heures + minutes explicites)
+  const [manualHours, setManualHours] = useState("0");
   const [manualMinutes, setManualMinutes] = useState("15");
   const [manualNote, setManualNote] = useState("");
+
+  // Édition inline d'une entrée de temps existante
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [editEntryHours, setEditEntryHours] = useState("0");
+  const [editEntryMinutes, setEditEntryMinutes] = useState("0");
+  const [editEntryNote, setEditEntryNote] = useState("");
+
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
+
+  // Fermeture sur la touche Échap (Esc)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   const detailQuery = useQuery({
     queryKey: ["task", taskId, "detail"],
@@ -82,6 +125,7 @@ export function TaskDetailDrawer({
       setTitle(task.title);
       setDescription(task.description);
     }
+    setEditingEntryId(null);
   }, [task]);
 
   useEffect(() => {
@@ -93,6 +137,8 @@ export function TaskDetailDrawer({
   const invalidateAll = () => {
     void qc.invalidateQueries({ queryKey: ["task", taskId, "detail"] });
     void qc.invalidateQueries({ queryKey: ["project", projectId, "tasks"] });
+    void qc.invalidateQueries({ queryKey: ["project", projectId, "allTasks"] });
+    void qc.invalidateQueries({ queryKey: ["project", projectId, "timeEntries"] });
     void qc.invalidateQueries({ queryKey: ["space", spaceId, "tags"] });
   };
 
@@ -131,10 +177,40 @@ export function TaskDetailDrawer({
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const toggleSubtaskDoneMut = useMutation({
+    mutationFn: (vars: { sub: TaskSummary; done: boolean }) => {
+      const doneStatus =
+        statuses.find((s) => s.category === "done") ?? statuses[statuses.length - 1];
+      const todoStatus = statuses.find((s) => s.category === "todo") ?? statuses[0];
+      const targetStatusId = vars.done
+        ? (doneStatus?.id ?? vars.sub.statusId)
+        : (todoStatus?.id ?? vars.sub.statusId);
+      return ipcClient.updateTask({
+        taskId: vars.sub.id,
+        statusId: targetStatusId,
+        title: vars.sub.title,
+        description: vars.sub.description,
+        priority: vars.sub.priority,
+        assigneeId: vars.sub.assigneeId,
+        startDate: vars.sub.startDate,
+        dueDate: vars.sub.dueDate,
+        estimatedMinutes: vars.sub.estimatedMinutes,
+        position: vars.sub.position,
+        isMilestone: vars.sub.isMilestone,
+      });
+    },
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateAll();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
   const deleteTaskMut = useMutation({
     mutationFn: () => ipcClient.deleteTask(taskId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["project", projectId, "tasks"] });
+      void qc.invalidateQueries({ queryKey: ["project", projectId, "allTasks"] });
       onClose();
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
@@ -177,7 +253,7 @@ export function TaskDetailDrawer({
 
   const createAndAttachTagMut = useMutation({
     mutationFn: async () => {
-      const created = await ipcClient.createTag(spaceId, newTagName, "#6366F1");
+      const created = await ipcClient.createTag(spaceId, newTagName, newTagColor);
       await ipcClient.attachTag(taskId, created.id);
     },
     onSuccess: () => {
@@ -251,10 +327,44 @@ export function TaskDetailDrawer({
   });
 
   const addManualTimeMut = useMutation({
-    mutationFn: () =>
-      ipcClient.addManualTime(taskId, Number(manualMinutes) || 15, manualNote || undefined),
+    mutationFn: () => {
+      const totalMins = Math.max(0, Number(manualHours) || 0) * 60 + Math.max(0, Number(manualMinutes) || 0);
+      if (totalMins <= 0) {
+        throw new Error(t("tasks.timePositiveError"));
+      }
+      return ipcClient.addManualTime(taskId, totalMins, manualNote || undefined);
+    },
     onSuccess: () => {
+      setErrorMsg(null);
+      setManualHours("0");
+      setManualMinutes("15");
       setManualNote("");
+      invalidateAll();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const updateTimeEntryMut = useMutation({
+    mutationFn: (entryId: string) => {
+      const totalMins =
+        Math.max(0, Number(editEntryHours) || 0) * 60 + Math.max(0, Number(editEntryMinutes) || 0);
+      if (totalMins <= 0) {
+        throw new Error(t("tasks.timePositiveError"));
+      }
+      return ipcClient.updateTimeEntry(entryId, totalMins, editEntryNote);
+    },
+    onSuccess: () => {
+      setErrorMsg(null);
+      setEditingEntryId(null);
+      invalidateAll();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const deleteTimeEntryMut = useMutation({
+    mutationFn: (entryId: string) => ipcClient.deleteTimeEntry(entryId),
+    onSuccess: () => {
+      setErrorMsg(null);
       invalidateAll();
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
@@ -286,11 +396,29 @@ export function TaskDetailDrawer({
     }
   };
 
+  const startEditingEntry = (te: TimeEntry) => {
+    const totalMins = Math.max(1, Math.round(te.durationSeconds / 60));
+    setEditingEntryId(te.id);
+    setEditEntryHours(String(Math.floor(totalMins / 60)));
+    setEditEntryMinutes(String(totalMins % 60));
+    setEditEntryNote(te.note);
+  };
+
   const detail = detailQuery.data;
   const liveElapsed =
     task?.activeTimerStartedAt
       ? Math.max(0, Math.floor((nowTick - Date.parse(task.activeTimerStartedAt)) / 1000))
       : 0;
+
+  // Navigation Précédente / Suivante dans la même colonne / liste
+  const currentIdx = navigationTaskIds.indexOf(taskId);
+  const prevTaskId = currentIdx > 0 ? navigationTaskIds[currentIdx - 1] : null;
+  const nextTaskId =
+    currentIdx >= 0 && currentIdx < navigationTaskIds.length - 1
+      ? navigationTaskIds[currentIdx + 1]
+      : null;
+
+  const doneStatusIds = new Set(statuses.filter((s) => s.category === "done").map((s) => s.id));
 
   return (
     <div
@@ -304,8 +432,37 @@ export function TaskDetailDrawer({
         aria-label={task?.title ?? t("tasks.title")}
         className="flex h-full w-full max-w-2xl flex-col border-l border-border-default bg-bg-elevated shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-border-default px-5 py-3.5">
+        {/* Bandeau supérieur : Chevrons Précédente / Suivante à gauche, Supprimer + X à droite */}
+        <div className="flex items-center justify-between gap-3 border-b border-border-default px-5 py-3">
           <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-border-default bg-bg-primary p-0.5">
+              <button
+                type="button"
+                disabled={!prevTaskId}
+                onClick={() => prevTaskId && onSelectTask(prevTaskId)}
+                title={t("tasks.prevCard")}
+                aria-label={t("tasks.prevCard")}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-bg-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                disabled={!nextTaskId}
+                onClick={() => nextTaskId && onSelectTask(nextTaskId)}
+                title={t("tasks.nextCard")}
+                aria-label={t("tasks.nextCard")}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-bg-secondary hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+            {currentIdx >= 0 && navigationTaskIds.length > 1 ? (
+              <span className="text-[11px] font-medium text-text-muted">
+                {currentIdx + 1} / {navigationTaskIds.length}
+              </span>
+            ) : null}
+
             {task?.isMilestone ? (
               <Badge variant="brand">
                 <Flag className="h-3 w-3" />
@@ -318,10 +475,11 @@ export function TaskDetailDrawer({
                 onClick={() => onSelectTask(task.parentTaskId!)}
                 className="text-xs font-medium text-brand-600 hover:underline cursor-pointer"
               >
-                ← Tâche parente
+                ← {t("tasks.parentTask")}
               </button>
             ) : null}
           </div>
+
           <div className="flex items-center gap-1.5">
             {canWrite ? (
               <Button
@@ -336,7 +494,8 @@ export function TaskDetailDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Fermer"
+              aria-label={t("common.close")}
+              title={`${t("common.close")} (Esc)`}
               className="rounded-lg p-1.5 text-text-muted hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -465,20 +624,18 @@ export function TaskDetailDrawer({
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-medium text-text-secondary">
-                    {t("tasks.description")}
+                    {t("tasks.descriptionRich")}
                   </label>
-                  <textarea
-                    rows={3}
-                    disabled={!canWrite}
+                  <RichTextEditor
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    onBlur={() => {
-                      if (canWrite && description !== task.description) {
-                        updateTaskMut.mutate({ description });
+                    disabled={!canWrite}
+                    placeholder={t("richText.placeholder")}
+                    onChange={(html) => setDescription(html)}
+                    onBlur={(html) => {
+                      if (canWrite && html !== task.description) {
+                        updateTaskMut.mutate({ description: html });
                       }
                     }}
-                    placeholder={t("tasks.descriptionPlaceholder")}
-                    className="w-full rounded-lg border border-border-default bg-bg-primary p-2.5 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -488,6 +645,11 @@ export function TaskDetailDrawer({
                 <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
                   <TagIcon className="h-3.5 w-3.5" />
                   {t("tasks.tags")}
+                  <HelpTip
+                    title={t("help.tags.title")}
+                    content={t("help.tags.content")}
+                    bullets={[t("help.tags.bullet1"), t("help.tags.bullet2")]}
+                  />
                 </h3>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {(tagsQuery.data ?? []).map((tag) => {
@@ -498,12 +660,16 @@ export function TaskDetailDrawer({
                         type="button"
                         disabled={!canWrite}
                         onClick={() => toggleTagMut.mutate({ tagId: tag.id, attached })}
-                        className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-opacity cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-opacity cursor-pointer ${
                           attached
                             ? "border-brand-500 bg-brand-50 text-brand-700 dark:text-brand-500"
                             : "border-border-default bg-bg-primary text-text-muted opacity-65 hover:opacity-100"
                         }`}
                       >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: tag.color }}
+                        />
                         #{tag.name}
                       </button>
                     );
@@ -516,14 +682,27 @@ export function TaskDetailDrawer({
                       if (!newTagName.trim()) return;
                       createAndAttachTagMut.mutate();
                     }}
-                    className="flex gap-2"
+                    className="flex flex-wrap items-center gap-2"
                   >
                     <Input
                       value={newTagName}
                       onChange={(e) => setNewTagName(e.target.value)}
                       placeholder={t("tasks.addTagPlaceholder")}
-                      className="h-8 text-xs"
+                      className="h-8 flex-1 min-w-40 text-xs"
                     />
+                    <select
+                      aria-label={t("common.color")}
+                      value={newTagColor}
+                      onChange={(e) => setNewTagColor(e.target.value)}
+                      className="h-8 rounded-lg border border-border-default bg-bg-primary px-2 text-xs"
+                      style={{ color: newTagColor }}
+                    >
+                      {NEXUS_COLORS.map((c) => (
+                        <option key={c} value={c} style={{ color: c }}>
+                          ● {c}
+                        </option>
+                      ))}
+                    </select>
                     <Button size="sm" variant="secondary" type="submit">
                       <Plus className="h-3.5 w-3.5" />
                     </Button>
@@ -640,29 +819,47 @@ export function TaskDetailDrawer({
                 </section>
               ) : null}
 
-              {/* Sous-tâches */}
+              {/* Sous-tâches avec case à cocher de validation rapide */}
               <section className="flex flex-col gap-2 border-t border-border-default pt-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  {t("tasks.subtasks")} ({detail.subtasks.length})
+                <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                  {t("tasks.subtasks")} ({detail.subtasks.filter((s) => doneStatusIds.has(s.statusId)).length}/{detail.subtasks.length})
                 </h3>
                 <ul className="flex flex-col gap-1.5">
-                  {detail.subtasks.map((sub) => (
-                    <li
-                      key={sub.id}
-                      className="flex items-center justify-between rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-xs"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onSelectTask(sub.id)}
-                        className="font-medium text-text-primary hover:text-brand-600 cursor-pointer"
+                  {detail.subtasks.map((sub) => {
+                    const isDone = doneStatusIds.has(sub.statusId);
+                    const subStatus = statuses.find((s) => s.id === sub.statusId);
+                    return (
+                      <li
+                        key={sub.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-xs"
                       >
-                        {sub.title}
-                      </button>
-                      <Badge variant="neutral">
-                        {statuses.find((s) => s.id === sub.statusId)?.name ?? ""}
-                      </Badge>
-                    </li>
-                  ))}
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            disabled={!canWrite}
+                            checked={isDone}
+                            aria-label={`${t("tasks.toggleSubtaskDone")} ${sub.title}`}
+                            onChange={(e) =>
+                              toggleSubtaskDoneMut.mutate({ sub, done: e.target.checked })
+                            }
+                            className="h-4 w-4 shrink-0 rounded accent-emerald-600 cursor-pointer"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => onSelectTask(sub.id)}
+                            className={`truncate text-left font-medium hover:text-brand-600 cursor-pointer ${
+                              isDone ? "line-through text-text-muted" : "text-text-primary"
+                            }`}
+                          >
+                            {sub.title}
+                          </button>
+                        </div>
+                        <Badge variant={isDone ? "success" : "neutral"}>
+                          {isDone ? t("tasks.subtaskDoneLabel") : (subStatus?.name ?? "")}
+                        </Badge>
+                      </li>
+                    );
+                  })}
                 </ul>
                 {canWrite ? (
                   <form
@@ -750,13 +947,27 @@ export function TaskDetailDrawer({
                 ) : null}
               </section>
 
-              {/* Suivi du temps */}
+              {/* Suivi du temps clarifié (Total cumulé + Chrono + Saisie Heures/Minutes + Édition/Suppression) */}
               <section className="flex flex-col gap-3 border-t border-border-default pt-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
-                    <Clock className="h-3.5 w-3.5" />
-                    {t("tasks.timeTracking")} — {formatDuration(task.trackedSeconds + liveElapsed)}
-                  </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
+                      <Clock className="h-3.5 w-3.5" />
+                      {t("tasks.timeTracking")}
+                    </h3>
+                    <HelpTip
+                      title={t("help.timeTracking.title")}
+                      content={t("help.timeTracking.content")}
+                      bullets={[
+                        t("help.timeTracking.bullet1"),
+                        t("help.timeTracking.bullet2"),
+                        t("help.timeTracking.bullet3"),
+                      ]}
+                    />
+                    <Badge variant="brand" className="font-mono text-[11px]">
+                      {t("tasks.timeTotalLabel")} : {formatDuration(task.trackedSeconds + liveElapsed)}
+                    </Badge>
+                  </div>
                   {canWrite ? (
                     task.activeTimerStartedAt ? (
                       <Button
@@ -786,42 +997,193 @@ export function TaskDetailDrawer({
                       e.preventDefault();
                       addManualTimeMut.mutate();
                     }}
-                    className="flex flex-wrap items-center gap-2"
+                    className="flex flex-wrap items-end gap-2 rounded-lg border border-border-default bg-bg-primary p-2.5"
                   >
-                    <Input
-                      type="number"
-                      min={1}
-                      value={manualMinutes}
-                      onChange={(e) => setManualMinutes(e.target.value)}
-                      placeholder={t("tasks.manualMinutes")}
-                      className="h-8 w-24 text-xs"
-                    />
-                    <Input
-                      value={manualNote}
-                      onChange={(e) => setManualNote(e.target.value)}
-                      placeholder={t("tasks.manualNote")}
-                      className="h-8 flex-1 text-xs"
-                    />
-                    <Button size="sm" variant="secondary" type="submit">
+                    <div className="flex items-center gap-1.5">
+                      <div className="flex flex-col gap-1">
+                        <label
+                          htmlFor="manual-time-hours"
+                          className="text-[11px] font-medium text-text-secondary"
+                        >
+                          {t("tasks.hoursLabel")}
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <Input
+                            id="manual-time-hours"
+                            type="number"
+                            min={0}
+                            max={999}
+                            value={manualHours}
+                            onChange={(e) => setManualHours(e.target.value)}
+                            className="h-8 w-16 text-xs"
+                          />
+                          <span className="text-xs text-text-muted">h</span>
+                        </div>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label
+                          htmlFor="manual-time-minutes"
+                          className="text-[11px] font-medium text-text-secondary"
+                        >
+                          {t("tasks.minutesLabel")}
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <Input
+                            id="manual-time-minutes"
+                            type="number"
+                            min={0}
+                            max={59}
+                            value={manualMinutes}
+                            onChange={(e) => setManualMinutes(e.target.value)}
+                            className="h-8 w-16 text-xs"
+                          />
+                          <span className="text-xs text-text-muted">min</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex min-w-36 flex-1 flex-col gap-1">
+                      <label
+                        htmlFor="manual-time-note"
+                        className="text-[11px] font-medium text-text-secondary"
+                      >
+                        {t("tasks.manualNote")}
+                      </label>
+                      <Input
+                        id="manual-time-note"
+                        value={manualNote}
+                        onChange={(e) => setManualNote(e.target.value)}
+                        placeholder={t("tasks.manualNotePlaceholder")}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      type="submit"
+                      disabled={addManualTimeMut.isPending}
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    >
                       {t("tasks.addTime")}
                     </Button>
                   </form>
                 ) : null}
 
                 {detail.timeEntries.length > 0 ? (
-                  <ul className="flex flex-col gap-1">
-                    {detail.timeEntries.map((te) => (
-                      <li
-                        key={te.id}
-                        className="flex items-center justify-between rounded-md bg-bg-primary px-2.5 py-1.5 text-xs"
-                      >
-                        <span>
-                          <strong>{te.userName}</strong> ·{" "}
-                          {te.endedAt ? formatDuration(te.durationSeconds) : "En cours..."}
-                          {te.note ? ` — ${te.note}` : ""}
-                        </span>
-                      </li>
-                    ))}
+                  <ul className="flex flex-col gap-1.5">
+                    {detail.timeEntries.map((te) => {
+                      const canModifyEntry =
+                        canWrite &&
+                        Boolean(te.endedAt) &&
+                        (canManage || (currentUser && te.userId === currentUser.id));
+                      const isEditing = editingEntryId === te.id;
+
+                      if (isEditing) {
+                        return (
+                          <li
+                            key={te.id}
+                            className="flex flex-wrap items-center gap-2 rounded-lg border border-brand-500/50 bg-brand-50/30 p-2 text-xs"
+                          >
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                min={0}
+                                max={999}
+                                value={editEntryHours}
+                                onChange={(e) => setEditEntryHours(e.target.value)}
+                                className="h-7 w-14 text-xs"
+                              />
+                              <span className="text-text-muted">h</span>
+                              <Input
+                                type="number"
+                                min={0}
+                                max={59}
+                                value={editEntryMinutes}
+                                onChange={(e) => setEditEntryMinutes(e.target.value)}
+                                className="h-7 w-14 text-xs"
+                              />
+                              <span className="text-text-muted">min</span>
+                            </div>
+                            <Input
+                              value={editEntryNote}
+                              onChange={(e) => setEditEntryNote(e.target.value)}
+                              placeholder={t("tasks.manualNotePlaceholder")}
+                              className="h-7 flex-1 min-w-28 text-xs"
+                            />
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              onClick={() => updateTimeEntryMut.mutate(te.id)}
+                              disabled={updateTimeEntryMut.isPending}
+                              aria-label={t("common.save")}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditingEntryId(null)}
+                              aria-label={t("common.cancel")}
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </li>
+                        );
+                      }
+
+                      return (
+                        <li
+                          key={te.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-border-default bg-bg-primary px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <strong>{te.userName}</strong>
+                              <span className="font-mono font-semibold text-brand-600 dark:text-brand-400">
+                                {te.endedAt
+                                  ? formatDuration(te.durationSeconds)
+                                  : t("tasks.timerRunning")}
+                              </span>
+                              <span className="text-[11px] text-text-muted">
+                                ·{" "}
+                                {new Date(te.startedAt).toLocaleDateString(locale, {
+                                  day: "2-digit",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            </div>
+                            {te.note ? (
+                              <p className="mt-0.5 truncate text-[11px] text-text-secondary">
+                                {te.note}
+                              </p>
+                            ) : null}
+                          </div>
+                          {canModifyEntry ? (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => startEditingEntry(te)}
+                                aria-label={t("common.edit")}
+                                title={t("common.edit")}
+                                className="rounded p-1 text-text-muted hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteTimeEntryMut.mutate(te.id)}
+                                aria-label={t("common.delete")}
+                                title={t("common.delete")}
+                                className="rounded p-1 text-text-muted hover:bg-bg-secondary hover:text-status-danger cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : null}
               </section>

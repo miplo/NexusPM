@@ -18,7 +18,6 @@ import {
   Plus,
   RotateCcw,
   Settings,
-  Shield,
   SlidersHorizontal,
   Trash2,
   Users,
@@ -28,9 +27,10 @@ import { useTranslation } from "react-i18next";
 import {
   extractErrorMessage,
   ipcClient,
+  type CustomField,
   type CustomFieldType,
+  type ProjectStatus,
   type SavedView,
-  type ScopeRole,
   type StatusCategory,
   type TaskPriority,
   type TaskSummary,
@@ -60,6 +60,7 @@ import {
   CardHeader,
   CardTitle,
   ColorPicker,
+  HelpTip,
   Input,
   Modal,
   Select,
@@ -100,31 +101,32 @@ export function ProjectWorkspaceView({
   const [saveViewShared, setSaveViewShared] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
-  // Modale Paramètres projet (roue crantée : Statuts / Champs custom / Droits RBAC)
+  // Modale Paramètres projet (roue crantée : Statuts / Champs custom — droits centralisés dans Admin)
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<"statuses" | "fields" | "members">(
-    "statuses",
-  );
+  const [settingsSection, setSettingsSection] = useState<"statuses" | "fields">("statuses");
 
-  // Modale Renommage projet
-  const [renameOpen, setRenameOpen] = useState(false);
-  const [renameValue, setRenameValue] = useState("");
-  const [renameError, setRenameError] = useState<string | null>(null);
+  // Modale Édition projet (nom, description, couleur, 3 dates)
+  const [editProjectOpen, setEditProjectOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editColor, setEditColor] = useState("#6366F1");
+  const [editStartDate, setEditStartDate] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editEndDate, setEditEndDate] = useState("");
+  const [editProjectError, setEditProjectError] = useState<string | null>(null);
 
-  // Ajout statut
+  // Ajout / Édition statut
+  const [editingStatus, setEditingStatus] = useState<ProjectStatus | null>(null);
   const [statusName, setStatusName] = useState("");
   const [statusColor, setStatusColor] = useState("#3B82F6");
   const [statusCategory, setStatusCategory] = useState<StatusCategory>("in_progress");
 
-  // Ajout champ personnalisé
+  // Ajout / Édition champ personnalisé
+  const [editingField, setEditingField] = useState<CustomField | null>(null);
   const [fieldName, setFieldName] = useState("");
   const [fieldType, setFieldType] = useState<CustomFieldType>("text");
   const [fieldOptions, setFieldOptions] = useState("");
   const [fieldRequired, setFieldRequired] = useState(false);
-
-  // Surcharge membre projet
-  const [memberUserId, setMemberUserId] = useState("");
-  const [memberRole, setMemberRole] = useState<ScopeRole>("CONTRIBUTOR");
 
   // Modal clone rapide si template
   const [cloneOpen, setCloneOpen] = useState(false);
@@ -145,7 +147,6 @@ export function ProjectWorkspaceView({
   const allTasksQuery = useQuery({
     queryKey: ["project", projectId, "allTasks"],
     queryFn: () => ipcClient.listProjectAllTasks(projectId),
-    enabled: activeTab === "mindmap",
   });
 
   const depsQuery = useQuery({
@@ -301,17 +302,28 @@ export function ProjectWorkspaceView({
     onSuccess: () => invalidateProject(),
   });
 
-  const createStatusMut = useMutation({
+  const saveStatusMut = useMutation({
     mutationFn: () =>
-      ipcClient.createProjectStatus({
-        projectId,
-        name: statusName,
-        color: statusColor,
-        category: statusCategory,
-      }),
+      editingStatus
+        ? ipcClient.updateProjectStatus({
+            statusId: editingStatus.id,
+            name: statusName,
+            color: statusColor,
+            category: statusCategory,
+            position: editingStatus.position,
+          })
+        : ipcClient.createProjectStatus({
+            projectId,
+            name: statusName,
+            color: statusColor,
+            category: statusCategory,
+          }),
     onSuccess: () => {
       setErrorMsg(null);
+      setEditingStatus(null);
       setStatusName("");
+      setStatusColor("#3B82F6");
+      setStatusCategory("in_progress");
       invalidateProject();
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
@@ -330,29 +342,43 @@ export function ProjectWorkspaceView({
     mutationFn: (statusId: string) => ipcClient.deleteProjectStatus(statusId),
     onSuccess: () => {
       setErrorMsg(null);
+      if (editingStatus && deleteStatusMut.variables === editingStatus.id) {
+        setEditingStatus(null);
+        setStatusName("");
+      }
       invalidateProject();
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
-  const createFieldMut = useMutation({
-    mutationFn: () =>
-      ipcClient.createCustomField({
+  const saveFieldMut = useMutation({
+    mutationFn: () => {
+      const parsedOptions = fieldOptions
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (editingField) {
+        return ipcClient.updateCustomField({
+          fieldId: editingField.id,
+          name: fieldName,
+          options: editingField.fieldType === "select" ? parsedOptions : editingField.options,
+          isRequired: fieldRequired,
+          position: editingField.position,
+        });
+      }
+      return ipcClient.createCustomField({
         projectId,
         name: fieldName,
         fieldType,
-        options:
-          fieldType === "select"
-            ? fieldOptions
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean)
-            : [],
+        options: fieldType === "select" ? parsedOptions : [],
         isRequired: fieldRequired,
-      }),
+      });
+    },
     onSuccess: () => {
       setErrorMsg(null);
+      setEditingField(null);
       setFieldName("");
+      setFieldType("text");
       setFieldOptions("");
       setFieldRequired(false);
       invalidateProject();
@@ -362,26 +388,6 @@ export function ProjectWorkspaceView({
 
   const deleteFieldMut = useMutation({
     mutationFn: (fieldId: string) => ipcClient.deleteCustomField(fieldId),
-    onSuccess: () => {
-      setErrorMsg(null);
-      invalidateProject();
-    },
-    onError: (err) => setErrorMsg(extractErrorMessage(err)),
-  });
-
-  const upsertMemberMut = useMutation({
-    mutationFn: (vars: { userId: string; role: ScopeRole }) =>
-      ipcClient.upsertProjectMember(projectId, vars.userId, vars.role),
-    onSuccess: () => {
-      setErrorMsg(null);
-      setMemberUserId("");
-      invalidateProject();
-    },
-    onError: (err) => setErrorMsg(extractErrorMessage(err)),
-  });
-
-  const removeMemberMut = useMutation({
-    mutationFn: (userId: string) => ipcClient.removeProjectMember(projectId, userId),
     onSuccess: () => {
       setErrorMsg(null);
       invalidateProject();
@@ -412,6 +418,7 @@ export function ProjectWorkspaceView({
         isTemplate: p.isTemplate,
         startDate: p.startDate,
         dueDate: p.dueDate,
+        endDate: p.endDate,
       });
     },
     onSuccess: () => {
@@ -437,35 +444,69 @@ export function ProjectWorkspaceView({
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
-  const renameProjectMut = useMutation({
-    mutationFn: (newName: string) => {
+  const editProjectMut = useMutation({
+    mutationFn: () => {
       const p = detailsQuery.data?.project;
       if (!p) throw new Error("Projet introuvable.");
       return ipcClient.updateProject({
         projectId: p.id,
         folderId: p.folderId,
-        name: newName.trim(),
-        description: p.description,
-        color: p.color,
+        name: editName.trim(),
+        description: editDesc,
+        color: editColor,
         icon: p.icon,
         isTemplate: p.isTemplate,
-        startDate: p.startDate,
-        dueDate: p.dueDate,
+        startDate: editStartDate || null,
+        dueDate: editDueDate || null,
+        endDate: editEndDate || null,
       });
     },
     onSuccess: () => {
-      setRenameOpen(false);
-      setRenameError(null);
+      setEditProjectOpen(false);
+      setEditProjectError(null);
       setErrorMsg(null);
       invalidateProject();
     },
-    onError: (err) => setRenameError(extractErrorMessage(err)),
+    onError: (err) => setEditProjectError(extractErrorMessage(err)),
   });
 
   const filteredTasks = useMemo(
     () => filterAndSortTasks(tasksQuery.data ?? [], filters),
     [tasksQuery.data, filters],
   );
+
+  // Liste ordonnée des cartes pour les chevrons Précédente / Suivante dans TaskDetailDrawer
+  const navigationTaskIds = useMemo(() => {
+    if (!activeTaskId) return [];
+    const allList = allTasksQuery.data ?? tasksQuery.data ?? [];
+    const active = allList.find((tk) => tk.id === activeTaskId);
+    if (!active) return filteredTasks.map((tk) => tk.id);
+    if (active.parentTaskId) {
+      return allList
+        .filter((tk) => tk.parentTaskId === active.parentTaskId)
+        .sort((a, b) => a.position - b.position)
+        .map((tk) => tk.id);
+    }
+    if (activeTab === "kanban") {
+      return filteredTasks
+        .filter((tk) => tk.statusId === active.statusId)
+        .sort((a, b) => a.position - b.position)
+        .map((tk) => tk.id);
+    }
+    if (activeTab === "list") {
+      if (filters.groupBy === "status") {
+        return filteredTasks
+          .filter((tk) => tk.statusId === active.statusId)
+          .map((tk) => tk.id);
+      }
+      if (filters.groupBy === "priority") {
+        return filteredTasks
+          .filter((tk) => tk.priority === active.priority)
+          .map((tk) => tk.id);
+      }
+    }
+    return filteredTasks.map((tk) => tk.id);
+  }, [activeTaskId, activeTab, allTasksQuery.data, tasksQuery.data, filteredTasks, filters.groupBy]);
 
   if (detailsQuery.isPending) {
     return <div className="p-6 text-sm text-text-secondary">{t("common.loading")}</div>;
@@ -479,7 +520,8 @@ export function ProjectWorkspaceView({
     );
   }
 
-  const { project, statuses, customFields, members } = detailsQuery.data;
+  const { project, statuses, customFields } = detailsQuery.data;
+  const allTasks = allTasksQuery.data ?? tasksQuery.data ?? [];
   const canManage = project.effectiveRole === "ADMIN";
   const canWrite = project.effectiveRole === "ADMIN" || project.effectiveRole === "CONTRIBUTOR";
   const adminSpaces = (treeQuery.data ?? []).filter((n) => n.space.effectiveRole === "ADMIN");
@@ -530,12 +572,17 @@ export function ProjectWorkspaceView({
                 <button
                   type="button"
                   onClick={() => {
-                    setRenameValue(project.name);
-                    setRenameError(null);
-                    setRenameOpen(true);
+                    setEditName(project.name);
+                    setEditDesc(project.description);
+                    setEditColor(project.color);
+                    setEditStartDate(project.startDate ?? "");
+                    setEditDueDate(project.dueDate ?? "");
+                    setEditEndDate(project.endDate ?? "");
+                    setEditProjectError(null);
+                    setEditProjectOpen(true);
                   }}
-                  aria-label={t("projects.renameTitle")}
-                  title={t("projects.renameTitle")}
+                  aria-label={t("projects.editTitle")}
+                  title={t("projects.editTitle")}
                   className="rounded-md p-1 text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
                 >
                   <Pencil className="h-3.5 w-3.5" />
@@ -548,6 +595,34 @@ export function ProjectWorkspaceView({
             </div>
             {project.description ? (
               <p className="mt-0.5 text-sm text-text-secondary">{project.description}</p>
+            ) : null}
+            {project.startDate || project.dueDate || project.endDate ? (
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+                <CalendarIcon className="h-3.5 w-3.5 shrink-0" />
+                {project.startDate ? (
+                  <span>
+                    {t("projects.startDate")} : <strong>{project.startDate}</strong>
+                  </span>
+                ) : null}
+                {project.dueDate ? (
+                  <span>
+                    · {t("projects.dueDate")} : <strong>{project.dueDate}</strong>
+                  </span>
+                ) : null}
+                {project.endDate ? (
+                  <span
+                    className={
+                      project.dueDate && project.endDate > project.dueDate
+                        ? "text-status-danger"
+                        : project.dueDate && project.endDate <= project.dueDate
+                          ? "text-status-success"
+                          : ""
+                    }
+                  >
+                    · {t("projects.endDate")} : <strong>{project.endDate}</strong>
+                  </span>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
@@ -820,12 +895,18 @@ export function ProjectWorkspaceView({
       ) : null}
 
       {activeTab === "dashboard" ? (
-        <DashboardView tasks={tasksQuery.data ?? []} statuses={statuses} users={users} />
+        <DashboardView
+          tasks={tasksQuery.data ?? []}
+          allTasks={allTasks}
+          statuses={statuses}
+          users={users}
+        />
       ) : null}
 
       {activeTab === "list" ? (
         <ListView
           tasks={filteredTasks}
+          allTasks={allTasks}
           statuses={statuses}
           customFields={customFields}
           users={users}
@@ -854,6 +935,7 @@ export function ProjectWorkspaceView({
       {activeTab === "gantt" ? (
         <GanttView
           tasks={filteredTasks}
+          allTasks={allTasks}
           statuses={statuses}
           dependencies={depsQuery.data ?? []}
           canWrite={canWrite}
@@ -886,7 +968,7 @@ export function ProjectWorkspaceView({
       {activeTab === "mindmap" ? (
         <MindMapView
           project={project}
-          allTasks={allTasksQuery.data ?? tasksQuery.data ?? []}
+          allTasks={allTasks}
           statuses={statuses}
           canWrite={canWrite}
           onSelectTask={(id) => openTask(id)}
@@ -901,8 +983,12 @@ export function ProjectWorkspaceView({
 
       {activeTab === "workload" ? (
         <WorkloadView
+          projectId={project.id}
           tasks={tasksQuery.data ?? []}
+          allTasks={allTasks}
           users={users}
+          canWrite={canWrite}
+          canManage={canManage}
           onSelectTask={(id) => openTask(id)}
         />
       ) : null}
@@ -919,7 +1005,11 @@ export function ProjectWorkspaceView({
 
       <Modal
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          setEditingStatus(null);
+          setEditingField(null);
+        }}
         title={`${t("projects.settingsTitle")} — ${project.name}`}
         description={t("projects.settingsSubtitle")}
         maxWidthClass="max-w-5xl"
@@ -934,7 +1024,6 @@ export function ProjectWorkspaceView({
               [
                 ["statuses", ListChecks, "projects.tabs.statuses"],
                 ["fields", SlidersHorizontal, "projects.tabs.fields"],
-                ["members", Shield, "projects.tabs.members"],
               ] as const
             ).map(([secId, Icon, labelKey]) => (
               <button
@@ -956,354 +1045,429 @@ export function ProjectWorkspaceView({
           <div className="min-w-0 flex-1 overflow-y-auto p-5">
             {settingsSection === "statuses" ? (
               <div className="grid gap-5 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle className="text-base">{t("projects.statuses.title")}</CardTitle>
-              <CardDescription>{t("projects.statuses.subtitle")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ul className="flex flex-col gap-2">
-                {statuses.map((st, idx) => (
-                  <li
-                    key={st.id}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border-default bg-bg-primary px-3 py-2.5"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span
-                        className="h-3.5 w-3.5 rounded-full"
-                        style={{ backgroundColor: st.color }}
+                <Card className="lg:col-span-2">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      {t("projects.statuses.title")}
+                      <HelpTip
+                        title={t("help.statuses.title")}
+                        content={t("help.statuses.content")}
+                        bullets={[t("help.statuses.bullet1"), t("help.statuses.bullet2")]}
                       />
-                      <span className="text-sm font-medium">{st.name}</span>
-                      <Badge variant="neutral">
-                        {t(`projects.statuses.categories.${st.category}`)}
-                      </Badge>
-                    </div>
-                    {canManage ? (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("projects.statuses.moveUp")}
-                          disabled={idx === 0}
-                          onClick={() => moveStatus(idx, -1)}
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("projects.statuses.moveDown")}
-                          disabled={idx === statuses.length - 1}
-                          onClick={() => moveStatus(idx, 1)}
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={statuses.length <= 1}
-                          onClick={() => deleteStatusMut.mutate(st.id)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-status-danger" />
-                        </Button>
-                      </div>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+                    </CardTitle>
+                    <CardDescription>{t("projects.statuses.subtitle")}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="flex flex-col gap-2">
+                      {statuses.map((st, idx) => {
+                        const isEditing = editingStatus?.id === st.id;
+                        return (
+                          <li
+                            key={st.id}
+                            className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
+                              isEditing
+                                ? "border-brand-500 bg-brand-50/40"
+                                : "border-border-default bg-bg-primary"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <span
+                                className="h-3.5 w-3.5 rounded-full"
+                                style={{ backgroundColor: st.color }}
+                              />
+                              <span className="text-sm font-medium">{st.name}</span>
+                              <Badge variant="neutral">
+                                {t(`projects.statuses.categories.${st.category}`)}
+                              </Badge>
+                            </div>
+                            {canManage ? (
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={t("common.edit")}
+                                  onClick={() => {
+                                    setEditingStatus(st);
+                                    setStatusName(st.name);
+                                    setStatusColor(st.color);
+                                    setStatusCategory(st.category);
+                                  }}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={t("projects.statuses.moveUp")}
+                                  disabled={idx === 0}
+                                  onClick={() => moveStatus(idx, -1)}
+                                >
+                                  <ArrowUp className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  aria-label={t("projects.statuses.moveDown")}
+                                  disabled={idx === statuses.length - 1}
+                                  onClick={() => moveStatus(idx, 1)}
+                                >
+                                  <ArrowDown className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={statuses.length <= 1}
+                                  onClick={() => deleteStatusMut.mutate(st.id)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-status-danger" />
+                                </Button>
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </CardContent>
+                </Card>
 
-          {canManage ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">{t("projects.statuses.addTitle")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form
-                  onSubmit={(e: FormEvent) => {
-                    e.preventDefault();
-                    createStatusMut.mutate();
-                  }}
-                  className="flex flex-col gap-4"
-                >
-                  <Input
-                    id="new-status-name"
-                    label={t("common.name")}
-                    placeholder={t("projects.statuses.namePlaceholder")}
-                    value={statusName}
-                    onChange={(e) => setStatusName(e.target.value)}
-                    required
-                  />
-                  <Select
-                    id="new-status-cat"
-                    label={t("projects.statuses.category")}
-                    value={statusCategory}
-                    onChange={(e) => setStatusCategory(e.target.value as StatusCategory)}
-                  >
-                    <option value="todo">{t("projects.statuses.categories.todo")}</option>
-                    <option value="in_progress">
-                      {t("projects.statuses.categories.in_progress")}
-                    </option>
-                    <option value="done">{t("projects.statuses.categories.done")}</option>
-                  </Select>
-                  <ColorPicker
-                    label={t("common.color")}
-                    value={statusColor}
-                    onChange={setStatusColor}
-                  />
-                  <Button
-                    type="submit"
-                    disabled={createStatusMut.isPending}
-                    leftIcon={<Plus className="h-4 w-4" />}
-                  >
-                    {t("common.create")}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          ) : null}
-        </div>
-      ) : null}
+                {canManage ? (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm">
+                        {editingStatus
+                          ? t("projects.statuses.editTitle")
+                          : t("projects.statuses.addTitle")}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <form
+                        onSubmit={(e: FormEvent) => {
+                          e.preventDefault();
+                          saveStatusMut.mutate();
+                        }}
+                        className="flex flex-col gap-4"
+                      >
+                        <Input
+                          id="new-status-name"
+                          label={t("common.name")}
+                          placeholder={t("projects.statuses.namePlaceholder")}
+                          value={statusName}
+                          onChange={(e) => setStatusName(e.target.value)}
+                          required
+                        />
+                        <Select
+                          id="new-status-cat"
+                          label={t("projects.statuses.category")}
+                          value={statusCategory}
+                          onChange={(e) => setStatusCategory(e.target.value as StatusCategory)}
+                        >
+                          <option value="todo">{t("projects.statuses.categories.todo")}</option>
+                          <option value="in_progress">
+                            {t("projects.statuses.categories.in_progress")}
+                          </option>
+                          <option value="done">{t("projects.statuses.categories.done")}</option>
+                        </Select>
+                        <ColorPicker
+                          label={t("common.color")}
+                          value={statusColor}
+                          onChange={setStatusColor}
+                          compact
+                        />
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="submit"
+                            className="flex-1"
+                            disabled={saveStatusMut.isPending}
+                            leftIcon={
+                              editingStatus ? (
+                                <Pencil className="h-3.5 w-3.5" />
+                              ) : (
+                                <Plus className="h-4 w-4" />
+                              )
+                            }
+                          >
+                            {editingStatus ? t("common.save") : t("common.create")}
+                          </Button>
+                          {editingStatus ? (
+                            <Button
+                              variant="secondary"
+                              onClick={() => {
+                                setEditingStatus(null);
+                                setStatusName("");
+                                setStatusColor("#3B82F6");
+                                setStatusCategory("in_progress");
+                              }}
+                            >
+                              {t("common.cancel")}
+                            </Button>
+                          ) : null}
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                ) : null}
+              </div>
+            ) : null}
 
             {settingsSection === "fields" ? (
               <div className="grid gap-5 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle className="text-base">{t("projects.fields.title")}</CardTitle>
-              <CardDescription>{t("projects.fields.subtitle")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {customFields.length === 0 ? (
-                <p className="text-xs text-text-muted">{t("common.empty")}</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {customFields.map((field) => (
-                    <li
-                      key={field.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border-default bg-bg-primary px-3 py-2.5"
-                    >
-                      <div className="min-w-0">
+                <Card className="lg:col-span-2">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      {t("projects.fields.title")}
+                      <HelpTip
+                        title={t("help.customFields.title")}
+                        content={t("help.customFields.content")}
+                        bullets={[
+                          t("help.customFields.bullet1"),
+                          t("help.customFields.bullet2"),
+                        ]}
+                      />
+                    </CardTitle>
+                    <CardDescription>{t("projects.fields.subtitle")}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {customFields.length === 0 ? (
+                      <p className="text-xs text-text-muted">{t("common.empty")}</p>
+                    ) : (
+                      <ul className="flex flex-col gap-2">
+                        {customFields.map((field) => {
+                          const isEditing = editingField?.id === field.id;
+                          return (
+                            <li
+                              key={field.id}
+                              className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
+                                isEditing
+                                  ? "border-brand-500 bg-brand-50/40"
+                                  : "border-border-default bg-bg-primary"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-medium">{field.name}</span>
+                                  <Badge variant="brand">
+                                    {t(`projects.fields.types.${field.fieldType}`)}
+                                  </Badge>
+                                  {field.isRequired ? (
+                                    <Badge variant="warning">{t("common.required")}</Badge>
+                                  ) : null}
+                                </div>
+                                {field.options.length > 0 ? (
+                                  <p className="mt-1 text-xs text-text-muted">
+                                    {field.options.join(" · ")}
+                                  </p>
+                                ) : null}
+                              </div>
+                              {canManage ? (
+                                <div className="flex items-center gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    aria-label={t("common.edit")}
+                                    onClick={() => {
+                                      setEditingField(field);
+                                      setFieldName(field.name);
+                                      setFieldType(field.fieldType);
+                                      setFieldOptions(field.options.join(", "));
+                                      setFieldRequired(field.isRequired);
+                                    }}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => deleteFieldMut.mutate(field.id)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5 text-status-danger" />
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {canManage ? (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-sm">
+                        {editingField
+                          ? t("projects.fields.editTitle")
+                          : t("projects.fields.addTitle")}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <form
+                        onSubmit={(e: FormEvent) => {
+                          e.preventDefault();
+                          saveFieldMut.mutate();
+                        }}
+                        className="flex flex-col gap-4"
+                      >
+                        <Input
+                          id="new-field-name"
+                          label={t("common.name")}
+                          placeholder={t("projects.fields.namePlaceholder")}
+                          value={fieldName}
+                          onChange={(e) => setFieldName(e.target.value)}
+                          required
+                        />
+                        <Select
+                          id="new-field-type"
+                          label={t("projects.fields.type")}
+                          value={editingField ? editingField.fieldType : fieldType}
+                          disabled={Boolean(editingField)}
+                          onChange={(e) => setFieldType(e.target.value as CustomFieldType)}
+                        >
+                          {FIELD_TYPES.map((ft) => (
+                            <option key={ft} value={ft}>
+                              {t(`projects.fields.types.${ft}`)}
+                            </option>
+                          ))}
+                        </Select>
+                        {(editingField ? editingField.fieldType : fieldType) === "select" ? (
+                          <Input
+                            id="new-field-options"
+                            label={t("projects.fields.optionsLabel")}
+                            placeholder={t("projects.fields.optionsPlaceholder")}
+                            value={fieldOptions}
+                            onChange={(e) => setFieldOptions(e.target.value)}
+                          />
+                        ) : null}
+                        <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={fieldRequired}
+                            onChange={(e) => setFieldRequired(e.target.checked)}
+                          />
+                          {t("projects.fields.requiredLabel")}
+                        </label>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">{field.name}</span>
-                          <Badge variant="brand">
-                            {t(`projects.fields.types.${field.fieldType}`)}
-                          </Badge>
-                          {field.isRequired ? (
-                            <Badge variant="warning">{t("common.required")}</Badge>
+                          <Button
+                            type="submit"
+                            className="flex-1"
+                            disabled={saveFieldMut.isPending}
+                            leftIcon={
+                              editingField ? (
+                                <Pencil className="h-3.5 w-3.5" />
+                              ) : (
+                                <Plus className="h-4 w-4" />
+                              )
+                            }
+                          >
+                            {editingField ? t("common.save") : t("common.create")}
+                          </Button>
+                          {editingField ? (
+                            <Button
+                              variant="secondary"
+                              onClick={() => {
+                                setEditingField(null);
+                                setFieldName("");
+                                setFieldType("text");
+                                setFieldOptions("");
+                                setFieldRequired(false);
+                              }}
+                            >
+                              {t("common.cancel")}
+                            </Button>
                           ) : null}
                         </div>
-                        {field.options.length > 0 ? (
-                          <p className="mt-1 text-xs text-text-muted">
-                            {field.options.join(" · ")}
-                          </p>
-                        ) : null}
-                      </div>
-                      {canManage ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => deleteFieldMut.mutate(field.id)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-status-danger" />
-                        </Button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          {canManage ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">{t("projects.fields.addTitle")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form
-                  onSubmit={(e: FormEvent) => {
-                    e.preventDefault();
-                    createFieldMut.mutate();
-                  }}
-                  className="flex flex-col gap-4"
-                >
-                  <Input
-                    id="new-field-name"
-                    label={t("common.name")}
-                    placeholder={t("projects.fields.namePlaceholder")}
-                    value={fieldName}
-                    onChange={(e) => setFieldName(e.target.value)}
-                    required
-                  />
-                  <Select
-                    id="new-field-type"
-                    label={t("projects.fields.type")}
-                    value={fieldType}
-                    onChange={(e) => setFieldType(e.target.value as CustomFieldType)}
-                  >
-                    {FIELD_TYPES.map((ft) => (
-                      <option key={ft} value={ft}>
-                        {t(`projects.fields.types.${ft}`)}
-                      </option>
-                    ))}
-                  </Select>
-                  {fieldType === "select" ? (
-                    <Input
-                      id="new-field-options"
-                      label={t("projects.fields.optionsLabel")}
-                      placeholder={t("projects.fields.optionsPlaceholder")}
-                      value={fieldOptions}
-                      onChange={(e) => setFieldOptions(e.target.value)}
-                    />
-                  ) : null}
-                  <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={fieldRequired}
-                      onChange={(e) => setFieldRequired(e.target.checked)}
-                    />
-                    {t("projects.fields.requiredLabel")}
-                  </label>
-                  <Button
-                    type="submit"
-                    disabled={createFieldMut.isPending}
-                    leftIcon={<Plus className="h-4 w-4" />}
-                  >
-                    {t("common.create")}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          ) : null}
-        </div>
-      ) : null}
-
-            {settingsSection === "members" ? (
-              <div className="grid gap-5 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
-            <CardHeader>
-              <CardTitle className="text-base">{t("projects.members.title")}</CardTitle>
-              <CardDescription>{t("projects.members.subtitle")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {members.length === 0 ? (
-                <p className="text-xs text-text-muted">{t("common.empty")}</p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {members.map((m) => (
-                    <li
-                      key={m.userId}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-border-default bg-bg-primary px-3 py-2"
-                    >
-                      <div>
-                        <p className="text-sm font-medium">{m.displayName}</p>
-                        <p className="text-xs text-text-muted">{m.email}</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="brand">{t(`roles.${m.role}`)}</Badge>
-                        {canManage ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => removeMemberMut.mutate(m.userId)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5 text-status-danger" />
-                          </Button>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          {canManage ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-sm">{t("spaces.addMember")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form
-                  onSubmit={(e: FormEvent) => {
-                    e.preventDefault();
-                    if (!memberUserId) return;
-                    upsertMemberMut.mutate({ userId: memberUserId, role: memberRole });
-                  }}
-                  className="flex flex-col gap-4"
-                >
-                  <Select
-                    id="proj-member-user"
-                    label={t("spaces.selectUser")}
-                    value={memberUserId}
-                    onChange={(e) => setMemberUserId(e.target.value)}
-                  >
-                    <option value="">— {t("spaces.selectUser")} —</option>
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.displayName} ({u.email})
-                      </option>
-                    ))}
-                  </Select>
-                  <Select
-                    id="proj-member-role"
-                    label={t("spaces.addMember")}
-                    value={memberRole}
-                    onChange={(e) => setMemberRole(e.target.value as ScopeRole)}
-                  >
-                    <option value="ADMIN">{t("roles.ADMIN")}</option>
-                    <option value="CONTRIBUTOR">{t("roles.CONTRIBUTOR")}</option>
-                    <option value="READER">{t("roles.READER")}</option>
-                  </Select>
-                  <Button type="submit" disabled={!memberUserId}>
-                    {t("common.save")}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          ) : null}
-                </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </div>
       </Modal>
 
       <Modal
-        open={renameOpen}
-        onClose={() => setRenameOpen(false)}
-        title={t("projects.renameTitle")}
-        description={t("projects.renameSubtitle")}
+        open={editProjectOpen}
+        onClose={() => setEditProjectOpen(false)}
+        title={t("projects.editTitle")}
+        description={t("projects.editSubtitle")}
+        maxWidthClass="max-w-xl"
       >
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
-            renameProjectMut.mutate(renameValue);
+            editProjectMut.mutate();
           }}
           className="flex flex-col gap-4"
         >
-          {renameError ? (
+          {editProjectError ? (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{renameError}</span>
+              <span>{editProjectError}</span>
             </div>
           ) : null}
           <Input
-            id="project-header-rename-name"
+            id="project-header-edit-name"
             label={t("common.name")}
-            value={renameValue}
-            onChange={(e) => setRenameValue(e.target.value)}
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
             required
             autoFocus
           />
+          <Input
+            id="project-header-edit-desc"
+            label={t("common.description")}
+            value={editDesc}
+            onChange={(e) => setEditDesc(e.target.value)}
+          />
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-medium text-text-secondary">
+                {t("projects.datesSection")}
+              </span>
+              <HelpTip
+                title={t("help.projectDates.title")}
+                content={t("help.projectDates.content")}
+                bullets={[
+                  t("help.projectDates.bullet1"),
+                  t("help.projectDates.bullet2"),
+                  t("help.projectDates.bullet3"),
+                ]}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Input
+                id="project-header-edit-start"
+                type="date"
+                label={t("projects.startDate")}
+                value={editStartDate}
+                onChange={(e) => setEditStartDate(e.target.value)}
+              />
+              <Input
+                id="project-header-edit-due"
+                type="date"
+                label={t("projects.dueDate")}
+                value={editDueDate}
+                onChange={(e) => setEditDueDate(e.target.value)}
+              />
+              <Input
+                id="project-header-edit-end"
+                type="date"
+                label={t("projects.endDate")}
+                value={editEndDate}
+                onChange={(e) => setEditEndDate(e.target.value)}
+              />
+            </div>
+          </div>
+          <ColorPicker label={t("common.color")} value={editColor} onChange={setEditColor} />
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setRenameOpen(false)}>
+            <Button variant="secondary" onClick={() => setEditProjectOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={renameProjectMut.isPending}>
+            <Button type="submit" disabled={editProjectMut.isPending}>
               {t("common.save")}
             </Button>
           </div>
@@ -1319,6 +1483,8 @@ export function ProjectWorkspaceView({
           customFields={customFields}
           users={users}
           canWrite={canWrite}
+          canManage={canManage}
+          navigationTaskIds={navigationTaskIds}
           onClose={() => openTask(null)}
           onSelectTask={(id) => openTask(id)}
         />

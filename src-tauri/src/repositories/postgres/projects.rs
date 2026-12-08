@@ -29,6 +29,7 @@ fn map_project(row: &Row, effective_role: ScopeRole) -> AppResult<Project> {
         is_template: row.get(7),
         start_date: row.get(8),
         due_date: row.get(9),
+        end_date: row.get(13),
         created_by: parse_uuid(row.get::<_, &str>(10))?,
         created_at: parse_dt(row.get::<_, &str>(11))?,
         updated_at: parse_dt(row.get::<_, &str>(12))?,
@@ -152,7 +153,7 @@ impl PostgresStore {
 
         if global_role == GlobalRole::Admin {
             let sql = format!(
-                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at
+                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date
                  FROM projects p
                  WHERE p.space_id = $1{tpl_clause}
                  ORDER BY p.is_template ASC, LOWER(p.name) ASC"
@@ -164,7 +165,7 @@ impl PostgresStore {
         }
 
         let sql = format!(
-            "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at,
+            "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date,
                     COALESCE(pm.role, sm.role) AS eff_role
              FROM projects p
              LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $2
@@ -177,7 +178,7 @@ impl PostgresStore {
             .map_err(|e| AppError::Storage(e.to_string()))?;
         let mut list = Vec::with_capacity(rows.len());
         for r in rows {
-            let eff = parse_scope_role(r.get::<_, &str>(13))?;
+            let eff = parse_scope_role(r.get::<_, &str>(14))?;
             list.push(map_project(&r, eff)?);
         }
         Ok(list)
@@ -192,7 +193,7 @@ impl PostgresStore {
         if global_role == GlobalRole::Admin {
             let rows = client
                 .query(
-                    "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at
+                    "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date
                      FROM projects p WHERE p.is_template = TRUE ORDER BY LOWER(p.name) ASC",
                     &[],
                 )
@@ -202,7 +203,7 @@ impl PostgresStore {
 
         let rows = client
             .query(
-                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at,
+                "SELECT p.id, p.space_id, p.folder_id, p.name, p.description, p.color, p.icon, p.is_template, p.start_date, p.due_date, p.created_by, p.created_at, p.updated_at, p.end_date,
                         COALESCE(pm.role, sm.role) AS eff_role
                  FROM projects p
                  LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $1
@@ -214,7 +215,7 @@ impl PostgresStore {
             .map_err(|e| AppError::Storage(e.to_string()))?;
         let mut list = Vec::with_capacity(rows.len());
         for r in rows {
-            let eff = parse_scope_role(r.get::<_, &str>(13))?;
+            let eff = parse_scope_role(r.get::<_, &str>(14))?;
             list.push(map_project(&r, eff)?);
         }
         Ok(list)
@@ -232,7 +233,7 @@ impl PostgresStore {
         let mut client = self.lock_client()?;
         let row = client
             .query_opt(
-                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at
+                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at, end_date
                  FROM projects WHERE id = $1",
                 &[&project_id.to_string()],
             )
@@ -254,8 +255,8 @@ impl PostgresStore {
 
         client
             .execute(
-                "INSERT INTO projects (id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                "INSERT INTO projects (id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, end_date, created_by, created_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
                 &[
                     &id.to_string(),
                     &input.space_id.to_string(),
@@ -267,6 +268,7 @@ impl PostgresStore {
                     &input.is_template,
                     &input.start_date,
                     &input.due_date,
+                    &input.end_date,
                     &input.created_by.to_string(),
                     &now_str,
                     &now_str,
@@ -288,6 +290,7 @@ impl PostgresStore {
             is_template: input.is_template,
             start_date: input.start_date,
             due_date: input.due_date,
+            end_date: input.end_date,
             created_by: input.created_by,
             created_at: now,
             updated_at: now,
@@ -308,8 +311,8 @@ impl PostgresStore {
         let updated = client
             .execute(
                 "UPDATE projects
-                 SET folder_id = $1, name = $2, description = $3, color = $4, icon = $5, is_template = $6, start_date = $7, due_date = $8, updated_at = $9
-                 WHERE id = $10",
+                 SET folder_id = $1, name = $2, description = $3, color = $4, icon = $5, is_template = $6, start_date = $7, due_date = $8, end_date = $9, updated_at = $10
+                 WHERE id = $11",
                 &[
                     &folder_str,
                     &name,
@@ -319,6 +322,7 @@ impl PostgresStore {
                     &input.is_template,
                     &input.start_date,
                     &input.due_date,
+                    &input.end_date,
                     &now_str,
                     &project_id.to_string(),
                 ],
@@ -329,7 +333,7 @@ impl PostgresStore {
         }
         let row = client
             .query_one(
-                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at FROM projects WHERE id = $1",
+                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at, end_date FROM projects WHERE id = $1",
                 &[&project_id.to_string()],
             )
             .map_err(|e| AppError::Storage(e.to_string()))?;
@@ -356,7 +360,7 @@ impl PostgresStore {
         let mut client = self.lock_client()?;
         let tpl_row = client
             .query_opt(
-                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at
+                "SELECT id, space_id, folder_id, name, description, color, icon, is_template, start_date, due_date, created_by, created_at, updated_at, end_date
                  FROM projects WHERE id = $1",
                 &[&input.template_id.to_string()],
             )
@@ -592,6 +596,7 @@ impl PostgresStore {
             is_template: false,
             start_date: new_start,
             due_date: new_due,
+            end_date: None,
             created_by: input.created_by,
             created_at: now,
             updated_at: now,

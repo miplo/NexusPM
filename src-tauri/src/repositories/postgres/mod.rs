@@ -23,8 +23,8 @@ use crate::domain::space::{
 };
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskSummary, TimeEntry,
-    UpdateTaskInput,
+    GlobalSearchHit, ProjectTimeEntry, SavedView, Tag, TaskDependency, TaskDetail, TaskSummary,
+    TimeEntry, UpdateTaskInput,
 };
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use crate::migrations::run_postgres_migrations;
@@ -514,11 +514,22 @@ impl DataStore for PostgresStore {
     ) -> AppResult<TimeEntry> {
         self.pg_time_add_manual(task_id, user_id, duration_seconds, note)
     }
+    fn update_time_entry(
+        &self,
+        entry_id: Uuid,
+        duration_seconds: i64,
+        note: &str,
+    ) -> AppResult<TimeEntry> {
+        self.pg_time_update(entry_id, duration_seconds, note)
+    }
     fn delete_time_entry(&self, entry_id: Uuid) -> AppResult<()> {
         self.pg_time_delete(entry_id)
     }
     fn get_time_entry_meta(&self, entry_id: Uuid) -> AppResult<Option<(Uuid, Uuid)>> {
         self.pg_time_meta(entry_id)
+    }
+    fn list_project_time_entries(&self, project_id: Uuid) -> AppResult<Vec<ProjectTimeEntry>> {
+        self.pg_time_list_project(project_id)
     }
     fn list_saved_views(&self, project_id: Uuid, user_id: Uuid) -> AppResult<Vec<SavedView>> {
         self.pg_saved_views_list(project_id, user_id)

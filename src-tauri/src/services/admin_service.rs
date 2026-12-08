@@ -11,6 +11,20 @@ use uuid::Uuid;
 pub struct AdminCreateUserRequest {
     pub email: String,
     pub display_name: String,
+    #[serde(default)]
+    pub first_name: Option<String>,
+    #[serde(default)]
+    pub last_name: Option<String>,
+    #[serde(default)]
+    pub phone: Option<String>,
+    #[serde(default)]
+    pub organization: Option<String>,
+    #[serde(default)]
+    pub job_title: Option<String>,
+    #[serde(default)]
+    pub department: Option<String>,
+    #[serde(default)]
+    pub notes: Option<String>,
     pub password: String,
     pub global_role: GlobalRole,
     pub avatar_color: Option<String>,
@@ -22,6 +36,20 @@ pub struct AdminCreateUserRequest {
 pub struct AdminUpdateUserRequest {
     pub user_id: Uuid,
     pub display_name: String,
+    #[serde(default)]
+    pub first_name: Option<String>,
+    #[serde(default)]
+    pub last_name: Option<String>,
+    #[serde(default)]
+    pub phone: Option<String>,
+    #[serde(default)]
+    pub organization: Option<String>,
+    #[serde(default)]
+    pub job_title: Option<String>,
+    #[serde(default)]
+    pub department: Option<String>,
+    #[serde(default)]
+    pub notes: Option<String>,
     pub global_role: GlobalRole,
     pub is_active: bool,
     pub avatar_color: String,
@@ -77,7 +105,14 @@ pub fn create_user(
     require_admin(actor)?;
 
     let email = validate_email(&req.email)?;
-    let display_name = req.display_name.trim().to_string();
+    let first_name = req.first_name.unwrap_or_default().trim().to_string();
+    let last_name = req.last_name.unwrap_or_default().trim().to_string();
+    let combined = format!("{first_name} {last_name}").trim().to_string();
+    let display_name = if !req.display_name.trim().is_empty() {
+        req.display_name.trim().to_string()
+    } else {
+        combined
+    };
     if display_name.chars().count() < 2 {
         return Err(AppError::Validation(
             "Le nom complet doit contenir au moins 2 caractères.".into(),
@@ -97,6 +132,13 @@ pub fn create_user(
     let user = store.create_user(CreateUserInput {
         email,
         display_name,
+        first_name,
+        last_name,
+        phone: req.phone.unwrap_or_default().trim().to_string(),
+        organization: req.organization.unwrap_or_default().trim().to_string(),
+        job_title: req.job_title.unwrap_or_default().trim().to_string(),
+        department: req.department.unwrap_or_default().trim().to_string(),
+        notes: req.notes.unwrap_or_default().trim().to_string(),
         password_hash,
         global_role: req.global_role,
         avatar_color,
@@ -122,15 +164,45 @@ pub fn update_user(
 ) -> AppResult<UserProfile> {
     require_admin(actor)?;
 
-    if req.display_name.trim().chars().count() < 2 {
+    let existing = store
+        .find_user_by_id(req.user_id)?
+        .ok_or_else(|| AppError::NotFound("Utilisateur introuvable.".into()))?;
+
+    let first_name = req
+        .first_name
+        .map(|v| v.trim().to_string())
+        .unwrap_or_else(|| existing.first_name.clone());
+    let last_name = req
+        .last_name
+        .map(|v| v.trim().to_string())
+        .unwrap_or_else(|| existing.last_name.clone());
+    let combined = format!("{first_name} {last_name}").trim().to_string();
+    let display_name = if !req.display_name.trim().is_empty() {
+        req.display_name.trim().to_string()
+    } else if !combined.is_empty() {
+        combined
+    } else {
+        existing.display_name.clone()
+    };
+    if display_name.chars().count() < 2 {
         return Err(AppError::Validation(
             "Le nom complet doit contenir au moins 2 caractères.".into(),
         ));
     }
 
-    let existing = store
-        .find_user_by_id(req.user_id)?
-        .ok_or_else(|| AppError::NotFound("Utilisateur introuvable.".into()))?;
+    // Protection contre l'auto-désactivation ou l'auto-rétrogradation
+    if req.user_id == actor.id {
+        if !req.is_active {
+            return Err(AppError::Validation(
+                "Impossible de désactiver votre propre compte administrateur.".into(),
+            ));
+        }
+        if req.global_role != GlobalRole::Admin {
+            return Err(AppError::Validation(
+                "Impossible de rétrograder votre propre rôle administrateur.".into(),
+            ));
+        }
+    }
 
     // Protection contre la perte du dernier administrateur actif
     let removing_admin = existing.global_role == GlobalRole::Admin
@@ -145,7 +217,29 @@ pub fn update_user(
     let updated = store.update_user(
         req.user_id,
         UpdateUserInput {
-            display_name: req.display_name,
+            display_name,
+            first_name,
+            last_name,
+            phone: req
+                .phone
+                .map(|v| v.trim().to_string())
+                .unwrap_or_else(|| existing.phone.clone()),
+            organization: req
+                .organization
+                .map(|v| v.trim().to_string())
+                .unwrap_or_else(|| existing.organization.clone()),
+            job_title: req
+                .job_title
+                .map(|v| v.trim().to_string())
+                .unwrap_or_else(|| existing.job_title.clone()),
+            department: req
+                .department
+                .map(|v| v.trim().to_string())
+                .unwrap_or_else(|| existing.department.clone()),
+            notes: req
+                .notes
+                .map(|v| v.trim().to_string())
+                .unwrap_or_else(|| existing.notes.clone()),
             global_role: req.global_role,
             is_active: req.is_active,
             avatar_color: req.avatar_color,

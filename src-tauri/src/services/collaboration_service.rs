@@ -405,6 +405,13 @@ mod tests {
             AdminCreateUserRequest {
                 email: "bob@nexus.fr".into(),
                 display_name: "Bob".into(),
+                first_name: None,
+                last_name: None,
+                phone: None,
+                organization: None,
+                job_title: None,
+                department: None,
+                notes: None,
                 password: "Password123!".into(),
                 global_role: GlobalRole::Member,
                 avatar_color: None,
@@ -494,6 +501,7 @@ mod tests {
                 is_template: Some(false),
                 start_date: None,
                 due_date: None,
+                end_date: None,
             },
         )
         .expect("project");

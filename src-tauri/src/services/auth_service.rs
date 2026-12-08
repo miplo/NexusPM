@@ -66,9 +66,20 @@ pub fn setup_first_admin(
         .filter(|l| l == "fr" || l == "en")
         .unwrap_or_else(|| "fr".to_string());
 
+    let mut name_parts = display_name.splitn(2, ' ');
+    let first_name = name_parts.next().unwrap_or_default().to_string();
+    let last_name = name_parts.next().unwrap_or_default().to_string();
+
     let user = store.create_user(CreateUserInput {
         email,
         display_name,
+        first_name,
+        last_name,
+        phone: String::new(),
+        organization: String::new(),
+        job_title: String::new(),
+        department: String::new(),
+        notes: String::new(),
         password_hash,
         global_role: GlobalRole::Admin,
         avatar_color: "#4F46E5".into(),

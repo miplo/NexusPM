@@ -199,7 +199,11 @@ pub fn upsert_space_member(
     actor: &UserProfile,
     req: SetSpaceMemberRequest,
 ) -> AppResult<Vec<SpaceMember>> {
-    require_space_permission(store, actor, req.space_id, Permission::ManageMembers)?;
+    if actor.global_role != GlobalRole::Admin {
+        return Err(AppError::Forbidden(
+            "Seul un administrateur global peut gérer les droits d'accès aux espaces.".into(),
+        ));
+    }
     store.upsert_space_member(req.space_id, req.user_id, req.role)?;
     let _ = store.record_audit_log(
         Some(actor.id),
@@ -218,7 +222,23 @@ pub fn remove_space_member(
     space_id: Uuid,
     user_id: Uuid,
 ) -> AppResult<Vec<SpaceMember>> {
-    require_space_permission(store, actor, space_id, Permission::ManageMembers)?;
+    if actor.global_role != GlobalRole::Admin {
+        return Err(AppError::Forbidden(
+            "Seul un administrateur global peut retirer un membre d'un espace.".into(),
+        ));
+    }
+    if user_id == actor.id {
+        return Err(AppError::Validation(
+            "Impossible de vous retirer vous-même de cet espace.".into(),
+        ));
+    }
+    if let Some(target) = store.find_user_by_id(user_id)? {
+        if target.global_role == GlobalRole::Admin {
+            return Err(AppError::Validation(
+                "Impossible de retirer un administrateur global d'un espace.".into(),
+            ));
+        }
+    }
     store.remove_space_member(space_id, user_id)?;
     let _ = store.record_audit_log(
         Some(actor.id),

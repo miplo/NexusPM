@@ -3,8 +3,8 @@ use crate::domain::error::{AppError, AppResult};
 use crate::domain::rbac::GlobalRole;
 use crate::domain::task::{
     Attachment, AttachmentPayload, ChecklistItem, Comment, CreateSavedViewInput, CreateTaskInput,
-    GlobalSearchHit, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority, TaskSummary,
-    TimeEntry, UpdateTaskInput,
+    GlobalSearchHit, ProjectTimeEntry, SavedView, Tag, TaskDependency, TaskDetail, TaskPriority,
+    TaskSummary, TimeEntry, UpdateTaskInput,
 };
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
@@ -1130,6 +1130,108 @@ impl PostgresStore {
         })
     }
 
+    pub(super) fn pg_time_update(
+        &self,
+        entry_id: Uuid,
+        duration_seconds: i64,
+        note: &str,
+    ) -> AppResult<TimeEntry> {
+        let mut client = self.lock_client()?;
+        let row = client
+            .query_opt(
+                "SELECT task_id, user_id, ended_at, created_at FROM time_entries WHERE id = $1",
+                &[&entry_id.to_string()],
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?
+            .ok_or_else(|| AppError::NotFound("Entrée de temps introuvable.".into()))?;
+
+        let task_str: String = row.get(0);
+        let user_str: String = row.get(1);
+        let ended_str: Option<String> = row.get(2);
+        let created_str: String = row.get(3);
+
+        let Some(ended_raw) = ended_str else {
+            return Err(AppError::Validation(
+                "Arrêtez le chronomètre en cours avant de modifier cette entrée.".into(),
+            ));
+        };
+        let ended_at = parse_dt(&ended_raw)?;
+        let new_started = ended_at - chrono::Duration::seconds(duration_seconds);
+        let created_at = parse_dt(&created_str)?;
+        let trimmed = note.trim().to_string();
+
+        client
+            .execute(
+                "UPDATE time_entries SET started_at = $1, duration_seconds = $2, note = $3 WHERE id = $4",
+                &[
+                    &new_started.to_rfc3339(),
+                    &duration_seconds,
+                    &trimmed,
+                    &entry_id.to_string(),
+                ],
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let user_name: String = client
+            .query_opt("SELECT display_name FROM users WHERE id = $1", &[&user_str])
+            .ok()
+            .flatten()
+            .map(|r| r.get(0))
+            .unwrap_or_else(|| "Utilisateur".into());
+
+        Ok(TimeEntry {
+            id: entry_id,
+            task_id: parse_uuid(&task_str)?,
+            user_id: parse_uuid(&user_str)?,
+            user_name,
+            started_at: new_started,
+            ended_at: Some(ended_at),
+            duration_seconds,
+            note: trimmed,
+            created_at,
+        })
+    }
+
+    pub(super) fn pg_time_list_project(
+        &self,
+        project_id: Uuid,
+    ) -> AppResult<Vec<ProjectTimeEntry>> {
+        let mut client = self.lock_client()?;
+        let rows = client
+            .query(
+                "SELECT te.id, te.task_id, t.title, te.user_id, u.display_name, te.started_at, te.ended_at, te.duration_seconds, te.note, te.created_at
+                 FROM time_entries te
+                 JOIN tasks t ON t.id = te.task_id
+                 JOIN users u ON u.id = te.user_id
+                 WHERE t.project_id = $1
+                 ORDER BY te.started_at DESC",
+                &[&project_id.to_string()],
+            )
+            .map_err(|e| AppError::Storage(e.to_string()))?;
+
+        let mut list = Vec::with_capacity(rows.len());
+        for r in rows {
+            let ended_str: Option<String> = r.get(6);
+            let ended_at = match ended_str {
+                Some(s) => Some(parse_dt(&s)?),
+                None => None,
+            };
+            list.push(ProjectTimeEntry {
+                id: parse_uuid(r.get::<_, &str>(0))?,
+                task_id: parse_uuid(r.get::<_, &str>(1))?,
+                task_title: r.get(2),
+                user_id: parse_uuid(r.get::<_, &str>(3))?,
+                user_name: r.get(4),
+                started_at: parse_dt(r.get::<_, &str>(5))?,
+                ended_at,
+                duration_seconds: r.get(7),
+                note: r.get(8),
+                created_at: parse_dt(r.get::<_, &str>(9))?,
+            });
+        }
+        Ok(list)
+    }
+
     pub(super) fn pg_time_delete(&self, entry_id: Uuid) -> AppResult<()> {
         let mut client = self.lock_client()?;
         client
@@ -1335,38 +1437,64 @@ impl PostgresStore {
             });
         }
 
-        // 3. Tâches visibles
+        // 3. Tâches visibles (titre, description OU tag associé)
+        let tag_term = query.trim().trim_start_matches('#').to_lowercase();
+        let tag_pattern = format!("%{tag_term}%");
         let task_rows = if is_admin {
             client.query(
-                "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color
+                "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color,
+                        COALESCE((SELECT STRING_AGG('#' || tg.name, ' ') FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.task_id = t.id), '')
                  FROM tasks t
                  JOIN projects p ON p.id = t.project_id
                  JOIN project_statuses ps ON ps.id = t.status_id
-                 WHERE LOWER(t.title) LIKE $1 OR LOWER(t.description) LIKE $1 LIMIT $2",
-                &[&pattern, &lim],
+                 WHERE LOWER(t.title) LIKE $1
+                    OR LOWER(t.description) LIKE $1
+                    OR EXISTS (
+                        SELECT 1 FROM task_tags tt
+                        JOIN tags tg ON tg.id = tt.tag_id
+                        WHERE tt.task_id = t.id AND LOWER(tg.name) LIKE $2
+                    )
+                 LIMIT $3",
+                &[&pattern, &tag_pattern, &lim],
             )
         } else {
             client.query(
-                "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color
+                "SELECT t.id, t.title, p.name, p.space_id, t.project_id, ps.color,
+                        COALESCE((SELECT STRING_AGG('#' || tg.name, ' ') FROM task_tags tt JOIN tags tg ON tg.id = tt.tag_id WHERE tt.task_id = t.id), '')
                  FROM tasks t
                  JOIN projects p ON p.id = t.project_id
                  JOIN project_statuses ps ON ps.id = t.status_id
-                 LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $3
-                 LEFT JOIN space_members sm ON sm.space_id = p.space_id AND sm.user_id = $3
+                 LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = $4
+                 LEFT JOIN space_members sm ON sm.space_id = p.space_id AND sm.user_id = $4
                  WHERE COALESCE(pm.role, sm.role) IS NOT NULL
-                   AND (LOWER(t.title) LIKE $1 OR LOWER(t.description) LIKE $1)
-                 LIMIT $2",
-                &[&pattern, &lim, &uid],
+                   AND (
+                       LOWER(t.title) LIKE $1
+                       OR LOWER(t.description) LIKE $1
+                       OR EXISTS (
+                           SELECT 1 FROM task_tags tt
+                           JOIN tags tg ON tg.id = tt.tag_id
+                           WHERE tt.task_id = t.id AND LOWER(tg.name) LIKE $2
+                       )
+                   )
+                 LIMIT $3",
+                &[&pattern, &tag_pattern, &lim, &uid],
             )
         }
         .map_err(|e| AppError::Storage(e.to_string()))?;
 
         for r in task_rows {
+            let project_name: String = r.get(2);
+            let tags_str: String = r.get(6);
+            let subtitle = if tags_str.is_empty() {
+                project_name
+            } else {
+                format!("{project_name} · {tags_str}")
+            };
             hits.push(GlobalSearchHit {
                 entity_type: "task".into(),
                 id: parse_uuid(r.get::<_, &str>(0))?,
                 title: r.get(1),
-                subtitle: r.get(2),
+                subtitle,
                 space_id: parse_uuid(r.get::<_, &str>(3))?,
                 project_id: Some(parse_uuid(r.get::<_, &str>(4))?),
                 color: Some(r.get(5)),
