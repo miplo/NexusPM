@@ -29,6 +29,7 @@ import type {
   ImportedTaskRow,
   LocalToPostgresMigrationReport,
   LoginRequest,
+  MigrationConflictMode,
   MoveTaskRequest,
   NotificationItem,
   NotificationPreferences,
@@ -64,6 +65,7 @@ import type {
   UpdateStatusRequest,
   UpdateTaskRequest,
   UserProfile,
+  VaultBackupReport,
 } from "./types";
 
 export * from "./types";
@@ -347,8 +349,28 @@ export const ipcClient = {
     return invoke<SessionStatus>("disconnect_workspace");
   },
 
+  async backupLocalVaultForUpdate(targetVersion?: string | null): Promise<VaultBackupReport> {
+    if (!isTauriRuntime()) {
+      const ver = (targetVersion ?? "2.0.0").replace(/^v/, "");
+      return {
+        backedUp: true,
+        backupPath: `C:\\Users\\Demo\\AppData\\Local\\miplo\\NexusPM\\data\\backups\\nexuspm.nxdb.pre-${ver}.bak`,
+        sizeBytes: 4096,
+      };
+    }
+    return invoke<VaultBackupReport>("backup_local_vault_for_update", {
+      targetVersion: targetVersion ?? null,
+    });
+  },
+
+  async restartApplication(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    return invoke<void>("restart_application");
+  },
+
   async migrateLocalToPostgres(
     profileId?: string | null,
+    conflictMode: MigrationConflictMode = "skip_existing",
   ): Promise<LocalToPostgresMigrationReport> {
     if (!isTauriRuntime()) {
       const targetProfile = profileId
@@ -360,20 +382,31 @@ export const ipcClient = {
           message: "Aucune connexion PostgreSQL active ou configurée.",
         };
       }
+      const totalAttBytes = mock.attachments.reduce((acc, a) => acc + a.meta.sizeBytes, 0);
       return {
         targetLabel: targetProfile
           ? `${targetProfile.name} (${targetProfile.host}:${targetProfile.port}/${targetProfile.database})`
           : (mock.storageLabel ?? "PostgreSQL"),
+        conflictMode,
         spacesMigrated: mock.spaces.length,
         foldersMigrated: mock.folders.length,
         projectsMigrated: mock.projects.length,
+        overwrittenProjects: conflictMode === "overwrite" ? mock.projects.length : 0,
+        copiedProjects: conflictMode === "copy" ? mock.projects.length : 0,
         tasksMigrated: mock.tasks.length,
         skippedExistingProjects: 0,
+        attachmentsMigrated: mock.attachments.length,
+        attachmentsVerified: mock.attachments.length,
+        attachmentsTotalBytes: totalAttBytes,
+        chatChannelsMigrated: mock.channels.length,
+        chatMessagesMigrated: mock.messages.length,
+        integrityWarnings: [],
         migratedAt: new Date().toISOString(),
       };
     }
     return invoke<LocalToPostgresMigrationReport>("migrate_local_to_postgres", {
       profileId: profileId ?? null,
+      conflictMode,
     });
   },
 

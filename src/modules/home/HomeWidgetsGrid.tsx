@@ -252,7 +252,8 @@ export function HomeWidgetsGrid({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <CardTitle className="text-sm">{t("home.announcements.title")}</CardTitle>
-                    <Badge variant="brand">v1.1.1</Badge>
+                    <Badge variant="brand">v2.0.0</Badge>
+                    <Badge variant="neutral">GNU AGPL-3.0</Badge>
                   </div>
                   <CardDescription>{t("home.announcements.subtitle")}</CardDescription>
                 </div>
@@ -267,29 +268,44 @@ export function HomeWidgetsGrid({
                 <X className="h-4 w-4" />
               </button>
             </CardHeader>
-            <CardContent className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-xl border border-border-default bg-bg-primary/80 p-3.5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  {t("home.announcements.recentTitle")}
-                </p>
-                <ul className="mt-2 flex flex-col gap-1.5 text-xs text-text-secondary">
-                  <li>• {t("home.announcements.recent1")}</li>
-                  <li>• {t("home.announcements.recent2")}</li>
-                  <li>• {t("home.announcements.recent3")}</li>
-                </ul>
+            <CardContent className="flex flex-col gap-3">
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-border-default bg-bg-primary/80 p-3.5">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {t("home.announcements.recentTitle")}
+                  </p>
+                  <ul className="mt-2 flex flex-col gap-1.5 text-xs text-text-secondary">
+                    <li>• {t("home.announcements.recent1")}</li>
+                    <li>• {t("home.announcements.recent2")}</li>
+                    <li>• {t("home.announcements.recent3")}</li>
+                  </ul>
+                </div>
+                <div className="rounded-xl border border-border-default bg-bg-primary/80 p-3.5">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {t("home.announcements.upcomingTitle")}
+                  </p>
+                  <ul className="mt-2 flex flex-col gap-1.5 text-xs text-text-secondary">
+                    <li>• {t("home.announcements.upcoming1")}</li>
+                    <li>• {t("home.announcements.upcoming2")}</li>
+                    <li>• {t("home.announcements.upcoming3")}</li>
+                  </ul>
+                </div>
               </div>
-              <div className="rounded-xl border border-border-default bg-bg-primary/80 p-3.5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-400">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {t("home.announcements.upcomingTitle")}
-                </p>
-                <ul className="mt-2 flex flex-col gap-1.5 text-xs text-text-secondary">
-                  <li>• {t("home.announcements.upcoming1")}</li>
-                  <li>• {t("home.announcements.upcoming2")}</li>
-                  <li>• {t("home.announcements.upcoming3")}</li>
+              <details className="rounded-xl border border-border-default bg-bg-primary/60 px-3.5 py-2.5 text-xs">
+                <summary className="cursor-pointer font-semibold text-text-secondary hover:text-text-primary">
+                  {t("home.announcements.historyTitle")}
+                </summary>
+                <ul className="mt-2 flex flex-col gap-1 text-[11px] leading-relaxed text-text-muted">
+                  <li>• <strong>v1.1.1</strong> — {t("home.announcements.history111")}</li>
+                  <li>• <strong>v1.1.0</strong> — {t("home.announcements.history110")}</li>
+                  <li>• <strong>v1.0.4</strong> — {t("home.announcements.history104")}</li>
+                  <li>• <strong>v1.0.3</strong> — {t("home.announcements.history103")}</li>
+                  <li>• <strong>v1.0.2</strong> — {t("home.announcements.history102")}</li>
+                  <li>• <strong>v1.0.1</strong> — {t("home.announcements.history101")}</li>
                 </ul>
-              </div>
+              </details>
             </CardContent>
           </Card>
         );

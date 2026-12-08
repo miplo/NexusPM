@@ -167,6 +167,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(AppState::new())
         .invoke_handler(tauri::generate_handler![
             commands::system::get_app_info,
@@ -180,6 +181,8 @@ pub fn run() {
             commands::launcher::connect_online_mode,
             commands::launcher::disconnect_workspace,
             commands::launcher::migrate_local_to_postgres,
+            commands::launcher::backup_local_vault_for_update,
+            commands::launcher::restart_application,
             commands::auth::setup_first_admin,
             commands::auth::login,
             commands::auth::logout,

@@ -13,11 +13,14 @@ import {
   Mail,
   MapPin,
   Palette,
+  Paperclip,
   Phone,
   PlugZap,
+  RefreshCw,
   Save,
   Scale,
   Settings,
+  ShieldCheck,
   UserCheck,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -28,6 +31,7 @@ import {
   extractErrorMessage,
   ipcClient,
   type LocalToPostgresMigrationReport,
+  type MigrationConflictMode,
   type PgConnectionTestResult,
 } from "@core/ipc/client";
 import { useSessionStore } from "@core/session/useSessionStore";
@@ -46,9 +50,16 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  UpdatePanel,
 } from "@shared/index";
 
-type SettingsTab = "working_days" | "colors" | "organization" | "migration" | "license";
+type SettingsTab = "working_days" | "colors" | "organization" | "migration" | "updates" | "license";
+
+function formatVolume(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
+}
 
 /** Ordre d'affichage des jours : Lundi (1) ... Samedi (6), Dimanche (0) */
 const ORDERED_WEEKDAYS: { day: number; key: string }[] = [
@@ -86,6 +97,7 @@ export function AppSettingsView() {
 
   // État de l'onglet Migration Local -> PostgreSQL
   const [selectedProfileId, setSelectedProfileId] = useState<string>("");
+  const [conflictMode, setConflictMode] = useState<MigrationConflictMode>("skip_existing");
   const [pgTestResult, setPgTestResult] = useState<PgConnectionTestResult | null>(null);
   const [migrationError, setMigrationError] = useState<string | null>(null);
   const [migrationReport, setMigrationReport] = useState<LocalToPostgresMigrationReport | null>(
@@ -114,7 +126,10 @@ export function AppSettingsView() {
 
   const migrateMut = useMutation({
     mutationFn: () =>
-      ipcClient.migrateLocalToPostgres(isOnlineMode ? null : effectiveProfileId || null),
+      ipcClient.migrateLocalToPostgres(
+        isOnlineMode ? null : effectiveProfileId || null,
+        conflictMode,
+      ),
     onSuccess: (report) => {
       setMigrationError(null);
       setMigrationReport(report);
@@ -158,6 +173,7 @@ export function AppSettingsView() {
     { id: "colors", icon: Palette, labelKey: "appSettings.tabs.colors" },
     { id: "organization", icon: Building2, labelKey: "appSettings.tabs.organization" },
     { id: "migration", icon: ArrowRightLeft, labelKey: "appSettings.tabs.migration" },
+    { id: "updates", icon: RefreshCw, labelKey: "appSettings.tabs.updates" },
     { id: "license", icon: Scale, labelKey: "appSettings.tabs.license" },
   ];
 
@@ -785,12 +801,71 @@ export function AppSettingsView() {
                   </div>
 
                   {hasActivePgConnection ? (
-                    <div className="flex flex-col gap-3 rounded-xl border border-emerald-500/35 bg-emerald-500/8 p-4 text-xs">
+                    <div className="flex flex-col gap-4 rounded-xl border border-emerald-500/35 bg-emerald-500/8 p-4 text-xs">
                       <p className="leading-relaxed text-text-secondary">
                         {t("appSettings.migration.readyHint")}
                       </p>
+
+                      {/* Sélecteur de résolution des conflits (projets existants) */}
+                      <div className="flex flex-col gap-2 rounded-lg border border-border-default bg-bg-elevated p-3">
+                        <p className="text-xs font-semibold text-text-primary">
+                          {t("appSettings.migration.conflictModeTitle")}
+                        </p>
+                        <div className="grid gap-2 md:grid-cols-3">
+                          {(
+                            [
+                              {
+                                value: "skip_existing" as const,
+                                titleKey: "appSettings.migration.conflictSkipTitle",
+                                descKey: "appSettings.migration.conflictSkipDesc",
+                              },
+                              {
+                                value: "overwrite" as const,
+                                titleKey: "appSettings.migration.conflictOverwriteTitle",
+                                descKey: "appSettings.migration.conflictOverwriteDesc",
+                              },
+                              {
+                                value: "copy" as const,
+                                titleKey: "appSettings.migration.conflictCopyTitle",
+                                descKey: "appSettings.migration.conflictCopyDesc",
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const selected = conflictMode === opt.value;
+                            return (
+                              <label
+                                key={opt.value}
+                                className={`flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 transition-colors ${
+                                  selected
+                                    ? "border-brand-500 bg-brand-50/60 dark:bg-brand-500/15"
+                                    : "border-border-default bg-bg-primary hover:border-brand-500/40"
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="migration-conflict-mode"
+                                  value={opt.value}
+                                  checked={selected}
+                                  onChange={() => setConflictMode(opt.value)}
+                                  className="mt-0.5 accent-brand-600"
+                                />
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-text-primary">
+                                    {t(opt.titleKey)}
+                                  </p>
+                                  <p className="mt-0.5 text-[11px] leading-snug text-text-muted">
+                                    {t(opt.descKey)}
+                                  </p>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="text-[11px] text-text-muted">
+                        <span className="flex items-center gap-1.5 text-[11px] text-text-muted">
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-status-success" />
                           {isGlobalAdmin
                             ? t("appSettings.migration.safeGuarantee")
                             : t("appSettings.migration.adminOnly")}
@@ -871,14 +946,14 @@ export function AppSettingsView() {
                 </div>
               ) : null}
 
-              {/* Rapport de migration */}
+              {/* Rapport de migration enrichi (données + pièces jointes SHA-256 & OCTET_LENGTH) */}
               {migrationReport ? (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs">
+                <div className="flex flex-col gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-xs">
                   <p className="flex items-center gap-2 font-bold text-emerald-700 dark:text-emerald-300">
                     <CheckCircle2 className="h-4 w-4" />
                     {t("appSettings.migration.successTitle")} ({migrationReport.targetLabel})
                   </p>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                  <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
                     <div className="rounded-lg bg-bg-elevated p-2.5 text-center">
                       <p className="text-[10px] text-text-muted">
                         {t("workspace.quickStats.spaces")}
@@ -909,12 +984,76 @@ export function AppSettingsView() {
                         {migrationReport.skippedExistingProjects}
                       </p>
                     </div>
+                    <div className="rounded-lg bg-bg-elevated p-2.5 text-center">
+                      <p className="flex items-center justify-center gap-1 text-[10px] text-text-muted">
+                        <Paperclip className="h-3 w-3" />
+                        {t("appSettings.migration.attachmentsVerified")}
+                      </p>
+                      <p className="font-mono text-base font-bold text-emerald-600 dark:text-emerald-400">
+                        {migrationReport.attachmentsVerified} / {migrationReport.attachmentsMigrated}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-bg-elevated p-2.5 text-center">
+                      <p className="text-[10px] text-text-muted">
+                        {t("appSettings.migration.attachmentsVolume")}
+                      </p>
+                      <p className="font-mono text-base font-bold">
+                        {formatVolume(migrationReport.attachmentsTotalBytes)}
+                      </p>
+                    </div>
                   </div>
+
+                  {migrationReport.overwrittenProjects > 0 || migrationReport.copiedProjects > 0 ? (
+                    <p className="text-[11px] text-text-secondary">
+                      {migrationReport.overwrittenProjects > 0
+                        ? t("appSettings.migration.overwrittenSummary", {
+                            count: migrationReport.overwrittenProjects,
+                          })
+                        : null}
+                      {migrationReport.overwrittenProjects > 0 && migrationReport.copiedProjects > 0
+                        ? " · "
+                        : null}
+                      {migrationReport.copiedProjects > 0
+                        ? t("appSettings.migration.copiedSummary", {
+                            count: migrationReport.copiedProjects,
+                          })
+                        : null}
+                    </p>
+                  ) : null}
+
+                  {migrationReport.integrityWarnings.length > 0 ? (
+                    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-800 dark:text-amber-200">
+                      <p className="flex items-center gap-1.5 font-semibold">
+                        <AlertCircle className="h-3.5 w-3.5" />
+                        {t("appSettings.migration.integrityWarningsTitle", {
+                          count: migrationReport.integrityWarnings.length,
+                        })}
+                      </p>
+                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px]">
+                        {migrationReport.integrityWarnings.map((w, idx) => (
+                          <li key={idx}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </CardContent>
           </Card>
         </div>
+      ) : null}
+
+      {/* Onglet Mises à jour automatiques (tauri-plugin-updater + GitHub Releases) */}
+      {activeTab === "updates" ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">{t("updater.title")}</CardTitle>
+            <CardDescription>{t("updater.settingsDesc")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <UpdatePanel currentVersion="v2.0.0" />
+          </CardContent>
+        </Card>
       ) : null}
 
       {/* Onglet 5 : Licence intégrale GitHub (GNU AGPL v3.0 — FR & EN officiel) */}

@@ -4,7 +4,8 @@ use crate::realtime::postgres_listener::spawn_postgres_listener;
 use crate::repositories::postgres::PgConnectionTestResult;
 use crate::security::pg_profiles::{self, PgConnectionProfile, SavePgProfileRequest};
 use crate::services::launcher_service::{
-    self, LocalToPostgresMigrationReport, SessionStatus, TestPgConnectionRequest,
+    self, LocalToPostgresMigrationReport, MigrationConflictMode, SessionStatus,
+    TestPgConnectionRequest, VaultBackupReport,
 };
 use crate::AppState;
 use tauri::{AppHandle, State};
@@ -74,14 +75,32 @@ pub fn disconnect_workspace(state: State<'_, AppState>) -> AppResult<SessionStat
     state.build_session_status()
 }
 
-/// Migre les données locales (SQLite chiffré) vers un serveur PostgreSQL configuré ou connecté.
+/// Crée une sauvegarde automatique du coffre local (`data\backups\nexuspm.nxdb.pre-<ver>.bak`)
+/// avant l'installation d'une mise à jour via `tauri-plugin-updater`.
+#[tauri::command]
+pub fn backup_local_vault_for_update(
+    target_version: Option<String>,
+) -> AppResult<VaultBackupReport> {
+    launcher_service::backup_local_vault_for_update(target_version.as_deref())
+}
+
+/// Redémarre proprement l'application après installation d'une mise à jour.
+#[tauri::command]
+pub fn restart_application(app_handle: AppHandle) {
+    app_handle.restart();
+}
+
+/// Migre les données locales (SQLite chiffré + pièces jointes AES-256-GCM) vers un serveur PostgreSQL
+/// avec stratégie de résolution des conflits et vérification SHA-256 / OCTET_LENGTH.
 #[tauri::command]
 pub fn migrate_local_to_postgres(
     state: State<'_, AppState>,
     profile_id: Option<Uuid>,
+    conflict_mode: Option<MigrationConflictMode>,
 ) -> AppResult<LocalToPostgresMigrationReport> {
     let actor = state.require_global_admin()?;
     let active_store = state.require_store()?;
+    let mode = conflict_mode.unwrap_or_default();
 
     match active_store.mode() {
         StorageMode::LocalOffline => {
@@ -96,6 +115,7 @@ pub fn migrate_local_to_postgres(
                 active_store.as_ref(),
                 target_store.as_ref(),
                 &actor,
+                mode,
             )
         }
         StorageMode::OnlinePostgres => {
@@ -111,6 +131,7 @@ pub fn migrate_local_to_postgres(
                 local_store.as_ref(),
                 active_store.as_ref(),
                 &actor,
+                mode,
             )
         }
     }

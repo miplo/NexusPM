@@ -1,0 +1,93 @@
+# Changelog — NexusPM
+
+Toutes les évolutions notables de **NexusPM** sont documentées dans ce fichier.
+Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le versionnage respecte [SemVer](https://semver.org/).
+
+---
+
+## [2.0.0] — 2026-12-08
+
+### Ajouté
+- **Mise à jour automatique intégrée (`tauri-plugin-updater` + GitHub Releases)** :
+  - Intégration Rust (`tauri-plugin-updater` avec `native-tls` Windows Schannel) et Frontend (`@tauri-apps/plugin-updater`) avec permissions `updater:default`.
+  - Configuration `plugins.updater` pointant vers `https://github.com/miplo/NexusPM/releases/latest/download/latest.json` (signature Minisign).
+  - Sauvegarde automatique du coffre local (`data\backups\nexuspm.nxdb.pre-<version>.bak`) déclenchée côté Rust avant tout appel à `downloadAndInstall()`.
+  - Vérification silencieuse au lancement + panneau manuel **« Rechercher une mise à jour »** dans *À propos* (`?`) et *Paramètres de l'application → Mises à jour* (notes de version, barre de progression du téléchargement et bouton de redémarrage).
+  - Workflow GitHub Actions (`.github/workflows/ci-windows.yml`) enrichi avec `includeUpdaterJson: true` et signature automatique via `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- **Migration complète des pièces jointes (`AES-256-GCM` → `BYTEA`) & Gestion des conflits** :
+  - Transfert intégral des pièces jointes des **tâches** et des **messages de chat** (canaux d'espace et de projet) lors de la migration `Local → PostgreSQL`.
+  - Déchiffrement en mémoire via la clé maître Windows Credential Manager, calcul d'empreinte **SHA-256**, insertion dans une transaction PostgreSQL atomique et vérification systématique que `OCTET_LENGTH` correspond exactement à la taille attendue.
+  - Sélecteur de résolution des conflits dans *Paramètres de l'application → Migration* : **Ignorer les existants** (défaut), **Mettre à jour / Écraser**, ou **Importer comme nouvelle copie** (`(Import local)`).
+  - Rapport récapitulatif enrichi : nombre de pièces jointes transférées et vérifiées, volume total (Ko/Mo), projets écrasés/copiés et alertes d'intégrité éventuelles.
+- **Distribution v2.0 100 % Open Source & Soutien libre** :
+  - Passage officiel en version **2.0.0** sous licence **GNU AGPL-3.0**, documentation complète de génération de clé Minisign dans `docs/INSTALLATION_ET_POSTGRESQL.md`, création de `CHANGELOG.md` et section *Licence & Soutien (Pay-What-You-Want)* dans `README.md`.
+
+---
+
+## [1.1.1] — 2026-12-08
+
+### Modifié & Corrigé
+- **Estimation en Heures + Minutes** dans la fiche tâche (alignée sur le Suivi du temps).
+- **Kanban** : réorganisation des cartes par glisser-déposer à l'intérieur d'une même colonne (persistance SQLite & PostgreSQL).
+- **Gantt** : tri croissant (A → Z) / décroissant (Z → A) par clic sur l'en-tête `TÂCHE`.
+- **Carte mentale** : correction des connecteurs (création dynamique de sous-tâches et reparentage) et du curseur au survol.
+- **Vue Plan** : retrait libre des villes prédéfinies ou personnalisées avec restauration par défaut.
+- **Navigation & Notifications** : Journal d'audit déplacé en bas de sidebar, suppression du double `©` dans *À propos*, détection des notifications étendue aux tâches non assignées créées par l'utilisateur et z-index relevé.
+- **Migration Local → PostgreSQL & Service Informatique** : coordonnées Email/Téléphone du Service IT dans *Informations sur votre organisation* et nouvel onglet *Migration*.
+
+---
+
+## [1.1.0] — 2026-12-08
+
+### Ajouté
+- **Vue Tableur (`TableView`)** : grille compacte éditable, sélection multiple et actions groupées, colonne Nom épinglable et colonnes configurables.
+- **Vue Équipe (`TeamView`)** : colonnes par collaborateur avec progression, alertes de retard et glisser-déposer de réassignation.
+- **Vue Plan (`PlanView`)** : carte vectorielle des sites 100 % hors-ligne + Plan d'action par phases & jalons.
+- **Réorganisation drag & drop** des Espaces et des Projets dans la barre latérale.
+- **Calendrier Semaine & Jour** enrichis façon Kanban.
+- **Sécurité anti-suppression accidentelle** : modale de confirmation explicite sur toutes les suppressions critiques.
+
+---
+
+## [1.0.4] — 2026-12-08
+
+### Ajouté & Modifié
+- Réduction de 10 % de la largeur des colonnes Kanban (288 px).
+- Section **Paramètres de l'application** : Jours travaillés (grisage/décompte Calendrier), 6 templates de couleurs Clair/Sombre, fiche légale d'organisation et texte intégral FR/EN de la licence GNU AGPL-3.0.
+
+---
+
+## [1.0.3] — 2026-12-08
+
+### Ajouté & Modifié
+- Chevrons replier/déplier en **Liste** (par statut), **Kanban** (sous-tâches dépliables/cochables sur carte) et **Gantt** (chevron global sur `TÂCHE`).
+- **Carte mentale** gauche-droite sans chevauchement avec mode plein écran (`Échap` / `X`).
+- **Vue Charges** hiérarchisée parent → sous-tâches et **Tableau de bord projet personnalisable**.
+
+---
+
+## [1.0.2] — 2026-12-08
+
+### Ajouté
+- **Import / Export natif Windows** (écriture directe dans `Téléchargements` pour CSV, Excel `.xlsx`, PDF, JSON et pièces jointes + ouverture dans l'Explorateur).
+- **Double packaging Windows** sans perte de données (`-setup.exe` + `-update.exe`).
+- Bouton Gantt « Tout replier / Tout déplier » et héritage automatique des dates parentes sur les sous-tâches.
+- Adoption de la licence **GNU AGPL-3.0**.
+
+---
+
+## [1.0.1] — 2026-12-08
+
+### Ajouté
+- Migration SQL `V003`, fiches utilisateurs complètes et matrice RBAC centralisée Admin.
+- 3 dates de suivi projet (Début, Échéance, Fin réelle), édition statuts/champs custom et palette 24 couleurs.
+- Éditeur de texte enrichi, cases à cocher sous-tâches, tags `#tag` indexés dans `Ctrl+K`, suivi du temps éditable dans *Charges*, navigation `‹ / ›`, fermeture `Échap` et aide contextuelle `?`.
+
+---
+
+## [1.0.0] — 2026-12-07
+
+### Ajouté
+- Socle **Tauri v2 + Rust + React 19 + TypeScript + Tailwind CSS v4** (Jalons 0 à 4).
+- Architecture hybride sur trait `DataStore` : **Mode Local** (SQLite chiffré AES-256-GCM + Windows Credential Manager) et **Mode Online** (PostgreSQL + TLS natif Windows Schannel + temps réel `LISTEN / NOTIFY`).
+- Authentification **Argon2id**, RBAC granulaire, Espaces/Dossiers/Projets/Templates, Vues Dashboard/Liste/Kanban/Gantt/Calendrier/Mind Map/Charges, Chat d'équipe, Notifications hybrides In-App + Windows natives, Audit Log et Accueil personnalisable.

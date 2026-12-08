@@ -957,6 +957,75 @@ impl PostgresStore {
         })
     }
 
+    pub(super) fn pg_attachments_add_verified(
+        &self,
+        task_id: Uuid,
+        uploader_id: Uuid,
+        file_name: &str,
+        mime_type: &str,
+        raw_bytes: &[u8],
+    ) -> AppResult<(Attachment, i64)> {
+        let mut client = self.lock_client()?;
+        let id = Uuid::new_v4();
+        let now = Utc::now();
+        let size_bytes = raw_bytes.len() as i64;
+        let trimmed = file_name.trim().to_string();
+        let id_str = id.to_string();
+
+        let mut tx = client
+            .transaction()
+            .map_err(|e| AppError::Storage(format!("Ouverture transaction PG échouée : {e}")))?;
+
+        tx.execute(
+            "INSERT INTO attachments (id, task_id, uploader_id, file_name, mime_type, size_bytes, content_bytes, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+            &[
+                &id_str,
+                &task_id.to_string(),
+                &uploader_id.to_string(),
+                &trimmed,
+                &mime_type,
+                &size_bytes,
+                &raw_bytes,
+                &now.to_rfc3339(),
+            ],
+        )
+        .map_err(|e| AppError::Storage(format!("Insertion pièce jointe PG échouée : {e}")))?;
+
+        let row = tx
+            .query_one(
+                "SELECT OCTET_LENGTH(content_bytes)::BIGINT FROM attachments WHERE id = $1",
+                &[&id_str],
+            )
+            .map_err(|e| {
+                AppError::Storage(format!("Vérification OCTET_LENGTH pièce jointe PG échouée : {e}"))
+            })?;
+        let stored_len: i64 = row.get(0);
+
+        if stored_len != size_bytes {
+            return Err(AppError::Storage(format!(
+                "Échec intégrité OCTET_LENGTH pour « {trimmed} » : attendu {size_bytes} octets, stocké {stored_len} octets."
+            )));
+        }
+
+        tx.commit().map_err(|e| {
+            AppError::Storage(format!("Validation transaction pièce jointe PG échouée : {e}"))
+        })?;
+
+        Ok((
+            Attachment {
+                id,
+                task_id,
+                uploader_id,
+                file_name: trimmed,
+                mime_type: mime_type.to_string(),
+                size_bytes,
+                created_at: now,
+            },
+            stored_len,
+        ))
+    }
+
     pub(super) fn pg_attachments_read(
         &self,
         attachment_id: Uuid,

@@ -490,6 +490,16 @@ impl DataStore for PostgresStore {
     ) -> AppResult<Attachment> {
         self.pg_attachments_add(task_id, uploader_id, file_name, mime_type, raw_bytes)
     }
+    fn add_attachment_verified(
+        &self,
+        task_id: Uuid,
+        uploader_id: Uuid,
+        file_name: &str,
+        mime_type: &str,
+        raw_bytes: &[u8],
+    ) -> AppResult<(Attachment, i64)> {
+        self.pg_attachments_add_verified(task_id, uploader_id, file_name, mime_type, raw_bytes)
+    }
     fn read_attachment(&self, attachment_id: Uuid) -> AppResult<Option<(Uuid, AttachmentPayload)>> {
         self.pg_attachments_read(attachment_id)
     }
@@ -595,6 +605,12 @@ impl DataStore for PostgresStore {
     }
     fn add_chat_message(&self, input: CreateChatMessageInput) -> AppResult<ChatMessage> {
         self.pg_collab_add_message(input)
+    }
+    fn add_chat_message_verified(
+        &self,
+        input: CreateChatMessageInput,
+    ) -> AppResult<(ChatMessage, i64)> {
+        self.pg_collab_add_message_verified(input)
     }
     fn read_chat_attachment(
         &self,

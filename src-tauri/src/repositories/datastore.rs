@@ -152,6 +152,18 @@ pub trait DataStore: Send + Sync {
         mime_type: &str,
         raw_bytes: &[u8],
     ) -> AppResult<Attachment>;
+    /// Insère une pièce jointe dans une transaction atomique et vérifie la taille stockée (`OCTET_LENGTH` sous PostgreSQL).
+    fn add_attachment_verified(
+        &self,
+        task_id: Uuid,
+        uploader_id: Uuid,
+        file_name: &str,
+        mime_type: &str,
+        raw_bytes: &[u8],
+    ) -> AppResult<(Attachment, i64)> {
+        let att = self.add_attachment(task_id, uploader_id, file_name, mime_type, raw_bytes)?;
+        Ok((att, raw_bytes.len() as i64))
+    }
     fn read_attachment(&self, attachment_id: Uuid) -> AppResult<Option<(Uuid, AttachmentPayload)>>;
     fn delete_attachment(&self, attachment_id: Uuid) -> AppResult<()>;
     fn get_attachment_task_id(&self, attachment_id: Uuid) -> AppResult<Option<Uuid>>;
@@ -215,6 +227,19 @@ pub trait DataStore: Send + Sync {
         search: Option<&str>,
     ) -> AppResult<Vec<ChatMessage>>;
     fn add_chat_message(&self, input: CreateChatMessageInput) -> AppResult<ChatMessage>;
+    /// Insère un message de chat (avec pièce jointe éventuelle) dans une transaction atomique et vérifie `OCTET_LENGTH`.
+    fn add_chat_message_verified(
+        &self,
+        input: CreateChatMessageInput,
+    ) -> AppResult<(ChatMessage, i64)> {
+        let expected_len = input
+            .attachment_bytes
+            .as_ref()
+            .map(|b| b.len() as i64)
+            .unwrap_or(0);
+        let msg = self.add_chat_message(input)?;
+        Ok((msg, expected_len))
+    }
     fn read_chat_attachment(
         &self,
         message_id: Uuid,

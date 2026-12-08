@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v1.1.1 — Local AES-256 & Online PostgreSQL"
+    "milestoneBadge": "v2.0.0 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Annuler",
@@ -605,10 +605,17 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v1.1.1)",
-      "recent1": "Estimation des tâches en heures + minutes, réordonnancement drag & drop des cartes dans une colonne Kanban et tri croissant/décroissant par clic sur TÂCHE en Gantt.",
-      "recent2": "Carte mentale corrigée (ajout rapide depuis les connecteurs et curseur normal), suppression libre des villes dans Plan, Journal d'audit déplacé en bas du menu et Notifications fiabilisées.",
-      "recent3": "Nouvel onglet Migration (Local → PostgreSQL) dans Paramètres de l'application avec coordonnées du Service Informatique configurables.",
+      "recentTitle": "Dernières nouveautés (v2.0.0)",
+      "recent1": "Mise à jour automatique intégrée via GitHub Releases (tauri-plugin-updater) avec vérification silencieuse au démarrage, barre de progression et sauvegarde auto du coffre local (nexuspm.nxdb.pre-2.0.0.bak).",
+      "recent2": "Migration complète Local → PostgreSQL incluant toutes les pièces jointes chiffrées (tâches & chat : déchiffrement AES-256-GCM en mémoire, empreinte SHA-256 et vérification atomique OCTET_LENGTH en BYTEA).",
+      "recent3": "Résolution de conflits configurable lors de la migration (Ignorer, Écraser ou Importer comme copie) et distribution 100 % Open Source GNU AGPL-3.0 avec modèle libre Pay-What-You-Want.",
+      "historyTitle": "Historique des versions précédentes (v1.0.1 → v1.1.1)",
+      "history111": "Estimation H+min, réordonnancement intra-colonne Kanban, tri Gantt sur TÂCHE, connecteurs Carte mentale, retrait villes Plan, Journal d'audit en bas de sidebar, Notifications fiabilisées & Migration IT.",
+      "history110": "Vues Tableur, Équipe et Plan (carte hors-ligne + feuille de route), réorganisation drag & drop Espaces/Projets, Calendrier Semaine/Jour enrichis & confirmations irréversibles.",
+      "history104": "Colonnes Kanban -10 %, Paramètres de l'application (Jours travaillés, 6 templates de couleurs Clair/Sombre, fiche légale organisation & Licence GNU AGPL-3.0).",
+      "history103": "Chevrons replier/déplier Liste/Kanban/Gantt, Carte mentale gauche-droite + plein écran, vue Charges hiérarchisée & tableau de bord projet personnalisable.",
+      "history102": "Exports natifs Windows (CSV/Excel/PDF/JSON + Explorateur), héritage des dates sous-tâches & double packaging -setup.exe / -update.exe.",
+      "history101": "Migration SQL V003, fiches utilisateurs complètes & RBAC centralisé, 3 dates projet, palette 24 couleurs, éditeur riche & suivi du temps.",
       "upcomingTitle": "Prochainement sur la feuille de route",
       "upcoming1": "Automatisations sans code (règles conditionnelles sur changement de statut ou échéance).",
       "upcoming2": "Portail de partage lecture seule et rapports consolidés multi-projets.",
@@ -788,6 +795,7 @@
       "colors": "Template de couleurs",
       "organization": "Informations sur votre organisation",
       "migration": "Migration",
+      "updates": "Mises à jour",
       "license": "Licence"
     },
     "workingDays": {
@@ -881,17 +889,29 @@
       "statusNoConnection": "Aucune connexion active",
       "onlineActiveLabel": "Connexion PostgreSQL active :",
       "selectProfileLabel": "Sélectionnez un serveur PostgreSQL configuré et testez la connexion :",
-      "readyHint": "La migration copie l'ensemble de vos espaces, dossiers, projets, statuts, champs personnalisés, tâches, sous-tâches, checklists et dépendances vers PostgreSQL. Les projets déjà existants portant le même nom sont ignorés sans écrasement.",
+      "readyHint": "La migration transfère l'ensemble de vos espaces, dossiers, projets, statuts, champs personnalisés, tâches, sous-tâches, checklists, commentaires, canaux de chat, dépendances et pièces jointes chiffrées (déchiffrement AES-256-GCM en mémoire → vérification SHA-256 & OCTET_LENGTH en BYTEA PostgreSQL).",
+      "conflictModeTitle": "Stratégie en cas de projet déjà existant (même nom dans le même espace) :",
+      "conflictSkipTitle": "Ignorer les existants",
+      "conflictSkipDesc": "Conserve intact tout projet déjà présent sur PostgreSQL sans écrasement (défaut).",
+      "conflictOverwriteTitle": "Mettre à jour / Écraser",
+      "conflictOverwriteDesc": "Remplace intégralement les données et pièces jointes du projet existant.",
+      "conflictCopyTitle": "Importer comme copie",
+      "conflictCopyDesc": "Crée un nouveau projet suffixé « (Import local) » sans toucher à l'existant.",
       "safeGuarantee": "Votre coffre local chiffré (nexuspm.nxdb) n'est jamais modifié ni supprimé.",
       "adminOnly": "Action réservée à un Administrateur global.",
-      "migrating": "Migration en cours...",
+      "migrating": "Migration & vérification SHA-256 en cours...",
       "startButton": "Migrer les données vers PostgreSQL",
       "noConnectionTitle": "Aucune connexion PostgreSQL active n'est actuellement présente",
       "noConnectionBody": "Pour basculer vers une base de données PostgreSQL et migrer vos données locales, veuillez vous rapprocher de votre Service Informatique afin d'obtenir de l'aide et les paramètres de connexion.",
       "editItContacts": "Modifier les coordonnées",
       "itContactsMissing": "Les coordonnées du Service Informatique ne sont pas encore renseignées dans « Informations sur votre organisation ».",
       "successTitle": "Migration terminée avec succès",
-      "skippedProjects": "Projets déjà présents"
+      "skippedProjects": "Projets ignorés",
+      "attachmentsVerified": "Pièces jointes vérifiées",
+      "attachmentsVolume": "Volume transféré",
+      "overwrittenSummary": "{{count}} projet(s) existant(s) mis à jour / écrasé(s)",
+      "copiedSummary": "{{count}} projet(s) importé(s) comme nouvelle copie",
+      "integrityWarningsTitle": "{{count}} alerte(s) d'intégrité relevée(s)"
     },
     "license": {
       "title": "Licence du logiciel (GitHub)",
@@ -977,5 +997,21 @@
     "siteSelectLabel": "Site pour",
     "noSite": "Non localisée",
     "milestonesSection": "Jalons clés du projet"
+  },
+  "updater": {
+    "title": "Mise à jour automatique",
+    "subtitle": "Vérification signée (Minisign) via GitHub Releases avec sauvegarde automatique du coffre local.",
+    "settingsDesc": "Vérifiez manuellement la disponibilité d'une nouvelle version de NexusPM. Avant toute installation, une copie de sécurité du coffre local est automatiquement créée dans data\\backups\\.",
+    "checkButton": "Rechercher une mise à jour",
+    "checking": "Recherche en cours...",
+    "upToDate": "Votre version {{version}} de NexusPM est à jour.",
+    "availableTitle": "Nouvelle version v{{version}} disponible !",
+    "installButton": "Télécharger et installer",
+    "downloading": "Téléchargement et vérification de signature en cours...",
+    "backupGuarantee": "Sauvegarde automatique du coffre chiffré (data\\backups\\nexuspm.nxdb.pre-*.bak) déclenchée avant l'installation.",
+    "backupCreated": "Sauvegarde de sécurité créée : {{path}}",
+    "readyToRestart": "Mise à jour installée avec succès. Redémarrez NexusPM pour appliquer la nouvelle version.",
+    "restartButton": "Redémarrer maintenant",
+    "badgeAvailable": "Une mise à jour de NexusPM est disponible"
   }
 }
