@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import licenseRaw from "../../../LICENSE?raw";
+import licenseFrRaw from "../../../docs/LICENSE.fr.txt?raw";
+import licenseEnRaw from "../../../LICENSE?raw";
 import { useSessionStore } from "@core/session/useSessionStore";
 import {
   COLOR_TEMPLATES,
@@ -48,7 +49,7 @@ const ORDERED_WEEKDAYS: { day: number; key: string }[] = [
 ];
 
 export function AppSettingsView() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const currentUser = useSessionStore((s) => s.status?.currentUser);
   const isGlobalAdmin = currentUser?.globalRole === "ADMIN";
 
@@ -63,7 +64,16 @@ export function AppSettingsView() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("working_days");
   const [orgForm, setOrgForm] = useState<OrganizationInfo>(organization);
   const [orgSaved, setOrgSaved] = useState(false);
+  const [licenseLang, setLicenseLang] = useState<"fr" | "en">(() =>
+    i18n.language?.startsWith("en") ? "en" : "fr",
+  );
   const [licenseCopied, setLicenseCopied] = useState(false);
+
+  const displayedLicenseText = licenseLang === "fr" ? licenseFrRaw : licenseEnRaw;
+
+  useEffect(() => {
+    setLicenseLang(i18n.language?.startsWith("en") ? "en" : "fr");
+  }, [i18n.language]);
 
   useEffect(() => {
     setOrgForm(organization);
@@ -79,7 +89,7 @@ export function AppSettingsView() {
 
   const handleCopyLicense = async () => {
     try {
-      await navigator.clipboard.writeText(licenseRaw);
+      await navigator.clipboard.writeText(displayedLicenseText);
       setLicenseCopied(true);
       window.setTimeout(() => setLicenseCopied(false), 2000);
     } catch {
@@ -584,33 +594,68 @@ export function AppSettingsView() {
         </div>
       ) : null}
 
-      {/* Onglet 4 : Licence intégrale GitHub (GNU AGPL v3.0) */}
+      {/* Onglet 4 : Licence intégrale GitHub (GNU AGPL v3.0 — FR & EN officiel) */}
       {activeTab === "license" ? (
         <Card>
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-sm">{t("appSettings.license.title")}</CardTitle>
                   <Badge variant="brand">GNU AGPL v3.0</Badge>
                 </div>
                 <CardDescription>{t("appSettings.license.subtitle")}</CardDescription>
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => void handleCopyLicense()}
-                leftIcon={
-                  licenseCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />
-                }
-              >
-                {licenseCopied ? t("appSettings.license.copied") : t("appSettings.license.copy")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 rounded-lg border border-border-default bg-bg-secondary p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setLicenseLang("fr")}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      licenseLang === "fr"
+                        ? "bg-bg-elevated text-text-primary shadow-xs"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {t("appSettings.license.langFr")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLicenseLang("en")}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      licenseLang === "en"
+                        ? "bg-bg-elevated text-text-primary shadow-xs"
+                        : "text-text-secondary hover:text-text-primary"
+                    }`}
+                  >
+                    {t("appSettings.license.langEn")}
+                  </button>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleCopyLicense()}
+                  leftIcon={
+                    licenseCopied ? (
+                      <Check className="h-3.5 w-3.5" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )
+                  }
+                >
+                  {licenseCopied ? t("appSettings.license.copied") : t("appSettings.license.copy")}
+                </Button>
+              </div>
             </div>
           </CardHeader>
-          <CardContent>
-            <pre className="max-h-[65vh] overflow-auto rounded-xl border border-border-default bg-bg-primary p-4 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-text-secondary">
-              {licenseRaw}
+          <CardContent className="flex flex-col gap-3">
+            {licenseLang === "fr" ? (
+              <div className="rounded-lg border border-brand-500/25 bg-brand-50/60 px-3.5 py-2 text-xs text-text-secondary dark:bg-brand-50/25">
+                {t("appSettings.license.frDisclaimer")}
+              </div>
+            ) : null}
+            <pre className="max-h-[62vh] overflow-auto rounded-xl border border-border-default bg-bg-primary p-4 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-text-secondary">
+              {displayedLicenseText}
             </pre>
           </CardContent>
         </Card>
