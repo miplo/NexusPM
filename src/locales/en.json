@@ -621,6 +621,8 @@
       "recent2": "New subtasks now inherit the parent task's assignee by default whenever one is set.",
       "recent3": "Expand/Collapse-all chevron next to Name in Table View and full pagination on the Audit Log page.",
       "historyTitle": "Previous versions history (v1.0.1 → v2.0.1)",
+      "history201": "Clickable Markdown/external links in the About modal via opener, native README badges rendering, and clean GitHub Sponsors link.",
+      "history200": "Built-in auto-updater via GitHub Releases (tauri-plugin-updater), automatic pre-update vault backup, and full Local → PostgreSQL migration including all encrypted attachments (SHA-256 + OCTET_LENGTH).",
       "history111": "Hours + minutes estimates, intra-column Kanban drag reordering, Gantt click-to-sort on TASK, Mind Map connector fix, removable Plan cities, Audit Log in sidebar footer, reliable Notifications & IT Migration tab.",
       "history110": "Table, Team, and Plan views (offline site map + roadmap), sidebar Spaces/Projects drag reordering, enriched Week/Day Calendar cards & irreversible delete confirmation modal.",
       "history104": "10% narrower Kanban columns, Application Settings (Working days, 6 Light/Dark color templates, Organization legal info & GNU AGPL-3.0 License).",

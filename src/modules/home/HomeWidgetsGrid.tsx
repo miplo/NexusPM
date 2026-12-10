@@ -312,6 +312,8 @@ export function HomeWidgetsGrid({
                   {t("home.announcements.historyTitle")}
                 </summary>
                 <ul className="mt-2 flex flex-col gap-1 text-[11px] leading-relaxed text-text-muted">
+                  <li>• <strong>v2.0.1</strong> — {t("home.announcements.history201")}</li>
+                  <li>• <strong>v2.0.0</strong> — {t("home.announcements.history200")}</li>
                   <li>• <strong>v1.1.1</strong> — {t("home.announcements.history111")}</li>
                   <li>• <strong>v1.1.0</strong> — {t("home.announcements.history110")}</li>
                   <li>• <strong>v1.0.4</strong> — {t("home.announcements.history104")}</li>
