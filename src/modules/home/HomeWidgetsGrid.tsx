@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  AlertCircle,
   AlertTriangle,
   Bell,
   Briefcase,
   CalendarClock,
   CheckCircle2,
+  FileText,
   Flame,
+  FolderOpen,
   LayoutGrid,
   Megaphone,
   PieChart as PieChartIcon,
@@ -28,13 +31,17 @@ import {
   YAxis,
 } from "recharts";
 import {
+  extractErrorMessage,
   ipcClient,
+  isTauriRuntime,
   type Project,
   type ProjectStatus,
   type SpaceTreeNode,
   type TaskSummary,
 } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
+import { useSessionStore } from "@core/session/useSessionStore";
+import { captureChartsFromScope, exportHomeToPdf } from "@modules/audit-export";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@shared/index";
 import {
   loadHomeLayout,
@@ -60,8 +67,15 @@ export function HomeWidgetsGrid({
   const { t } = useTranslation();
   const openProject = useWorkspaceNavStore((s) => s.openProject);
   const openHomeCustomize = useWorkspaceNavStore((s) => s.openHomeCustomize);
+  const currentUserName = useSessionStore((s) => s.status?.currentUser?.displayName ?? "Utilisateur");
 
   const [layout, setLayout] = useState<HomeWidgetLayoutItem[]>(() => loadHomeLayout(userId));
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<{
+    kind: "success" | "error";
+    message: string;
+    path?: string;
+  } | null>(null);
 
   const activeProjects = useMemo(
     () =>
@@ -252,7 +266,7 @@ export function HomeWidgetsGrid({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <CardTitle className="text-sm">{t("home.announcements.title")}</CardTitle>
-                    <Badge variant="brand">v2.0.1</Badge>
+                    <Badge variant="brand">v2.0.2</Badge>
                     <Badge variant="neutral">GNU AGPL-3.0</Badge>
                   </div>
                   <CardDescription>{t("home.announcements.subtitle")}</CardDescription>
@@ -379,7 +393,20 @@ export function HomeWidgetsGrid({
 
       case "status_overview":
         return (
-          <Card key={item.id} className={spanClass}>
+          <Card
+            key={item.id}
+            className={spanClass}
+            data-pdf-chart-card="true"
+            data-pdf-chart-title={t("home.widgets.status_overview.title")}
+            data-pdf-chart-span={item.span}
+            data-pdf-chart-legend={JSON.stringify(
+              statusChartData.map((d) => ({
+                label: d.name,
+                color: d.color,
+                value: String(d.value),
+              })),
+            )}
+          >
             <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
               <div className="flex items-center gap-2">
                 <PieChartIcon className="h-4 w-4 text-violet-500" />
@@ -440,7 +467,20 @@ export function HomeWidgetsGrid({
 
       case "team_workload":
         return (
-          <Card key={item.id} className={spanClass}>
+          <Card
+            key={item.id}
+            className={spanClass}
+            data-pdf-chart-card="true"
+            data-pdf-chart-title={t("home.widgets.team_workload.title")}
+            data-pdf-chart-span={item.span}
+            data-pdf-chart-legend={JSON.stringify(
+              stats.workloadRows.map((row) => ({
+                label: row.name,
+                color: row.overloaded ? "#EF4444" : "#3B82F6",
+                value: `${row.hours}h (${row.loadPct}%)`,
+              })),
+            )}
+          >
             <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-sky-500" />
@@ -633,8 +673,57 @@ export function HomeWidgetsGrid({
     }
   };
 
+  const totalTemplates = tree.reduce(
+    (sum, n) => sum + n.projects.filter((p) => p.isTemplate).length,
+    0,
+  );
+
+  const handleExportHomePdf = async () => {
+    setExportingPdf(true);
+    setPdfFeedback(null);
+    try {
+      const charts = await captureChartsFromScope("home");
+      const savedPath = await exportHomeToPdf({
+        userName: currentUserName,
+        spacesCount: tree.length,
+        activeProjectsCount: activeProjects.length,
+        templatesCount: totalTemplates,
+        totalTasks: stats.totalTasks,
+        completionPct: stats.completionPct,
+        charts,
+        projects: stats.projectSummaries.map((ps) => ({
+          projectName: ps.project.name,
+          spaceName: ps.spaceName,
+          done: ps.done,
+          total: ps.total,
+          overdue: ps.overdue,
+          pct: ps.pct,
+          dueDate: ps.project.dueDate,
+        })),
+        deadlines: stats.deadlines.map(({ task, project }) => ({
+          taskTitle: task.title,
+          projectName: project.name,
+          dueDate: task.dueDate ?? "",
+          isOverdue: Boolean(task.dueDate && task.dueDate < stats.today),
+        })),
+      });
+      setPdfFeedback({
+        kind: "success",
+        message: t("export.exportSuccess", { path: savedPath }),
+        path: savedPath,
+      });
+    } catch (err) {
+      setPdfFeedback({
+        kind: "error",
+        message: extractErrorMessage(err),
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-4" data-pdf-charts-scope="home">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-text-primary">
@@ -642,15 +731,66 @@ export function HomeWidgetsGrid({
           </h2>
           <p className="text-xs text-text-muted">{t("home.customSectionSubtitle")}</p>
         </div>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={openHomeCustomize}
-          leftIcon={<LayoutGrid className="h-3.5 w-3.5" />}
-        >
-          {t("home.customizeButton")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={exportingPdf}
+            onClick={() => void handleExportHomePdf()}
+            leftIcon={<FileText className="h-3.5 w-3.5 text-rose-600" />}
+          >
+            {t("export.exportPdf")}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={openHomeCustomize}
+            leftIcon={<LayoutGrid className="h-3.5 w-3.5" />}
+          >
+            {t("home.customizeButton")}
+          </Button>
+        </div>
       </div>
+
+      {pdfFeedback ? (
+        <div
+          role={pdfFeedback.kind === "error" ? "alert" : "status"}
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+            pdfFeedback.kind === "error"
+              ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {pdfFeedback.kind === "error" ? (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            <span className="break-all">{pdfFeedback.message}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {pdfFeedback.path && isTauriRuntime() ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void ipcClient.revealExportedFile(pdfFeedback.path!)}
+                leftIcon={<FolderOpen className="h-3.5 w-3.5" />}
+              >
+                {t("export.revealFile")}
+              </Button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setPdfFeedback(null)}
+              aria-label={t("common.close")}
+              className="rounded p-1 opacity-75 hover:opacity-100 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {layout.length === 0 ? (
         <Card>

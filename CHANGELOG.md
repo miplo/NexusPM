@@ -5,6 +5,21 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.0.2] — 2026-12-10
+
+### Ajouté & Amélioré
+- **Export PDF avec graphiques (Tableau de bord projet & Accueil)** :
+  - Capture haute résolution des graphiques Recharts présents sur la page (`pdfChartCapture.ts`) avec adaptation automatique du contraste (y compris depuis le thème sombre) et légendes colorées intégrées au PDF.
+  - Bouton **Rapport PDF** direct ajouté dans le Tableau de bord projet et sur la page d'Accueil (`exportHomeToPdf`), et inclusion automatique des graphiques lors d'un export PDF depuis la modale *Import / Export* en vue Tableau de bord.
+- **Sous-tâches — héritage par défaut de « Assigné à »** :
+  - Lors de la création d'une sous-tâche, si la tâche parente a un collaborateur assigné, celui-ci est désormais copié par défaut sur la sous-tâche (côté backend Rust `task_service.rs`, mode navigateur et fiche tâche).
+- **Vue Tableur (`TableView.tsx`)** :
+  - Ajout d'un chevron **Tout déplier / Tout replier** à côté de l'en-tête **Nom** pour déplier ou replier en un clic toutes les lignes parentes contenant des sous-tâches (aligné sur la vue Gantt).
+- **Journal d'audit (`AuditLogView.tsx`)** :
+  - Ajout d'une pagination complète avec sélecteur de taille de page (10 / 25 / 50 / 100 entrées), compteur de résultats, navigation Première / Précédente / pages numérotées / Suivante / Dernière, et plafond de requête relevé à 2 000 entrées côté SQLite et PostgreSQL.
+
+---
+
 ## [2.0.1] — 2026-12-08
 
 ### Corrigé & Amélioré

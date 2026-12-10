@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.0.1 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.0.2 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -507,13 +507,24 @@
   "audit": {
     "title": "Activity Audit Log",
     "subtitle": "Immutable audit trail of business actions recorded by the Rust backend.",
+    "refresh": "Refresh",
     "filterEntity": "All entities",
     "searchPlaceholder": "Filter by action, author, ID, or payload...",
     "date": "Date",
     "actor": "Actor",
     "action": "Action",
     "entity": "Entity",
-    "details": "Details"
+    "details": "Details",
+    "pagination": {
+      "showing": "Showing {{from}}–{{to}} of {{total}} entries",
+      "empty": "No entries",
+      "perPage": "Per page:",
+      "navLabel": "Audit log pagination",
+      "first": "First page",
+      "previous": "Previous page",
+      "next": "Next page",
+      "last": "Last page"
+    }
   },
   "export": {
     "button": "Import / Export",
@@ -605,11 +616,11 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.0.1)",
-      "recent1": "Built-in auto-updater via GitHub Releases (tauri-plugin-updater) with silent startup check, live progress bar, and automatic local vault backup (nexuspm.nxdb.pre-<ver>.bak).",
-      "recent2": "Complete Local → PostgreSQL migration including all encrypted task & chat attachments (in-memory AES-256-GCM decryption, SHA-256 hashing, and atomic BYTEA OCTET_LENGTH verification).",
-      "recent3": "Configurable conflict resolution during migration (Skip, Overwrite, or Copy) and 100% Open Source GNU AGPL-3.0 release with Pay-What-You-Want support.",
-      "historyTitle": "Previous versions history (v1.0.1 → v1.1.1)",
+      "recentTitle": "Latest updates (v2.0.2)",
+      "recent1": "Enhanced PDF export automatically embedding rendered charts from both the Project Dashboard and Home page.",
+      "recent2": "New subtasks now inherit the parent task's assignee by default whenever one is set.",
+      "recent3": "Expand/Collapse-all chevron next to Name in Table View and full pagination on the Audit Log page.",
+      "historyTitle": "Previous versions history (v1.0.1 → v2.0.1)",
       "history111": "Hours + minutes estimates, intra-column Kanban drag reordering, Gantt click-to-sort on TASK, Mind Map connector fix, removable Plan cities, Audit Log in sidebar footer, reliable Notifications & IT Migration tab.",
       "history110": "Table, Team, and Plan views (offline site map + roadmap), sidebar Spaces/Projects drag reordering, enriched Week/Day Calendar cards & irreversible delete confirmation modal.",
       "history104": "10% narrower Kanban columns, Application Settings (Working days, 6 Light/Dark color templates, Organization legal info & GNU AGPL-3.0 License).",
@@ -782,7 +793,7 @@
     "modalTitle": "About NexusPM & Documentation",
     "modalSubtitle": "Software version details, copyright, and complete documentation.",
     "releaseDateLabel": "Release date",
-    "releaseDateValue": "December 8, 2026",
+    "releaseDateValue": "December 10, 2026",
     "licenseLabel": "License",
     "licenseValue": "GNU AGPL v3.0",
     "rightsReserved": "All rights reserved"

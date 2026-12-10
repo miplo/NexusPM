@@ -9,7 +9,7 @@ import { BrandLogo } from "./BrandLogo";
 import { Modal } from "./Modal";
 import { UpdatePanel } from "./UpdatePanel";
 
-const APP_VERSION = "v2.0.1";
+const APP_VERSION = "v2.0.2";
 const COPYRIGHT_HOLDER = "SYNíR Studio";
 const CONTACT_EMAIL = "synir.studio@gmail.com";
 const GITHUB_REPO_BLOB_BASE = "https://github.com/miplo/NexusPM/blob/main/";

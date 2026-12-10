@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import i18n from "@core/i18n";
-import { resetBrowserMockSession } from "@core/ipc/client";
+import { ipcClient, resetBrowserMockSession } from "@core/ipc/client";
 import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { queryClient } from "@core/query/queryClient";
 import { useAppSettingsStore } from "@core/settings/useAppSettingsStore";
@@ -164,16 +164,16 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.0.1 + 08 décembre 2026 + GNU AGPL v3.0 + Updater + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.0.2 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v2.0.1").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("08 décembre 2026").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v2.0.2").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("10 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole("button", { name: /rechercher une mise à jour/i }));
     expect(
-      await screen.findByText(/votre version v2\.0\.1 de nexuspm est à jour/i),
+      await screen.findByText(/votre version v2\.0\.2 de nexuspm est à jour/i),
     ).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
@@ -262,5 +262,64 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     expect(await screen.findByText(/LICENCE PUBLIQUE GÉNÉRALE GNU AFFERO/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /english \(officiel\)/i }));
     expect((await screen.findAllByText(/GNU AFFERO GENERAL PUBLIC LICENSE/i)).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("couvre les nouveautés v2.0.2 : héritage assigné sous-tâche, chevron Tableur, pagination Journal d'audit et bouton PDF Accueil", async () => {
+    await bootstrapAdminSession();
+
+    // 1. Bouton Rapport PDF disponible sur la page d'Accueil
+    expect(await screen.findByRole("button", { name: /rapport pdf/i })).toBeInTheDocument();
+
+    // 2. Créer un Espace + Projet + Tâche assignée + Sous-tâche -> hérite de l'assigné par défaut
+    const space = await ipcClient.createSpace({ name: "Espace V202", color: "#6366F1" });
+    const project = await ipcClient.createProject({
+      spaceId: space.id,
+      name: "Projet V202",
+      color: "#10B981",
+    });
+    const users = await ipcClient.listDirectoryUsers();
+    const adminUser = users[0]!;
+    const parentTask = await ipcClient.createTask({
+      projectId: project.id,
+      title: "Tâche Parente",
+      assigneeId: adminUser.id,
+      dueDate: "2026-12-31",
+    });
+    const childTask = await ipcClient.createTask({
+      projectId: project.id,
+      parentTaskId: parentTask.id,
+      title: "Sous-tâche Héritée",
+    });
+    expect(childTask.assigneeId).toBe(adminUser.id);
+    expect(childTask.dueDate).toBe("2026-12-31");
+    await queryClient.invalidateQueries({ queryKey: ["workspace", "tree"] });
+
+    // 3. Ouvrir le Projet -> vue Tableau de bord (bouton Rapport PDF présent) puis vue Tableur (chevron Tout déplier / Tout replier)
+    fireEvent.click(await screen.findByText("Projet V202"));
+    expect(await screen.findByRole("heading", { name: "Projet V202" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /rapport pdf/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /tableur/i }));
+    expect(await screen.findByText("Tâche Parente")).toBeInTheDocument();
+    expect(screen.queryByText("Sous-tâche Héritée")).not.toBeInTheDocument();
+
+    const expandAllBtn = screen.getByRole("button", { name: /tout déplier/i });
+    fireEvent.click(expandAllBtn);
+    expect(await screen.findByText("Sous-tâche Héritée")).toBeInTheDocument();
+
+    const collapseAllBtn = screen.getByRole("button", { name: /tout replier/i });
+    fireEvent.click(collapseAllBtn);
+    expect(screen.queryByText("Sous-tâche Héritée")).not.toBeInTheDocument();
+
+    // 4. Journal d'audit : pagination opérationnelle (génère > 10 entrées via exportProjectJson)
+    for (let i = 0; i < 12; i += 1) {
+      await ipcClient.exportProjectJson(project.id);
+    }
+    fireEvent.click(screen.getByRole("button", { name: /journal d'audit/i }));
+    expect(await screen.findByRole("navigation", { name: /pagination du journal d'audit/i })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/par page/i), { target: { value: "10" } });
+    expect(await screen.findByText(/affichage 1–10 sur/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /page suivante/i }));
+    expect(await screen.findByText(/affichage 11–/i)).toBeInTheDocument();
   });
 });
