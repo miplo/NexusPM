@@ -21,6 +21,7 @@ import {
   Scale,
   Settings,
   ShieldCheck,
+  Sparkles,
   UserCheck,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -34,6 +35,7 @@ import {
   type MigrationConflictMode,
   type PgConnectionTestResult,
 } from "@core/ipc/client";
+import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { useSessionStore } from "@core/session/useSessionStore";
 import {
   COLOR_TEMPLATES,
@@ -41,6 +43,7 @@ import {
   useAppSettingsStore,
   type OrganizationInfo,
 } from "@core/settings/useAppSettingsStore";
+import { AiSettingsPanel } from "@modules/ai/AiSettingsPanel";
 import {
   Badge,
   Button,
@@ -53,7 +56,14 @@ import {
   UpdatePanel,
 } from "@shared/index";
 
-type SettingsTab = "working_days" | "colors" | "organization" | "migration" | "updates" | "license";
+type SettingsTab =
+  | "working_days"
+  | "colors"
+  | "organization"
+  | "ai"
+  | "migration"
+  | "updates"
+  | "license";
 
 function formatVolume(bytes: number): string {
   if (bytes < 1024) return `${bytes} o`;
@@ -87,7 +97,35 @@ export function AppSettingsView() {
   const organization = useAppSettingsStore((s) => s.organization);
   const setOrganization = useAppSettingsStore((s) => s.setOrganization);
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>("working_days");
+  const route = useWorkspaceNavStore((s) => s.route);
+  const initialSettingsTab: SettingsTab =
+    route.kind === "app-settings" &&
+    (route.tab === "working_days" ||
+      route.tab === "colors" ||
+      route.tab === "organization" ||
+      route.tab === "ai" ||
+      route.tab === "migration" ||
+      route.tab === "updates" ||
+      route.tab === "license")
+      ? route.tab
+      : "working_days";
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialSettingsTab);
+
+  useEffect(() => {
+    if (
+      route.kind === "app-settings" &&
+      route.tab &&
+      (route.tab === "working_days" ||
+        route.tab === "colors" ||
+        route.tab === "organization" ||
+        route.tab === "ai" ||
+        route.tab === "migration" ||
+        route.tab === "updates" ||
+        route.tab === "license")
+    ) {
+      setActiveTab(route.tab);
+    }
+  }, [route]);
   const [orgForm, setOrgForm] = useState<OrganizationInfo>(organization);
   const [orgSaved, setOrgSaved] = useState(false);
   const [licenseLang, setLicenseLang] = useState<"fr" | "en">(() =>
@@ -172,6 +210,7 @@ export function AppSettingsView() {
     { id: "working_days", icon: CalendarDays, labelKey: "appSettings.tabs.workingDays" },
     { id: "colors", icon: Palette, labelKey: "appSettings.tabs.colors" },
     { id: "organization", icon: Building2, labelKey: "appSettings.tabs.organization" },
+    { id: "ai", icon: Sparkles, labelKey: "appSettings.tabs.ai" },
     { id: "migration", icon: ArrowRightLeft, labelKey: "appSettings.tabs.migration" },
     { id: "updates", icon: RefreshCw, labelKey: "appSettings.tabs.updates" },
     { id: "license", icon: Scale, labelKey: "appSettings.tabs.license" },
@@ -1043,6 +1082,9 @@ export function AppSettingsView() {
         </div>
       ) : null}
 
+      {/* Onglet Assistant IA (BYOK — Windows Credential Manager) */}
+      {activeTab === "ai" ? <AiSettingsPanel /> : null}
+
       {/* Onglet Mises à jour automatiques (tauri-plugin-updater + GitHub Releases) */}
       {activeTab === "updates" ? (
         <Card>
@@ -1051,7 +1093,7 @@ export function AppSettingsView() {
             <CardDescription>{t("updater.settingsDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <UpdatePanel currentVersion="v2.0.3" />
+            <UpdatePanel currentVersion="v2.1.0" />
           </CardContent>
         </Card>
       ) : null}

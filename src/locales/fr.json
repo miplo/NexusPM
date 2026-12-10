@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v2.0.3 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.1.0 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Annuler",
@@ -624,11 +624,12 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v2.0.3)",
-      "recent1": "Vue Liste : en-tête projet, onglets, filtres et barre « Titre de la nouvelle tâche… » désormais figés en haut pendant le défilement.",
-      "recent2": "Export Excel (.xlsx) aligné sur la vue Tableur : chaque sous-tâche est placée ligne par ligne directement sous sa tâche parente (avec numérotation hiérarchique et plan pliable Excel).",
-      "recent3": "Vue Gantt : points de connexion gauche/droite sur chaque bloc pour créer une dépendance à la volée par glisser-déposer (règle stricte 1↔1).",
-      "historyTitle": "Historique des versions précédentes (v1.0.1 → v2.0.2)",
+      "recentTitle": "Dernières nouveautés (v2.1.0)",
+      "recent1": "Assistant IA intégré (architecture BYOK — Google Gemini, OpenAI, Anthropic Claude ou serveur local Ollama/LM Studio) avec stockage exclusif de la clé API dans Windows Credential Manager.",
+      "recent2": "Tiroir latéral Assistant IA (raccourci Ctrl+J) avec contexte automatique d'espace (projets, statuts, membres RBAC) et SAS de validation humain interactif avant toute écriture en base.",
+      "recent3": "SAS interactif complet : sélection granulaire par cases à cocher, réordonnancement par glisser-déposer (@dnd-kit), édition inline, affinement itératif et exécution atomique SQLite chiffré / PostgreSQL LISTEN-NOTIFY.",
+      "historyTitle": "Historique des versions précédentes (v1.0.1 → v2.0.3)",
+      "history203": "Vue Liste figée jusqu'à « Titre de la nouvelle tâche… », export Excel (.xlsx) hiérarchique comme la vue Tableur et connecteurs Gantt gauche/droite 1↔1 à la volée.",
       "history202": "Export PDF avec graphiques (Tableau de bord & Accueil), héritage « Assigné à » des sous-tâches, chevron Tout déplier/replier en vue Tableur et pagination du Journal d'audit.",
       "history201": "Liens cliquables dans la modale À propos via opener, rendu natif des badges README et lien GitHub Sponsors nettoyé.",
       "history200": "Mise à jour automatique intégrée via GitHub Releases (tauri-plugin-updater), sauvegarde auto du coffre local et migration complète Local → PostgreSQL incluant toutes les pièces jointes chiffrées (SHA-256 + OCTET_LENGTH).",
@@ -816,6 +817,7 @@
       "workingDays": "Jours travaillés",
       "colors": "Template de couleurs",
       "organization": "Informations sur votre organisation",
+      "ai": "Assistant IA",
       "migration": "Migration",
       "updates": "Mises à jour",
       "license": "Licence"
@@ -1035,5 +1037,102 @@
     "readyToRestart": "Mise à jour installée avec succès. Redémarrez NexusPM pour appliquer la nouvelle version.",
     "restartButton": "Redémarrer maintenant",
     "badgeAvailable": "Une mise à jour de NexusPM est disponible"
+  },
+  "ai": {
+    "providers": {
+      "google_gemini": {
+        "label": "Google Gemini",
+        "desc": "Modèles Gemini 2.5 Pro & Flash avec sortie JSON structurée native."
+      },
+      "open_ai": {
+        "label": "OpenAI",
+        "desc": "Modèles GPT-4o et o3-mini avec mode JSON strict."
+      },
+      "anthropic_claude": {
+        "label": "Anthropic Claude",
+        "desc": "Modèles Claude Sonnet 4.5 & Haiku 4.5 pour la planification structurée."
+      },
+      "local_open_ai_compatible": {
+        "label": "Serveur Local (Ollama / LM Studio)",
+        "desc": "API locale compatible OpenAI (aucune clé API obligatoire, 100 % hors-ligne)."
+      }
+    },
+    "settings": {
+      "title": "Configuration de l'Assistant IA (BYOK)",
+      "subtitle": "Connectez votre propre clé API (Google Gemini, OpenAI, Anthropic) ou un serveur local Ollama / LM Studio.",
+      "keyringSecurityNote": "Sécurité BYOK : votre clé API est enregistrée exclusivement dans le Gestionnaire d'identifiants Windows (keyring). Elle n'est jamais stockée dans SQLite, PostgreSQL ni renvoyée au navigateur.",
+      "keyStoredBadge": "Clé protégée (Keyring Windows)",
+      "localNoKeyBadge": "Mode local (clé optionnelle)",
+      "noKeyBadge": "Aucune clé enregistrée",
+      "providerLabel": "Fournisseur IA",
+      "active": "Actif",
+      "modelLabel": "Modèle",
+      "localBaseUrlLabel": "URL de base compatible OpenAI",
+      "apiKeyLabel": "Clé API (chiffrée dans Windows Credential Manager)",
+      "apiKeyOptionalLabel": "Clé API (optionnelle en local)",
+      "apiKeyPlaceholder": "Saisissez votre clé API...",
+      "apiKeyStoredPlaceholder": "•••••••••••• (clé déjà enregistrée — laisser vide pour conserver)",
+      "testConnection": "Tester la connexion",
+      "testing": "Test en cours...",
+      "deleteKey": "Supprimer la clé",
+      "apiKeyItemLabel": "Clé API Assistant IA",
+      "deleteKeyDetails": "La clé API sera supprimée définitivement du Gestionnaire d'identifiants Windows.",
+      "savedSuccess": "Configuration de l'Assistant IA enregistrée."
+    },
+    "drawer": {
+      "openButton": "Ouvrir l'Assistant IA",
+      "buttonShort": "Assistant IA",
+      "title": "Assistant IA",
+      "subtitle": "Générez et structurez vos projets en langage naturel",
+      "openSettings": "Configurer l'Assistant IA",
+      "missingKeyBanner": "Aucune clé API n'est configurée pour le fournisseur sélectionné. Renseignez votre clé dans Paramètres → Assistant IA ou basculez en mode Serveur Local.",
+      "configureNow": "Configurer l'Assistant IA",
+      "targetSpace": "Espace de travail cible",
+      "targetProject": "Projet cible",
+      "newProjectOption": "✨ Créer un nouveau projet / Libre",
+      "quickSuggestionsTitle": "Suggestions rapides",
+      "suggestions": {
+        "fullProject": "Générer un plan projet complet à partir d'un cahier des charges",
+        "phasesMilestones": "Découper un projet en phases, jalons et tâches",
+        "subtasksEstimates": "Proposer des sous-tâches détaillées et des estimations de charge"
+      },
+      "promptLabel": "Décrivez ce que vous souhaitez générer ou modifier",
+      "promptPlaceholder": "Ex. Crée un projet de refonte intranet sur 6 semaines avec 3 jalons, des tâches priorisées, des sous-tâches et des dépendances Gantt...",
+      "sasNotice": "Aucune donnée n'est écrite avant votre validation dans le SAS interactif (Ctrl+Entrée pour générer).",
+      "generateButton": "Générer le plan d'actions",
+      "generating": "Génération du plan IA...",
+      "executionSuccessTitle": "Plan IA appliqué avec succès !",
+      "executionSuccessDetail": "{{projects}} projet(s), {{milestones}} jalon(s), {{tasks}} tâche(s), {{subtasks}} sous-tâche(s), {{updated}} modification(s), {{deps}} dépendance(s).",
+      "openResultProject": "Ouvrir le projet"
+    },
+    "sas": {
+      "title": "SAS de validation — Plan d'actions IA",
+      "selectAll": "Tout sélectionner",
+      "deselectAll": "Tout désélectionner",
+      "dragHint": "Glissez-déposez les poignées pour réordonner ou éditez directement chaque ligne avant d'écrire en base.",
+      "dragHandle": "Glisser-déposer pour réordonner",
+      "editTitle": "Modifier le titre",
+      "updateTaskTitlePlaceholder": "Mise à jour de la tâche #{{id}}",
+      "milestoneGroup": "Rattacher au jalon",
+      "noMilestoneGroup": "Sans jalon",
+      "types": {
+        "project": "Projet",
+        "milestone": "Jalon",
+        "task": "Tâche",
+        "subtask": "Sous-tâche",
+        "update": "Modification"
+      },
+      "priorities": {
+        "Low": "Basse",
+        "Medium": "Normale",
+        "High": "Haute",
+        "Critical": "Critique"
+      },
+      "refineButton": "Affiner le plan",
+      "refinePlaceholder": "Ex. Ajoute une phase de recette sécurité et décale les échéances d'une semaine...",
+      "sendRefine": "Envoyer l'ajustement",
+      "applySelection": "Appliquer la sélection ({{count}} éléments)",
+      "applying": "Application transactionnelle..."
+    }
   }
 }

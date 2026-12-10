@@ -1,3 +1,4 @@
+use crate::domain::ai::{AiActionPlan, AiExecutionReport};
 use crate::domain::audit::{AuditLogEntry, AuditLogFilter};
 use crate::domain::collaboration::{
     ChatChannel, ChatMessage, CreateChannelInput, CreateChatMessageInput, CreateNotificationInput,
@@ -272,4 +273,12 @@ pub trait DataStore: Send + Sync {
         before_json: Option<&str>,
         after_json: Option<&str>,
     ) -> AppResult<()>;
+
+    // Assistant IA (v2.1 — exécution atomique transactionnelle)
+    fn execute_ai_action_plan(
+        &self,
+        space_id: Uuid,
+        actor_id: Uuid,
+        plan: &AiActionPlan,
+    ) -> AppResult<AiExecutionReport>;
 }

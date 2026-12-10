@@ -669,3 +669,125 @@ export interface RealtimeEventPayload {
   channelId?: string | null;
   userId?: string | null;
 }
+
+// --- Assistant IA intégré (v2.1 — BYOK) ---
+
+export type AiProvider =
+  | "google_gemini"
+  | "open_ai"
+  | "anthropic_claude"
+  | "local_open_ai_compatible";
+
+export interface AiConfigPublic {
+  provider: AiProvider;
+  model: string;
+  localBaseUrl: string;
+  hasAiApiKey: boolean;
+}
+
+export interface SaveAiConfigRequest {
+  provider: AiProvider;
+  model: string;
+  localBaseUrl?: string;
+  apiKey?: string | null;
+}
+
+export interface AiConnectionTestResult {
+  ok: boolean;
+  provider: AiProvider;
+  model: string;
+  latencyMs: number;
+  message: string;
+}
+
+export type AiPriority = "Low" | "Medium" | "High" | "Critical";
+
+export interface AiTaskChanges {
+  title?: string;
+  description?: string;
+  status?: string;
+  priority?: AiPriority;
+  assigneeId?: string | null;
+  startDate?: string | null;
+  dueDate?: string | null;
+  estimatedHours?: number | null;
+}
+
+export type AiProposedAction =
+  | {
+      type: "CreateProject";
+      tempId: string;
+      order: number;
+      name: string;
+      description: string;
+      color: string;
+      startDate?: string | null;
+      endDate?: string | null;
+    }
+  | {
+      type: "CreateMilestone";
+      tempId: string;
+      order: number;
+      projectRef: string;
+      title: string;
+      dueDate?: string | null;
+      description?: string | null;
+    }
+  | {
+      type: "CreateTask";
+      tempId: string;
+      order: number;
+      projectRef: string;
+      title: string;
+      description?: string | null;
+      status: string;
+      priority: AiPriority;
+      assigneeIds: string[];
+      startDate?: string | null;
+      dueDate?: string | null;
+      estimatedHours?: number | null;
+      dependencies: string[];
+      milestoneRef?: string | null;
+    }
+  | {
+      type: "CreateSubtask";
+      tempId: string;
+      order: number;
+      parentTaskRef: string;
+      title: string;
+      assigneeId?: string | null;
+      estimatedHours?: number | null;
+      dueDate?: string | null;
+    }
+  | {
+      type: "UpdateTask";
+      tempId: string;
+      order: number;
+      taskId: string;
+      changes: AiTaskChanges;
+    };
+
+export interface AiActionPlan {
+  summary: string;
+  actions: AiProposedAction[];
+}
+
+export interface GenerateAiPlanRequest {
+  spaceId: string;
+  targetProjectId?: string | null;
+  prompt: string;
+  locale?: string;
+  previousPlan?: AiActionPlan | null;
+  refinementInstruction?: string | null;
+}
+
+export interface AiExecutionReport {
+  projectsCreated: number;
+  milestonesCreated: number;
+  tasksCreated: number;
+  subtasksCreated: number;
+  tasksUpdated: number;
+  dependenciesCreated: number;
+  createdProjectIds: string[];
+  touchedProjectIds: string[];
+}

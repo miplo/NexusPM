@@ -15,7 +15,7 @@
 Unicode true
 
 !ifndef VERSION
-  !define VERSION "2.0.3"
+  !define VERSION "2.1.0"
 !endif
 
 !ifndef BINARY_PATH

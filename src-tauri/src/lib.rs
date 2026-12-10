@@ -269,6 +269,12 @@ pub fn run() {
             commands::collaboration::get_notification_preferences,
             commands::collaboration::update_notification_preferences,
             commands::collaboration::check_due_reminders,
+            commands::ai::get_ai_config,
+            commands::ai::save_ai_config,
+            commands::ai::delete_ai_api_key,
+            commands::ai::test_ai_connection,
+            commands::ai::generate_ai_action_plan,
+            commands::ai::execute_ai_action_plan,
         ])
         .run(tauri::generate_context!())
         .expect("Erreur critique lors du démarrage de NexusPM");

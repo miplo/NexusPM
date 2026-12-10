@@ -21,7 +21,7 @@ export type WorkspaceRoute =
   | { kind: "templates" }
   | { kind: "audit" }
   | { kind: "admin" }
-  | { kind: "app-settings" };
+  | { kind: "app-settings"; tab?: string };
 
 interface WorkspaceNavStore {
   route: WorkspaceRoute;
@@ -36,7 +36,7 @@ interface WorkspaceNavStore {
   openTemplates: () => void;
   openAudit: () => void;
   openAdmin: () => void;
-  openAppSettings: () => void;
+  openAppSettings: (tab?: string) => void;
   setCommandPaletteOpen: (open: boolean) => void;
 }
 
@@ -57,6 +57,6 @@ export const useWorkspaceNavStore = create<WorkspaceNavStore>((set) => ({
   openTemplates: () => set({ route: { kind: "templates" }, activeTaskId: null }),
   openAudit: () => set({ route: { kind: "audit" }, activeTaskId: null }),
   openAdmin: () => set({ route: { kind: "admin" }, activeTaskId: null }),
-  openAppSettings: () => set({ route: { kind: "app-settings" }, activeTaskId: null }),
+  openAppSettings: (tab) => set({ route: { kind: "app-settings", tab }, activeTaskId: null }),
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
 }));

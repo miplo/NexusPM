@@ -1,4 +1,5 @@
 pub mod admin;
+pub mod ai;
 pub mod audit_export;
 pub mod auth;
 pub mod collaboration;

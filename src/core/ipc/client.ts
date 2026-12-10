@@ -4,6 +4,13 @@ import type {
   AdminCreateUserRequest,
   AdminResetPasswordRequest,
   AdminUpdateUserRequest,
+  AiActionPlan,
+  AiConfigPublic,
+  AiConnectionTestResult,
+  AiExecutionReport,
+  AiPriority,
+  AiProposedAction,
+  AiProvider,
   AppInfo,
   Attachment,
   AttachmentPayload,
@@ -24,6 +31,7 @@ import type {
   CreateTaskRequest,
   CustomField,
   Folder,
+  GenerateAiPlanRequest,
   GlobalSearchHit,
   HealthStatus,
   ImportedTaskRow,
@@ -41,6 +49,7 @@ import type {
   ProjectMember,
   ProjectStatus,
   ProjectTimeEntry,
+  SaveAiConfigRequest,
   SavePgProfileRequest,
   SavedView,
   ScopeRole,
@@ -117,6 +126,8 @@ interface MockStore {
   messages: { msg: ChatMessage; attachmentBase64?: string }[];
   notifications: NotificationItem[];
   notifPrefs: NotificationPreferences | null;
+  aiConfig: AiConfigPublic;
+  aiSecretKey: string | null;
 }
 
 const mock: MockStore = {
@@ -147,6 +158,13 @@ const mock: MockStore = {
   messages: [],
   notifications: [],
   notifPrefs: null,
+  aiConfig: {
+    provider: "google_gemini",
+    model: "gemini-2.5-flash",
+    localBaseUrl: "http://localhost:11434/v1",
+    hasAiApiKey: false,
+  },
+  aiSecretKey: null,
 };
 
 export function resetBrowserMockSession(): void {
@@ -177,6 +195,13 @@ export function resetBrowserMockSession(): void {
   mock.messages = [];
   mock.notifications = [];
   mock.notifPrefs = null;
+  mock.aiConfig = {
+    provider: "google_gemini",
+    model: "gemini-2.5-flash",
+    localBaseUrl: "http://localhost:11434/v1",
+    hasAiApiKey: false,
+  };
+  mock.aiSecretKey = null;
 }
 
 function buildMockSession(): SessionStatus {
@@ -215,7 +240,7 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       return {
         name: "NexusPM",
-        version: "2.0.3",
+        version: "2.1.0",
         platform: "browser-preview",
         arch: "web",
         supportedModes: ["local_offline", "online_postgres"],
@@ -1861,5 +1886,360 @@ export const ipcClient = {
   async checkDueReminders(): Promise<NotificationItem[]> {
     if (!isTauriRuntime()) return [];
     return invoke<NotificationItem[]>("check_due_reminders");
+  },
+
+  // --- Assistant IA intégré (v2.1 — BYOK) ---
+
+  async getAiConfig(): Promise<AiConfigPublic> {
+    if (!isTauriRuntime()) {
+      return { ...mock.aiConfig, hasAiApiKey: Boolean(mock.aiSecretKey) };
+    }
+    return invoke<AiConfigPublic>("get_ai_config");
+  },
+
+  async saveAiConfig(request: SaveAiConfigRequest): Promise<AiConfigPublic> {
+    if (!isTauriRuntime()) {
+      if (request.apiKey && request.apiKey.trim()) {
+        mock.aiSecretKey = request.apiKey.trim();
+      }
+      mock.aiConfig = {
+        provider: request.provider,
+        model: request.model.trim() || "gemini-2.5-flash",
+        localBaseUrl: request.localBaseUrl?.trim() || "http://localhost:11434/v1",
+        hasAiApiKey: Boolean(mock.aiSecretKey),
+      };
+      return { ...mock.aiConfig };
+    }
+    return invoke<AiConfigPublic>("save_ai_config", { request });
+  },
+
+  async deleteAiApiKey(): Promise<AiConfigPublic> {
+    if (!isTauriRuntime()) {
+      mock.aiSecretKey = null;
+      mock.aiConfig = { ...mock.aiConfig, hasAiApiKey: false };
+      return { ...mock.aiConfig };
+    }
+    return invoke<AiConfigPublic>("delete_ai_api_key");
+  },
+
+  async testAiConnection(): Promise<AiConnectionTestResult> {
+    if (!isTauriRuntime()) {
+      const needsKey = mock.aiConfig.provider !== "local_open_ai_compatible";
+      if (needsKey && !mock.aiSecretKey) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message: "Aucune clé API enregistrée dans Windows Credential Manager.",
+        };
+      }
+      return {
+        ok: true,
+        provider: mock.aiConfig.provider as AiProvider,
+        model: mock.aiConfig.model,
+        latencyMs: 42,
+        message: `Connexion réussie (${mock.aiConfig.model}, 42 ms).`,
+      };
+    }
+    return invoke<AiConnectionTestResult>("test_ai_connection");
+  },
+
+  async generateAiActionPlan(request: GenerateAiPlanRequest): Promise<AiActionPlan> {
+    if (!isTauriRuntime()) {
+      const needsKey = mock.aiConfig.provider !== "local_open_ai_compatible";
+      if (needsKey && !mock.aiSecretKey) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message:
+            "Clé API IA manquante. Configurez-la dans Paramètres → Assistant IA.",
+        };
+      }
+      const today = new Date();
+      const isoPlus = (days: number) => {
+        const d = new Date(today.getTime() + days * 86_400_000);
+        return d.toISOString().slice(0, 10);
+      };
+      const defaultAssignee = mock.currentUser?.id ? [mock.currentUser.id] : [];
+
+      if (request.previousPlan && request.refinementInstruction?.trim()) {
+        const refined = request.refinementInstruction.trim();
+        const extraTask: AiProposedAction = {
+          type: "CreateTask",
+          tempId: `task_refined_${mockSeq++}`,
+          order: request.previousPlan.actions.length,
+          projectRef:
+            request.targetProjectId ??
+            request.previousPlan.actions.find((a) => a.type === "CreateProject")?.tempId ??
+            "proj_ai_1",
+          title: `Ajustement : ${refined.slice(0, 48)}`,
+          description: refined,
+          status: "À faire",
+          priority: "High",
+          assigneeIds: defaultAssignee,
+          startDate: isoPlus(10),
+          dueDate: isoPlus(14),
+          estimatedHours: 3,
+          dependencies: [],
+        };
+        return {
+          summary: `${request.previousPlan.summary} (+ affinement : ${refined})`,
+          actions: [...request.previousPlan.actions, extraTask],
+        };
+      }
+
+      const targetRef = request.targetProjectId ?? "proj_ai_1";
+      const cleanPrompt = request.prompt.trim();
+      const shortTitle = cleanPrompt.length > 42 ? `${cleanPrompt.slice(0, 42)}…` : cleanPrompt;
+      const actions: AiProposedAction[] = [];
+
+      if (!request.targetProjectId) {
+        actions.push({
+          type: "CreateProject",
+          tempId: "proj_ai_1",
+          order: 0,
+          name: `Projet IA — ${shortTitle || "Plan structuré"}`,
+          description: cleanPrompt,
+          color: "#6366F1",
+          startDate: isoPlus(0),
+          endDate: isoPlus(28),
+        });
+      }
+
+      actions.push(
+        {
+          type: "CreateMilestone",
+          tempId: "ms_ai_1",
+          order: actions.length,
+          projectRef: targetRef,
+          title: "Jalon 1 — Validation Cadrage",
+          dueDate: isoPlus(7),
+          description: "Revue des spécifications et validation architecture",
+        },
+        {
+          type: "CreateTask",
+          tempId: "task_ai_1",
+          order: actions.length + 1,
+          projectRef: targetRef,
+          title: "Cadrage & spécifications fonctionnelles",
+          description: "Recueillir les besoins clés et formaliser le périmètre.",
+          status: "À faire",
+          priority: "High",
+          assigneeIds: defaultAssignee,
+          startDate: isoPlus(0),
+          dueDate: isoPlus(5),
+          estimatedHours: 6,
+          dependencies: [],
+          milestoneRef: "ms_ai_1",
+        },
+        {
+          type: "CreateSubtask",
+          tempId: "sub_ai_1",
+          order: actions.length + 2,
+          parentTaskRef: "task_ai_1",
+          title: "Atelier parties prenantes",
+          assigneeId: defaultAssignee[0] ?? null,
+          estimatedHours: 2,
+          dueDate: isoPlus(3),
+        },
+        {
+          type: "CreateSubtask",
+          tempId: "sub_ai_2",
+          order: actions.length + 3,
+          parentTaskRef: "task_ai_1",
+          title: "Rédaction note de cadrage",
+          assigneeId: defaultAssignee[0] ?? null,
+          estimatedHours: 4,
+          dueDate: isoPlus(5),
+        },
+        {
+          type: "CreateTask",
+          tempId: "task_ai_2",
+          order: actions.length + 4,
+          projectRef: targetRef,
+          title: "Réalisation & tests d'intégration",
+          description: "Implémentation incrémentale et recette qualité.",
+          status: "À faire",
+          priority: "Medium",
+          assigneeIds: defaultAssignee,
+          startDate: isoPlus(8),
+          dueDate: isoPlus(18),
+          estimatedHours: 12,
+          dependencies: ["task_ai_1"],
+          milestoneRef: "ms_ai_1",
+        },
+      );
+
+      return {
+        summary: `Plan proposé pour « ${shortTitle} » (${actions.length} éléments).`,
+        actions,
+      };
+    }
+    return invoke<AiActionPlan>("generate_ai_action_plan", { request });
+  },
+
+  async executeAiActionPlan(spaceId: string, plan: AiActionPlan): Promise<AiExecutionReport> {
+    if (!isTauriRuntime()) {
+      const mapPriority = (p: AiPriority | undefined): TaskSummary["priority"] => {
+        if (p === "Critical") return "urgent";
+        if (p === "High") return "high";
+        if (p === "Low") return "low";
+        return "normal";
+      };
+
+      const sorted = [...plan.actions].sort((a, b) => a.order - b.order);
+      const projMap = new Map<string, string>();
+      const taskMap = new Map<string, string>();
+      const touched = new Set<string>();
+      const report: AiExecutionReport = {
+        projectsCreated: 0,
+        milestonesCreated: 0,
+        tasksCreated: 0,
+        subtasksCreated: 0,
+        tasksUpdated: 0,
+        dependenciesCreated: 0,
+        createdProjectIds: [],
+        touchedProjectIds: [],
+      };
+
+      for (const action of sorted) {
+        if (action.type === "CreateProject") {
+          const created = await ipcClient.createProject({
+            spaceId,
+            name: action.name,
+            description: action.description,
+            color: action.color,
+            startDate: action.startDate ?? null,
+            dueDate: action.endDate ?? null,
+          });
+          projMap.set(action.tempId, created.id);
+          report.projectsCreated += 1;
+          report.createdProjectIds.push(created.id);
+          touched.add(created.id);
+        }
+      }
+
+      const pendingDeps: [string, string][] = [];
+
+      for (const action of sorted) {
+        if (action.type === "CreateMilestone") {
+          const pid = projMap.get(action.projectRef) ?? action.projectRef;
+          const created = await ipcClient.createTask({
+            projectId: pid,
+            title: action.title,
+            description: action.description ?? "",
+            priority: "high",
+            startDate: action.dueDate ?? null,
+            dueDate: action.dueDate ?? null,
+            isMilestone: true,
+          });
+          created.position = action.order;
+          taskMap.set(action.tempId, created.id);
+          touched.add(pid);
+          report.milestonesCreated += 1;
+        } else if (action.type === "CreateTask") {
+          const pid = projMap.get(action.projectRef) ?? action.projectRef;
+          const statusMatch = mock.statuses.find(
+            (s) =>
+              s.projectId === pid &&
+              s.name.toLowerCase() === (action.status ?? "").trim().toLowerCase(),
+          );
+          const created = await ipcClient.createTask({
+            projectId: pid,
+            statusId: statusMatch?.id,
+            title: action.title,
+            description: action.description ?? "",
+            priority: mapPriority(action.priority),
+            assigneeId: action.assigneeIds[0] ?? null,
+            startDate: action.startDate ?? null,
+            dueDate: action.dueDate ?? null,
+            estimatedMinutes:
+              action.estimatedHours && action.estimatedHours > 0
+                ? Math.round(action.estimatedHours * 60)
+                : null,
+          });
+          created.position = action.order;
+          taskMap.set(action.tempId, created.id);
+          touched.add(pid);
+          report.tasksCreated += 1;
+          for (const dep of action.dependencies ?? []) {
+            pendingDeps.push([created.id, dep]);
+          }
+        }
+      }
+
+      for (const action of sorted) {
+        if (action.type === "CreateSubtask") {
+          const parentId = taskMap.get(action.parentTaskRef) ?? action.parentTaskRef;
+          const parent = mock.tasks.find((t) => t.id === parentId);
+          if (!parent) continue;
+          const created = await ipcClient.createTask({
+            projectId: parent.projectId,
+            parentTaskId: parent.id,
+            statusId: parent.statusId,
+            title: action.title,
+            assigneeId: action.assigneeId ?? parent.assigneeId ?? null,
+            dueDate: action.dueDate ?? parent.dueDate ?? null,
+            estimatedMinutes:
+              action.estimatedHours && action.estimatedHours > 0
+                ? Math.round(action.estimatedHours * 60)
+                : null,
+          });
+          created.position = action.order;
+          taskMap.set(action.tempId, created.id);
+          touched.add(parent.projectId);
+          report.subtasksCreated += 1;
+        } else if (action.type === "UpdateTask") {
+          const tid = taskMap.get(action.taskId) ?? action.taskId;
+          const existing = mock.tasks.find((t) => t.id === tid);
+          if (!existing) continue;
+          const statusMatch = action.changes.status
+            ? mock.statuses.find(
+                (s) =>
+                  s.projectId === existing.projectId &&
+                  s.name.toLowerCase() === action.changes.status!.trim().toLowerCase(),
+              )
+            : undefined;
+          await ipcClient.updateTask({
+            taskId: existing.id,
+            statusId: statusMatch?.id ?? existing.statusId,
+            title: action.changes.title ?? existing.title,
+            description: action.changes.description ?? existing.description,
+            priority: action.changes.priority
+              ? mapPriority(action.changes.priority)
+              : existing.priority,
+            assigneeId:
+              action.changes.assigneeId !== undefined
+                ? action.changes.assigneeId
+                : existing.assigneeId,
+            startDate:
+              action.changes.startDate !== undefined
+                ? action.changes.startDate
+                : existing.startDate,
+            dueDate:
+              action.changes.dueDate !== undefined ? action.changes.dueDate : existing.dueDate,
+            estimatedMinutes:
+              action.changes.estimatedHours !== undefined && action.changes.estimatedHours !== null
+                ? Math.round(action.changes.estimatedHours * 60)
+                : existing.estimatedMinutes,
+            position: existing.position,
+            isMilestone: existing.isMilestone,
+          });
+          touched.add(existing.projectId);
+          report.tasksUpdated += 1;
+        }
+      }
+
+      for (const [succId, predRef] of pendingDeps) {
+        const predId = taskMap.get(predRef) ?? predRef;
+        try {
+          await ipcClient.addTaskDependency(succId, predId);
+          report.dependenciesCreated += 1;
+        } catch {
+          // Ignore les doublons ou conflits 1↔1
+        }
+      }
+
+      report.touchedProjectIds = Array.from(touched);
+      return report;
+    }
+    return invoke<AiExecutionReport>("execute_ai_action_plan", { spaceId, plan });
   },
 };
