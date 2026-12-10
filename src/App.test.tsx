@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import i18n from "@core/i18n";
 import { ipcClient, resetBrowserMockSession } from "@core/ipc/client";
@@ -166,16 +166,16 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.1.1 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.1.2 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v2.1.1").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v2.1.2").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("10 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole("button", { name: /rechercher une mise à jour/i }));
     expect(
-      await screen.findByText(/votre version v2\.1\.1 de nexuspm est à jour/i),
+      await screen.findByText(/votre version v2\.1\.2 de nexuspm est à jour/i),
     ).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
@@ -475,5 +475,92 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
 
     // 4. Retour de l'exécution atomique
     expect(await screen.findByText(/plan ia appliqué avec succès/i)).toBeInTheDocument();
+  });
+
+  it("couvre la v2.1.2 : volet figé Excel scrollable en Liste, suppression par lots Tableur avec modale et poignées Gantt", async () => {
+    await bootstrapAdminSession();
+
+    const sp = await ipcClient.createSpace({ name: "Espace V212", color: "#6366F1" });
+    const pr = await ipcClient.createProject({ spaceId: sp.id, name: "Projet V212" });
+    const tA = await ipcClient.createTask({
+      projectId: pr.id,
+      title: "Ligne Alpha",
+      startDate: "2026-12-10",
+      dueDate: "2026-12-12",
+    });
+    const tB = await ipcClient.createTask({
+      projectId: pr.id,
+      title: "Ligne Beta",
+      startDate: "2026-12-13",
+      dueDate: "2026-12-15",
+    });
+    const tC = await ipcClient.createTask({
+      projectId: pr.id,
+      title: "Ligne Gamma",
+      startDate: "2026-12-16",
+      dueDate: "2026-12-18",
+    });
+    await queryClient.invalidateQueries({ queryKey: ["workspace", "tree"] });
+
+    fireEvent.click(await screen.findByText("Projet V212"));
+    expect(await screen.findByRole("heading", { name: "Projet V212" })).toBeInTheDocument();
+
+    // 1. Vue Liste : volet figé sticky (modèle Excel) sans overflow-hidden bloquant le scroll
+    fireEvent.click(screen.getByRole("button", { name: /^liste$/i }));
+    expect(await screen.findByText("Ligne Alpha")).toBeInTheDocument();
+    const frozenTop = document.querySelector('[data-list-frozen-top="true"]');
+    const frozenQuickAdd = document.querySelector('[data-list-frozen-quick-add="true"]');
+    const scrollBody = document.querySelector('[data-list-scroll-body="true"]');
+    expect(frozenTop).toBeInTheDocument();
+    expect(frozenTop?.className).toContain("sticky");
+    expect(frozenTop?.className).toContain("top-0");
+    expect(frozenTop?.contains(frozenQuickAdd)).toBe(true);
+    expect(scrollBody).toBeInTheDocument();
+    expect(scrollBody?.className).not.toContain("overflow-hidden");
+
+    // 2. Vue Gantt : poignées de réorganisation par glisser-déposer présentes sur chaque ligne
+    fireEvent.click(screen.getByRole("button", { name: /^gantt$/i }));
+    expect((await screen.findAllByText("Ligne Alpha")).length).toBeGreaterThanOrEqual(1);
+    expect(document.querySelector(`[data-gantt-row-id="${tA.id}"]`)).toBeInTheDocument();
+    expect(document.querySelector(`[data-gantt-drag-handle="${tA.id}"]`)).toBeInTheDocument();
+    expect(document.querySelector(`[data-gantt-drag-handle="${tB.id}"]`)).toBeInTheDocument();
+    expect(document.querySelector(`[data-gantt-drag-handle="${tC.id}"]`)).toBeInTheDocument();
+
+    // 3. Vue Tableur : sélection de 2 lignes -> bouton Supprimer -> modale de contrôle -> annulation puis confirmation
+    fireEvent.click(screen.getByRole("button", { name: /^tableur$/i }));
+    expect(await screen.findByText("Ligne Alpha")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ligne Alpha" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ligne Beta" }));
+
+    const bulkBar = document.querySelector<HTMLElement>('[data-table-bulk-bar="true"]');
+    expect(bulkBar).toBeInTheDocument();
+    fireEvent.click(within(bulkBar!).getByRole("button", { name: /^supprimer$/i }));
+
+    // Modale de contrôle de suppression irréversible
+    const alertDialog = await screen.findByRole("alertdialog");
+    expect(alertDialog).toBeInTheDocument();
+    expect(screen.getByText(/2 tâches sélectionnées/i)).toBeInTheDocument();
+
+    // Annuler ne supprime rien
+    fireEvent.click(within(alertDialog).getByRole("button", { name: /annuler/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Ligne Alpha")).toBeInTheDocument();
+    expect(screen.getByText("Ligne Beta")).toBeInTheDocument();
+
+    // Confirmer supprime les 2 lignes sélectionnées et conserve Ligne Gamma
+    fireEvent.click(within(bulkBar!).getByRole("button", { name: /^supprimer$/i }));
+    const confirmDialog = await screen.findByRole("alertdialog");
+    fireEvent.click(
+      within(confirmDialog).getByRole("button", { name: /supprimer définitivement/i }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText("Ligne Alpha")).not.toBeInTheDocument();
+      expect(screen.queryByText("Ligne Beta")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("Ligne Gamma")).toBeInTheDocument();
   });
 });

@@ -12,6 +12,7 @@ import {
   Maximize2,
   Pin,
   Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import { Fragment, useMemo, useState, type FormEvent } from "react";
@@ -28,7 +29,7 @@ import {
   type UserProfile,
 } from "@core/ipc/client";
 import { exportProjectToExcel } from "@modules/audit-export";
-import { Badge, Button, Input } from "@shared/index";
+import { Badge, Button, Input, requestDeleteConfirmation } from "@shared/index";
 import { formatDuration, PRIORITY_COLORS } from "./filterUtils";
 
 type OptionalColumnKey = "startDate" | "tracked" | "estimated" | "tags" | "milestone";
@@ -62,6 +63,7 @@ interface TableViewProps {
       dueDate: string | null;
     }>,
   ) => void;
+  onBulkDelete?: (taskIds: string[]) => void | Promise<void>;
 }
 
 export function TableView({
@@ -75,6 +77,7 @@ export function TableView({
   onSelectTask,
   onQuickCreate,
   onInlineUpdate,
+  onBulkDelete,
 }: TableViewProps) {
   const { t } = useTranslation();
   const [pinnedNameCol, setPinnedNameCol] = useState(true);
@@ -212,6 +215,29 @@ export function TableView({
       }
     }
     setSelectedIds([]);
+  };
+
+  const handleBulkDelete = () => {
+    if (!onBulkDelete || selectedIds.length === 0) return;
+    const idsToDelete = [...selectedIds];
+    const pool = allTasks ?? tasks;
+    const singleTask =
+      idsToDelete.length === 1 ? pool.find((tk) => tk.id === idsToDelete[0]) : null;
+
+    requestDeleteConfirmation({
+      itemLabel: singleTask
+        ? singleTask.title
+        : t("tableView.bulkDeleteLabel", { count: idsToDelete.length }),
+      entityType:
+        idsToDelete.length === 1
+          ? t("confirmDelete.types.task")
+          : t("confirmDelete.types.tasksBulk"),
+      details: t("confirmDelete.details.task"),
+      onConfirm: async () => {
+        await onBulkDelete(idsToDelete);
+        setSelectedIds((prev) => prev.filter((id) => !idsToDelete.includes(id)));
+      },
+    });
   };
 
   const handleQuickAdd = (e: FormEvent) => {
@@ -536,7 +562,10 @@ export function TableView({
     <div className="flex flex-col gap-3">
       {/* Barre d'actions groupées quand des lignes sont sélectionnées */}
       {selectedIds.length > 0 && canWrite ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-500/40 bg-brand-50/60 px-4 py-2 text-xs dark:bg-brand-50/20">
+        <div
+          data-table-bulk-bar="true"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-500/40 bg-brand-50/60 px-4 py-2 text-xs dark:bg-brand-50/20"
+        >
           <div className="flex items-center gap-2 font-semibold text-text-primary">
             <Badge variant="brand">{selectedIds.length}</Badge>
             <span>{t("tableView.selectedCount", { count: selectedIds.length })}</span>
@@ -573,6 +602,16 @@ export function TableView({
               <option value="normal">{t("tasks.priorities.normal")}</option>
               <option value="low">{t("tasks.priorities.low")}</option>
             </select>
+            {onBulkDelete ? (
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={handleBulkDelete}
+                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                {t("tableView.bulkDelete")}
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant="ghost"

@@ -289,6 +289,73 @@ export function ProjectWorkspaceView({
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
 
+  const bulkDeleteTasksMut = useMutation({
+    mutationFn: async (taskIds: string[]) => {
+      const selectedSet = new Set(taskIds);
+      const pool = allTasksQuery.data ?? tasksQuery.data ?? [];
+      // Si un parent et ses sous-tâches sont sélectionnés ensemble, supprimer le parent suffit (cascade SQL)
+      const rootSelectedIds = taskIds.filter((id) => {
+        const tk = pool.find((x) => x.id === id);
+        return !tk?.parentTaskId || !selectedSet.has(tk.parentTaskId);
+      });
+      for (const id of rootSelectedIds) {
+        await ipcClient.deleteTask(id);
+      }
+    },
+    onSuccess: (_data, taskIds) => {
+      setErrorMsg(null);
+      if (activeTaskId && taskIds.includes(activeTaskId)) {
+        openTask(null);
+      }
+      invalidateProject();
+    },
+    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+  });
+
+  const reorderTasksMut = useMutation({
+    mutationFn: async (orderedTasks: TaskSummary[]) => {
+      for (let i = 0; i < orderedTasks.length; i += 1) {
+        const tk = orderedTasks[i]!;
+        if (tk.position !== i) {
+          await ipcClient.updateTask({
+            taskId: tk.id,
+            statusId: tk.statusId,
+            title: tk.title,
+            description: tk.description,
+            priority: tk.priority,
+            assigneeId: tk.assigneeId,
+            startDate: tk.startDate,
+            dueDate: tk.dueDate,
+            estimatedMinutes: tk.estimatedMinutes,
+            position: i,
+            isMilestone: tk.isMilestone,
+          });
+        }
+      }
+    },
+    onMutate: async (orderedTasks) => {
+      await qc.cancelQueries({ queryKey: ["project", projectId, "tasks"] });
+      await qc.cancelQueries({ queryKey: ["project", projectId, "allTasks"] });
+      const posMap = new Map(orderedTasks.map((tk, idx) => [tk.id, idx]));
+      const patchList = (old: TaskSummary[] | undefined) =>
+        old
+          ? old
+              .map((tk) => (posMap.has(tk.id) ? { ...tk, position: posMap.get(tk.id)! } : tk))
+              .sort((a, b) => a.position - b.position)
+          : old;
+      qc.setQueryData<TaskSummary[]>(["project", projectId, "tasks"], patchList);
+      qc.setQueryData<TaskSummary[]>(["project", projectId, "allTasks"], patchList);
+    },
+    onSuccess: () => {
+      setErrorMsg(null);
+      invalidateProject();
+    },
+    onError: (err) => {
+      setErrorMsg(extractErrorMessage(err));
+      invalidateProject();
+    },
+  });
+
   const createSavedViewMut = useMutation({
     mutationFn: () =>
       ipcClient.createSavedView({
@@ -572,18 +639,8 @@ export function ProjectWorkspaceView({
 
   const isListFrozenLayout = activeTab === "list";
 
-  return (
-    <div
-      className={
-        isListFrozenLayout
-          ? "mx-auto flex h-full w-full max-w-7xl flex-col gap-4 overflow-hidden px-6 pt-6"
-          : "mx-auto flex w-full max-w-7xl flex-col gap-5 p-6"
-      }
-    >
-      <div
-        data-list-frozen-top={isListFrozenLayout ? "true" : undefined}
-        className={isListFrozenLayout ? "flex shrink-0 flex-col gap-4" : "contents"}
-      >
+  const projectTopChrome = (
+    <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <span
@@ -934,7 +991,18 @@ export function ProjectWorkspaceView({
           ) : null}
         </div>
       ) : null}
-      </div>
+    </>
+  );
+
+  return (
+    <div
+      className={
+        isListFrozenLayout
+          ? "mx-auto flex w-full max-w-7xl flex-col px-6 pb-6"
+          : "mx-auto flex w-full max-w-7xl flex-col gap-5 p-6"
+      }
+    >
+      {!isListFrozenLayout ? projectTopChrome : null}
 
       {activeTab === "dashboard" ? (
         <DashboardView
@@ -960,6 +1028,7 @@ export function ProjectWorkspaceView({
           onSelectTask={(id) => openTask(id)}
           onQuickCreate={(title, statusId) => createTaskMut.mutate({ title, statusId })}
           onInlineUpdate={(task, patch) => updateTaskMut.mutate({ task, patch })}
+          frozenTopContent={projectTopChrome}
         />
       ) : null}
 
@@ -975,6 +1044,7 @@ export function ProjectWorkspaceView({
           onSelectTask={(id) => openTask(id)}
           onQuickCreate={(title, statusId) => createTaskMut.mutate({ title, statusId })}
           onInlineUpdate={(task, patch) => updateTaskMut.mutate({ task, patch })}
+          onBulkDelete={(taskIds) => bulkDeleteTasksMut.mutateAsync(taskIds)}
         />
       ) : null}
 
@@ -1009,6 +1079,7 @@ export function ProjectWorkspaceView({
             addDependencyMut.mutate({ taskId, dependsOnTaskId })
           }
           onDeleteDependency={(depId) => deleteDependencyMut.mutate(depId)}
+          onReorderTasks={(orderedTasks) => reorderTasksMut.mutate(orderedTasks)}
         />
       ) : null}
 

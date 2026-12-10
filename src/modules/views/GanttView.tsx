@@ -1,4 +1,18 @@
 import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  closestCenter,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { arrayMove } from "@dnd-kit/sortable";
+import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
@@ -8,6 +22,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Flag,
+  GripVertical,
   Link2,
   Plus,
   Trash2,
@@ -47,6 +62,7 @@ interface GanttViewProps {
   onUpdateDates: (task: TaskSummary, startDate: string, dueDate: string) => void;
   onAddDependency: (taskId: string, dependsOnTaskId: string) => void;
   onDeleteDependency: (dependencyId: string) => void;
+  onReorderTasks?: (orderedTasks: TaskSummary[]) => void;
 }
 
 function parseIsoDay(iso: string): Date {
@@ -113,6 +129,116 @@ function createsDependencyCycle(
   return false;
 }
 
+function GanttDraggableRow({
+  task,
+  depth,
+  hasChildren,
+  isCollapsed,
+  canReorder,
+  isActiveDrag,
+  dropEdge,
+  onToggleCollapse,
+  onSelectTask,
+}: {
+  task: TaskSummary;
+  depth: number;
+  hasChildren: boolean;
+  isCollapsed: boolean;
+  canReorder: boolean;
+  isActiveDrag: boolean;
+  dropEdge: "top" | "bottom" | null;
+  onToggleCollapse: (parentId: string) => void;
+  onSelectTask: (taskId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setDragRef,
+  } = useDraggable({
+    id: task.id,
+    disabled: !canReorder,
+    data: { task },
+  });
+  const { setNodeRef: setDropRef } = useDroppable({
+    id: task.id,
+    disabled: !canReorder,
+    data: { task },
+  });
+
+  const setCombinedRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      setDragRef(node);
+      setDropRef(node);
+    },
+    [setDragRef, setDropRef],
+  );
+
+  return (
+    <div
+      ref={setCombinedRef}
+      data-gantt-row-id={task.id}
+      style={{ height: ROW_HEIGHT }}
+      {...(canReorder ? listeners : {})}
+      className={`group flex items-center gap-1 border-b border-border-default text-xs transition-colors ${
+        depth > 0 ? "bg-bg-primary/45 pl-7 pr-3" : "px-2"
+      } ${canReorder ? "cursor-grab active:cursor-grabbing" : ""} ${
+        isActiveDrag ? "bg-brand-50/40 opacity-45 dark:bg-brand-50/20" : ""
+      } ${dropEdge === "top" ? "border-t-2 border-t-brand-500 bg-brand-50/30 dark:bg-brand-50/15" : ""} ${
+        dropEdge === "bottom" ? "border-b-2 border-b-brand-500 bg-brand-50/30 dark:bg-brand-50/15" : ""
+      }`}
+    >
+      {canReorder ? (
+        <button
+          type="button"
+          data-gantt-drag-handle={task.id}
+          {...attributes}
+          {...listeners}
+          aria-label={`${t("gantt.reorderRowHint")} — ${task.title}`}
+          title={t("gantt.reorderRowHint")}
+          className="inline-flex h-5 w-4 shrink-0 items-center justify-center rounded text-text-muted/65 transition-colors hover:text-text-primary group-hover:text-text-primary cursor-grab active:cursor-grabbing"
+        >
+          <GripVertical className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
+
+      {depth === 0 ? (
+        hasChildren ? (
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => onToggleCollapse(task.id)}
+            aria-label={isCollapsed ? t("tasks.expandSubtasks") : t("tasks.collapseSubtasks")}
+            title={isCollapsed ? t("tasks.expandSubtasks") : t("tasks.collapseSubtasks")}
+            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+          >
+            {isCollapsed ? (
+              <ChevronRight className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </button>
+        ) : (
+          <span className="inline-block w-5 shrink-0" />
+        )
+      ) : (
+        <span className="text-text-muted">↳</span>
+      )}
+
+      <button
+        type="button"
+        onClick={() => onSelectTask(task.id)}
+        className={`flex min-w-0 flex-1 items-center gap-1.5 truncate hover:text-brand-600 cursor-pointer ${
+          depth > 0 ? "font-normal text-text-secondary" : "font-medium text-text-primary"
+        }`}
+      >
+        {task.isMilestone ? <Flag className="h-3.5 w-3.5 shrink-0 text-amber-500" /> : null}
+        <span className="truncate">{task.title}</span>
+      </button>
+    </div>
+  );
+}
+
 export function GanttView({
   tasks,
   allTasks,
@@ -123,6 +249,7 @@ export function GanttView({
   onUpdateDates,
   onAddDependency,
   onDeleteDependency,
+  onReorderTasks,
 }: GanttViewProps) {
   const { t, i18n } = useTranslation();
   const [zoom, setZoom] = useState<GanttZoom>("week");
@@ -135,6 +262,15 @@ export function GanttView({
   // Sous-tâches affichées par défaut ; `collapsedIds` mémorise celles repliées manuellement
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [titleSort, setTitleSort] = useState<"none" | "asc" | "desc">("none");
+  const [rowDragActiveId, setRowDragActiveId] = useState<string | null>(null);
+  const [rowDragOverId, setRowDragOverId] = useState<string | null>(null);
+
+  const canReorder = canWrite && Boolean(onReorderTasks);
+  const rowSensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+  );
 
   const incomingDepByTask = useMemo(() => {
     const map = new Map<string, TaskDependency>();
@@ -216,6 +352,17 @@ export function GanttView({
     }
   };
 
+  const sortTasksForDisplay = useCallback(
+    (list: TaskSummary[]) => {
+      if (titleSort === "none") return list;
+      const mul = titleSort === "asc" ? 1 : -1;
+      return [...list].sort(
+        (a, b) => a.title.localeCompare(b.title, locale, { numeric: true, sensitivity: "base" }) * mul,
+      );
+    },
+    [titleSort, locale],
+  );
+
   // Liste hiérarchique des lignes visibles (tâches parentes + sous-tâches dépliées par défaut)
   const scheduledRows = useMemo(() => {
     const rows: {
@@ -241,16 +388,8 @@ export function GanttView({
       rows.push({ task, depth, hasChildren, start, end });
     };
 
-    const sortTasks = (list: TaskSummary[]) => {
-      if (titleSort === "none") return list;
-      const mul = titleSort === "asc" ? 1 : -1;
-      return [...list].sort(
-        (a, b) => a.title.localeCompare(b.title, locale, { numeric: true, sensitivity: "base" }) * mul,
-      );
-    };
-
-    for (const parent of sortTasks(tasks)) {
-      const children = sortTasks(subtasksByParent.get(parent.id) ?? []);
+    for (const parent of sortTasksForDisplay(tasks)) {
+      const children = sortTasksForDisplay(subtasksByParent.get(parent.id) ?? []);
       const hasChildren = children.length > 0;
       pushTask(parent, 0, hasChildren);
       if (hasChildren && !collapsedIds[parent.id]) {
@@ -261,7 +400,92 @@ export function GanttView({
     }
 
     return rows;
-  }, [tasks, subtasksByParent, collapsedIds, today, titleSort, locale]);
+  }, [tasks, subtasksByParent, collapsedIds, today, sortTasksForDisplay]);
+
+  const activeDraggedRow = useMemo(
+    () => (rowDragActiveId ? scheduledRows.find((r) => r.task.id === rowDragActiveId) ?? null : null),
+    [rowDragActiveId, scheduledRows],
+  );
+
+  const getRowDropEdge = useCallback(
+    (rowTask: TaskSummary): "top" | "bottom" | null => {
+      if (!rowDragActiveId || !rowDragOverId || rowDragOverId !== rowTask.id) return null;
+      if (rowDragActiveId === rowTask.id) return null;
+      const activeIdx = scheduledRows.findIndex((r) => r.task.id === rowDragActiveId);
+      const overIdx = scheduledRows.findIndex((r) => r.task.id === rowTask.id);
+      if (activeIdx < 0 || overIdx < 0) return null;
+      const activeTask = scheduledRows[activeIdx]?.task;
+      if (!activeTask) return null;
+
+      if (!activeTask.parentTaskId) {
+        const targetParentId = rowTask.parentTaskId ?? rowTask.id;
+        if (targetParentId === activeTask.id) return null;
+        return activeIdx < overIdx ? "bottom" : "top";
+      }
+      // Sous-tâche : réorganisation entre sous-tâches sœurs d'un même parent
+      if (rowTask.parentTaskId !== activeTask.parentTaskId) return null;
+      return activeIdx < overIdx ? "bottom" : "top";
+    },
+    [rowDragActiveId, rowDragOverId, scheduledRows],
+  );
+
+  const handleRowDragStart = (event: DragStartEvent) => {
+    setRowDragActiveId(String(event.active.id));
+    setRowDragOverId(null);
+  };
+
+  const handleRowDragOver = (event: DragOverEvent) => {
+    setRowDragOverId(event.over ? String(event.over.id) : null);
+  };
+
+  const handleRowDragCancel = () => {
+    setRowDragActiveId(null);
+    setRowDragOverId(null);
+  };
+
+  const handleRowDragEnd = (event: DragEndEvent) => {
+    setRowDragActiveId(null);
+    setRowDragOverId(null);
+    if (!onReorderTasks || !event.over) return;
+
+    const activeId = String(event.active.id);
+    const overId = String(event.over.id);
+    if (activeId === overId) return;
+
+    const activeTask = scheduledRows.find((r) => r.task.id === activeId)?.task;
+    const overTask = scheduledRows.find((r) => r.task.id === overId)?.task;
+    if (!activeTask || !overTask) return;
+
+    if (!activeTask.parentTaskId) {
+      const targetParentId = overTask.parentTaskId ?? overTask.id;
+      if (targetParentId === activeTask.id) return;
+      const displayedParents = sortTasksForDisplay(tasks);
+      const oldIdx = displayedParents.findIndex((x) => x.id === activeTask.id);
+      const newIdx = displayedParents.findIndex((x) => x.id === targetParentId);
+      if (oldIdx < 0 || newIdx < 0 || oldIdx === newIdx) return;
+
+      const reorderedVisible = arrayMove(displayedParents, oldIdx, newIdx);
+      const visibleSet = new Set(reorderedVisible.map((x) => x.id));
+      const hiddenParents = (allTasks ?? [])
+        .filter((x) => !x.parentTaskId && !visibleSet.has(x.id))
+        .sort((a, b) => a.position - b.position);
+
+      if (titleSort !== "none") setTitleSort("none");
+      onReorderTasks([...reorderedVisible, ...hiddenParents]);
+      return;
+    }
+
+    if (overTask.parentTaskId === activeTask.parentTaskId) {
+      const siblings = sortTasksForDisplay(subtasksByParent.get(activeTask.parentTaskId) ?? []);
+      const oldIdx = siblings.findIndex((x) => x.id === activeTask.id);
+      const newIdx = siblings.findIndex((x) => x.id === overTask.id);
+      if (oldIdx < 0 || newIdx < 0 || oldIdx === newIdx) return;
+
+      const reorderedSiblings = arrayMove(siblings, oldIdx, newIdx);
+      if (titleSort !== "none") setTitleSort("none");
+      onReorderTasks(reorderedSiblings);
+    }
+  };
 
   const allVisibleForDeps = useMemo(() => {
     const pool = allTasks && allTasks.length > 0 ? allTasks : tasks;
@@ -571,8 +795,16 @@ export function GanttView({
           {t("gantt.noDatedTasks")}
         </div>
       ) : (
+        <DndContext
+          sensors={rowSensors}
+          collisionDetection={closestCenter}
+          onDragStart={handleRowDragStart}
+          onDragOver={handleRowDragOver}
+          onDragEnd={handleRowDragEnd}
+          onDragCancel={handleRowDragCancel}
+        >
         <div className="flex overflow-hidden rounded-xl border border-border-default bg-bg-elevated">
-          {/* Colonne titres avec chevrons déplier/replier sous-tâches */}
+          {/* Colonne titres avec réorganisation glisser-déposer et chevrons sous-tâches */}
           <div className="w-72 shrink-0 border-r border-border-default">
             <div className="flex h-10 items-center gap-1.5 border-b border-border-default bg-bg-secondary/60 px-2.5 text-xs font-semibold uppercase text-text-muted">
               {parentIdsWithSubtasks.length > 0 ? (
@@ -612,59 +844,20 @@ export function GanttView({
                 )}
               </button>
             </div>
-            {scheduledRows.map(({ task, depth, hasChildren }) => {
-              const isCollapsed = Boolean(collapsedIds[task.id]);
-              return (
-                <div
-                  key={task.id}
-                  style={{ height: ROW_HEIGHT }}
-                  className={`flex items-center gap-1.5 border-b border-border-default text-xs ${
-                    depth > 0 ? "bg-bg-primary/45 pl-8 pr-3" : "px-2.5"
-                  }`}
-                >
-                  {depth === 0 ? (
-                    hasChildren ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleCollapse(task.id)}
-                        aria-label={
-                          isCollapsed ? t("tasks.expandSubtasks") : t("tasks.collapseSubtasks")
-                        }
-                        title={
-                          isCollapsed ? t("tasks.expandSubtasks") : t("tasks.collapseSubtasks")
-                        }
-                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
-                      >
-                        {isCollapsed ? (
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    ) : (
-                      <span className="inline-block w-5 shrink-0" />
-                    )
-                  ) : (
-                    <span className="text-text-muted">↳</span>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => onSelectTask(task.id)}
-                    className={`flex min-w-0 flex-1 items-center gap-1.5 truncate hover:text-brand-600 cursor-pointer ${
-                      depth > 0
-                        ? "font-normal text-text-secondary"
-                        : "font-medium text-text-primary"
-                    }`}
-                  >
-                    {task.isMilestone ? (
-                      <Flag className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                    ) : null}
-                    <span className="truncate">{task.title}</span>
-                  </button>
-                </div>
-              );
-            })}
+            {scheduledRows.map(({ task, depth, hasChildren }) => (
+              <GanttDraggableRow
+                key={task.id}
+                task={task}
+                depth={depth}
+                hasChildren={hasChildren}
+                isCollapsed={Boolean(collapsedIds[task.id])}
+                canReorder={canReorder}
+                isActiveDrag={rowDragActiveId === task.id}
+                dropEdge={getRowDropEdge(task)}
+                onToggleCollapse={toggleCollapse}
+                onSelectTask={onSelectTask}
+              />
+            ))}
           </div>
 
           {/* Timeline scrollable */}
@@ -890,12 +1083,23 @@ export function GanttView({
                     );
                   };
 
+                  const rowDropEdge = getRowDropEdge(task);
+                  const isActiveRowDrag = rowDragActiveId === task.id;
+
                   return (
                     <div
                       key={task.id}
                       style={{ height: ROW_HEIGHT }}
-                      className={`relative border-b border-border-default ${
+                      className={`relative border-b border-border-default transition-colors ${
                         depth > 0 ? "bg-bg-primary/45" : ""
+                      } ${isActiveRowDrag ? "bg-brand-50/30 opacity-45 dark:bg-brand-50/15" : ""} ${
+                        rowDropEdge === "top"
+                          ? "border-t-2 border-t-brand-500 bg-brand-50/25 dark:bg-brand-50/10"
+                          : ""
+                      } ${
+                        rowDropEdge === "bottom"
+                          ? "border-b-2 border-b-brand-500 bg-brand-50/25 dark:bg-brand-50/10"
+                          : ""
                       }`}
                     >
                       {task.isMilestone ? (
@@ -994,6 +1198,18 @@ export function GanttView({
             </div>
           </div>
         </div>
+        <DragOverlay>
+          {activeDraggedRow ? (
+            <div className="flex items-center gap-2 rounded-lg border border-brand-500 bg-bg-elevated px-3 py-2 text-xs font-medium text-text-primary shadow-lg">
+              <GripVertical className="h-3.5 w-3.5 text-brand-500" />
+              {activeDraggedRow.task.isMilestone ? (
+                <Flag className="h-3.5 w-3.5 text-amber-500" />
+              ) : null}
+              <span className="max-w-56 truncate">{activeDraggedRow.task.title}</span>
+            </div>
+          ) : null}
+        </DragOverlay>
+        </DndContext>
       )}
 
       {/* Gestion des dépendances */}
