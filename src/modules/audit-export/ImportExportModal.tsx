@@ -31,6 +31,7 @@ import {
   exportTasksToCsv,
   parseCsvOrExcelTasks,
 } from "./importExportUtils";
+import { captureChartsFromScope } from "./pdfChartCapture";
 
 interface ImportExportModalProps {
   open: boolean;
@@ -42,6 +43,7 @@ interface ImportExportModalProps {
   users: UserProfile[];
   canWrite: boolean;
   canManage: boolean;
+  includeDashboardCharts?: boolean;
 }
 
 export function ImportExportModal({
@@ -54,6 +56,7 @@ export function ImportExportModal({
   users,
   canWrite,
   canManage,
+  includeDashboardCharts = false,
 }: ImportExportModalProps) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -204,7 +207,15 @@ export function ImportExportModal({
               variant="secondary"
               disabled={exportingKind !== null}
               onClick={() =>
-                void runExport("pdf", () => exportProjectToPdf(project, tasks, statuses, users))
+                void runExport("pdf", async () => {
+                  const charts = includeDashboardCharts
+                    ? await captureChartsFromScope("project-dashboard")
+                    : [];
+                  return exportProjectToPdf(project, tasks, statuses, users, {
+                    charts,
+                    includeKpiBar: includeDashboardCharts,
+                  });
+                })
               }
               leftIcon={<FileText className="h-4 w-4 text-rose-600" />}
             >

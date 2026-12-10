@@ -926,6 +926,7 @@ export function ProjectWorkspaceView({
       {activeTab === "dashboard" ? (
         <DashboardView
           projectId={projectId}
+          project={project}
           tasks={tasksQuery.data ?? []}
           allTasks={allTasks}
           statuses={statuses}
@@ -1591,6 +1592,7 @@ export function ProjectWorkspaceView({
         users={users}
         canWrite={canWrite}
         canManage={canManage}
+        includeDashboardCharts={activeTab === "dashboard"}
       />
 
       <Modal

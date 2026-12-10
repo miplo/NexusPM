@@ -215,7 +215,7 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       return {
         name: "NexusPM",
-        version: "1.1.1",
+        version: "2.0.2",
         platform: "browser-preview",
         arch: "web",
         supportedModes: ["local_offline", "online_postgres"],
@@ -1035,7 +1035,7 @@ export const ipcClient = {
         title: request.title.trim(),
         description: request.description ?? "",
         priority: request.priority ?? "normal",
-        assigneeId: request.assigneeId ?? null,
+        assigneeId: request.assigneeId ?? parent?.assigneeId ?? null,
         startDate: request.startDate ?? parent?.startDate ?? null,
         dueDate: request.dueDate ?? parent?.dueDate ?? null,
         estimatedMinutes: request.estimatedMinutes ?? null,

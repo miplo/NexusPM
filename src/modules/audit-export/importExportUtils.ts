@@ -12,6 +12,10 @@ import {
   type UserProfile,
 } from "@core/ipc/client";
 import { formatDuration } from "@modules/views/filterUtils";
+import {
+  renderChartsSectionToPdf,
+  type CapturedPdfChart,
+} from "./pdfChartCapture";
 
 function safeFileSlug(name: string): string {
   return (
@@ -147,21 +151,69 @@ export async function exportProjectToExcel(
   );
 }
 
+export interface ProjectPdfExportOptions {
+  charts?: CapturedPdfChart[];
+  includeKpiBar?: boolean;
+}
+
+function drawPdfKpiStrip(
+  doc: jsPDF,
+  items: { label: string; value: string; accentRgb: [number, number, number] }[],
+  startY: number,
+): number {
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const marginX = 14;
+  const gap = 5;
+  const boxW = (pageWidth - marginX * 2 - gap * (items.length - 1)) / items.length;
+  const boxH = 16;
+
+  items.forEach((item, idx) => {
+    const x = marginX + idx * (boxW + gap);
+    doc.setDrawColor(226, 232, 240);
+    doc.setFillColor(248, 250, 252);
+    doc.roundedRect(x, startY, boxW, boxH, 2, 2, "FD");
+
+    doc.setFillColor(...item.accentRgb);
+    doc.roundedRect(x, startY, 2.2, boxH, 1, 1, "F");
+
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(item.label, x + 5, startY + 5.5);
+
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(item.value, x + 5, startY + 12.5);
+  });
+
+  return startY + boxH + 6;
+}
+
 export async function exportProjectToPdf(
   project: Project,
   tasks: TaskSummary[],
   statuses: ProjectStatus[],
   users: UserProfile[],
+  options?: ProjectPdfExportOptions,
 ): Promise<string> {
   const doc = new jsPDF({ orientation: "landscape" });
   const doneIds = new Set(statuses.filter((s) => s.category === "done").map((s) => s.id));
+  const todayIso = new Date().toISOString().slice(0, 10);
   const doneCount = tasks.filter((t) => doneIds.has(t.statusId)).length;
   const pct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
+  const overdueCount = tasks.filter(
+    (t) => t.dueDate && t.dueDate < todayIso && !doneIds.has(t.statusId),
+  ).length;
+  const milestonesCount = tasks.filter((t) => t.isMilestone).length;
+  const trackedHours =
+    Math.round((tasks.reduce((sum, x) => sum + x.trackedSeconds, 0) / 3600) * 10) / 10;
+  const estimatedHours =
+    Math.round((tasks.reduce((sum, x) => sum + (x.estimatedMinutes ?? 0), 0) / 60) * 10) / 10;
 
   doc.setFontSize(16);
+  doc.setTextColor(15, 23, 42);
   doc.text(`NexusPM — Rapport Projet : ${project.name}`, 14, 16);
-  doc.setFontSize(10);
-  doc.setTextColor(100);
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
   const datesLine = [
     project.startDate ? `Debut : ${project.startDate}` : null,
     project.dueDate ? `Echeance : ${project.dueDate}` : null,
@@ -172,12 +224,42 @@ export async function exportProjectToPdf(
   doc.text(
     `Genere le ${new Date().toLocaleDateString("fr-FR")} | Taches : ${tasks.length} | Avancement : ${pct}%${datesLine ? ` | ${datesLine}` : ""}`,
     14,
-    23,
+    22.5,
   );
+
+  let cursorY = 28;
+  const charts = options?.charts ?? [];
+
+  if (options?.includeKpiBar || charts.length > 0) {
+    cursorY = drawPdfKpiStrip(
+      doc,
+      [
+        { label: "Avancement", value: `${pct}% (${doneCount}/${tasks.length})`, accentRgb: [16, 185, 129] },
+        { label: "En retard", value: String(overdueCount), accentRgb: [244, 63, 94] },
+        { label: "Passe / Estime", value: `${trackedHours}h / ${estimatedHours}h`, accentRgb: [99, 102, 241] },
+        { label: "Jalons", value: String(milestonesCount), accentRgb: [245, 158, 11] },
+      ],
+      cursorY,
+    );
+  }
+
+  if (charts.length > 0) {
+    cursorY = renderChartsSectionToPdf(doc, charts, "Graphiques du tableau de bord", cursorY);
+    if (cursorY > doc.internal.pageSize.getHeight() - 48) {
+      doc.addPage();
+      cursorY = 16;
+    } else {
+      cursorY += 2;
+    }
+    doc.setFontSize(11);
+    doc.setTextColor(30, 41, 59);
+    doc.text("Detail des taches", 14, cursorY);
+    cursorY += 4;
+  }
 
   const rows = buildFlatRows(tasks, statuses, users);
   autoTable(doc, {
-    startY: 28,
+    startY: cursorY,
     head: [["Titre", "Statut", "Priorite", "Assigne", "Debut", "Echeance", "Temps", "Jalon"]],
     body: rows.map((r) => [
       r.Titre,
@@ -196,6 +278,131 @@ export async function exportProjectToPdf(
   const pdfBytes = new Uint8Array(doc.output("arraybuffer"));
   return ipcClient.saveExportFile(
     `${safeFileSlug(project.name)}_rapport.pdf`,
+    pdfBytes,
+    "application/pdf",
+  );
+}
+
+export interface HomePdfProjectRow {
+  projectName: string;
+  spaceName: string;
+  done: number;
+  total: number;
+  overdue: number;
+  pct: number;
+  dueDate: string | null;
+}
+
+export interface HomePdfDeadlineRow {
+  taskTitle: string;
+  projectName: string;
+  dueDate: string;
+  isOverdue: boolean;
+}
+
+export interface HomePdfExportParams {
+  userName: string;
+  spacesCount: number;
+  activeProjectsCount: number;
+  templatesCount: number;
+  totalTasks: number;
+  completionPct: number;
+  charts: CapturedPdfChart[];
+  projects: HomePdfProjectRow[];
+  deadlines: HomePdfDeadlineRow[];
+}
+
+export async function exportHomeToPdf(params: HomePdfExportParams): Promise<string> {
+  const doc = new jsPDF({ orientation: "landscape" });
+
+  doc.setFontSize(16);
+  doc.setTextColor(15, 23, 42);
+  doc.text("NexusPM — Tableau de bord Accueil", 14, 16);
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    `Genere le ${new Date().toLocaleDateString("fr-FR")} | Utilisateur : ${params.userName} | Taches totales : ${params.totalTasks}`,
+    14,
+    22.5,
+  );
+
+  let cursorY = drawPdfKpiStrip(
+    doc,
+    [
+      { label: "Espaces", value: String(params.spacesCount), accentRgb: [99, 102, 241] },
+      { label: "Projets actifs", value: String(params.activeProjectsCount), accentRgb: [16, 185, 129] },
+      { label: "Modeles", value: String(params.templatesCount), accentRgb: [139, 92, 246] },
+      {
+        label: "Avancement global",
+        value: `${params.completionPct}% (${params.totalTasks} taches)`,
+        accentRgb: [59, 130, 246],
+      },
+    ],
+    28,
+  );
+
+  if (params.charts.length > 0) {
+    cursorY = renderChartsSectionToPdf(doc, params.charts, "Graphiques de synthese", cursorY);
+  }
+
+  if (params.projects.length > 0) {
+    if (cursorY > doc.internal.pageSize.getHeight() - 48) {
+      doc.addPage();
+      cursorY = 16;
+    } else {
+      cursorY += 2;
+    }
+    doc.setFontSize(11);
+    doc.setTextColor(30, 41, 59);
+    doc.text("Projets actifs & progression", 14, cursorY);
+    cursorY += 4;
+
+    autoTable(doc, {
+      startY: cursorY,
+      head: [["Projet", "Espace", "Terminees / Total", "En retard", "Avancement", "Echeance"]],
+      body: params.projects.map((p) => [
+        p.projectName,
+        p.spaceName,
+        `${p.done} / ${p.total}`,
+        String(p.overdue),
+        `${p.pct}%`,
+        p.dueDate ?? "-",
+      ]),
+      styles: { fontSize: 8.5 },
+      headStyles: { fillColor: [79, 70, 229] },
+    });
+
+    const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY;
+    cursorY = (lastY ?? cursorY) + 8;
+  }
+
+  if (params.deadlines.length > 0) {
+    if (cursorY > doc.internal.pageSize.getHeight() - 42) {
+      doc.addPage();
+      cursorY = 16;
+    }
+    doc.setFontSize(11);
+    doc.setTextColor(30, 41, 59);
+    doc.text("Echeances proches & retards", 14, cursorY);
+    cursorY += 4;
+
+    autoTable(doc, {
+      startY: cursorY,
+      head: [["Tache", "Projet", "Echeance", "Statut"]],
+      body: params.deadlines.map((d) => [
+        d.taskTitle,
+        d.projectName,
+        d.dueDate,
+        d.isOverdue ? "En retard" : "Proche",
+      ]),
+      styles: { fontSize: 8.5 },
+      headStyles: { fillColor: [245, 158, 11] },
+    });
+  }
+
+  const pdfBytes = new Uint8Array(doc.output("arraybuffer"));
+  return ipcClient.saveExportFile(
+    `nexuspm_accueil_${new Date().toISOString().slice(0, 10)}.pdf`,
     pdfBytes,
     "application/pdf",
   );

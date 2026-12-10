@@ -1,12 +1,16 @@
 import {
+  AlertCircle,
   AlertTriangle,
   CalendarClock,
   CheckCircle2,
   Clock,
+  FileText,
   Flag,
   Flame,
+  FolderOpen,
   LayoutGrid,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,8 +29,18 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { ProjectStatus, TaskPriority, TaskSummary, UserProfile } from "@core/ipc/client";
+import {
+  extractErrorMessage,
+  ipcClient,
+  isTauriRuntime,
+  type Project,
+  type ProjectStatus,
+  type TaskPriority,
+  type TaskSummary,
+  type UserProfile,
+} from "@core/ipc/client";
 import { useSessionStore } from "@core/session/useSessionStore";
+import { captureChartsFromScope, exportProjectToPdf } from "@modules/audit-export";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@shared/index";
 import { PRIORITY_COLORS } from "./filterUtils";
 import { ProjectDashboardCustomizePanel } from "./ProjectDashboardCustomizePanel";
@@ -39,6 +53,7 @@ import {
 
 interface DashboardViewProps {
   projectId: string;
+  project?: Project;
   tasks: TaskSummary[];
   allTasks?: TaskSummary[];
   statuses: ProjectStatus[];
@@ -48,6 +63,7 @@ interface DashboardViewProps {
 
 export function DashboardView({
   projectId,
+  project,
   tasks,
   allTasks,
   statuses,
@@ -58,6 +74,12 @@ export function DashboardView({
   const userId = useSessionStore((s) => s.status?.currentUser?.id ?? "anonymous");
 
   const [customizing, setCustomizing] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<{
+    kind: "success" | "error";
+    message: string;
+    path?: string;
+  } | null>(null);
   const [layout, setLayout] = useState<ProjectWidgetLayoutItem[]>(() =>
     loadProjectDashboardLayout(userId, projectId),
   );
@@ -66,7 +88,36 @@ export function DashboardView({
   useEffect(() => {
     setLayout(loadProjectDashboardLayout(userId, projectId));
     setCustomizing(false);
+    setPdfFeedback(null);
   }, [userId, projectId]);
+
+  const handleExportDashboardPdf = async () => {
+    if (!project) return;
+    setExportingPdf(true);
+    setPdfFeedback(null);
+    try {
+      const charts = await captureChartsFromScope("project-dashboard");
+      const savedPath = await exportProjectToPdf(
+        project,
+        allTasks && allTasks.length > 0 ? allTasks : tasks,
+        statuses,
+        users,
+        { charts, includeKpiBar: true },
+      );
+      setPdfFeedback({
+        kind: "success",
+        message: t("export.exportSuccess", { path: savedPath }),
+        path: savedPath,
+      });
+    } catch (err) {
+      setPdfFeedback({
+        kind: "error",
+        message: extractErrorMessage(err),
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   const updateLayout = (next: ProjectWidgetLayoutItem[]) => {
     setLayout(next);
@@ -197,7 +248,16 @@ export function DashboardView({
     switch (item.id) {
       case "by_status":
         return (
-          <Card key={item.id} className={spanClass}>
+          <Card
+            key={item.id}
+            className={spanClass}
+            data-pdf-chart-card="true"
+            data-pdf-chart-title={t("dashboard.byStatus")}
+            data-pdf-chart-span={item.span}
+            data-pdf-chart-legend={JSON.stringify(
+              stats.byStatus.map((s) => ({ label: s.name, color: s.color, value: String(s.count) })),
+            )}
+          >
             <CardHeader>
               <CardTitle className="text-sm">{t("dashboard.byStatus")}</CardTitle>
             </CardHeader>
@@ -221,7 +281,18 @@ export function DashboardView({
 
       case "by_priority":
         return (
-          <Card key={item.id} className={spanClass}>
+          <Card
+            key={item.id}
+            className={spanClass}
+            data-pdf-chart-card="true"
+            data-pdf-chart-title={t("dashboard.byPriority")}
+            data-pdf-chart-span={item.span}
+            data-pdf-chart-legend={JSON.stringify(
+              stats.byPriority
+                .filter((p) => p.count > 0)
+                .map((p) => ({ label: p.name, color: p.color, value: String(p.count) })),
+            )}
+          >
             <CardHeader>
               <CardTitle className="text-sm">{t("dashboard.byPriority")}</CardTitle>
             </CardHeader>
@@ -254,7 +325,17 @@ export function DashboardView({
 
       case "workload_by_assignee":
         return (
-          <Card key={item.id} className={spanClass}>
+          <Card
+            key={item.id}
+            className={spanClass}
+            data-pdf-chart-card="true"
+            data-pdf-chart-title={t("dashboard.workloadByAssignee")}
+            data-pdf-chart-span={item.span}
+            data-pdf-chart-legend={JSON.stringify([
+              { label: t("dashboard.estimatedHours"), color: "#6366F1" },
+              { label: t("dashboard.trackedHours"), color: "#10B981" },
+            ])}
+          >
             <CardHeader>
               <CardTitle className="text-sm">{t("dashboard.workloadByAssignee")}</CardTitle>
             </CardHeader>
@@ -286,7 +367,17 @@ export function DashboardView({
 
       case "burndown":
         return (
-          <Card key={item.id} className={spanClass}>
+          <Card
+            key={item.id}
+            className={spanClass}
+            data-pdf-chart-card="true"
+            data-pdf-chart-title={t("dashboard.burndown")}
+            data-pdf-chart-span={item.span}
+            data-pdf-chart-legend={JSON.stringify([
+              { label: t("dashboard.planned"), color: "#6366F1" },
+              { label: t("dashboard.completed"), color: "#10B981" },
+            ])}
+          >
             <CardHeader>
               <CardTitle className="text-sm">{t("dashboard.burndown")}</CardTitle>
             </CardHeader>
@@ -458,7 +549,7 @@ export function DashboardView({
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5" data-pdf-charts-scope="project-dashboard">
       {/* 4 blocs KPI fixes : Avancement, En retard, Passé / Estimé, Jalons */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -536,15 +627,68 @@ export function DashboardView({
               </h2>
               <p className="text-xs text-text-muted">{t("dashboard.customSectionSubtitle")}</p>
             </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setCustomizing(true)}
-              leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
-            >
-              {t("dashboard.customizeButton")}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {project ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={exportingPdf}
+                  onClick={() => void handleExportDashboardPdf()}
+                  leftIcon={<FileText className="h-3.5 w-3.5 text-rose-600" />}
+                >
+                  {t("export.exportPdf")}
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setCustomizing(true)}
+                leftIcon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+              >
+                {t("dashboard.customizeButton")}
+              </Button>
+            </div>
           </div>
+
+          {pdfFeedback ? (
+            <div
+              role={pdfFeedback.kind === "error" ? "alert" : "status"}
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                pdfFeedback.kind === "error"
+                  ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                {pdfFeedback.kind === "error" ? (
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                )}
+                <span className="break-all">{pdfFeedback.message}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {pdfFeedback.path && isTauriRuntime() ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void ipcClient.revealExportedFile(pdfFeedback.path!)}
+                    leftIcon={<FolderOpen className="h-3.5 w-3.5" />}
+                  >
+                    {t("export.revealFile")}
+                  </Button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setPdfFeedback(null)}
+                  aria-label={t("common.close")}
+                  className="rounded p-1 opacity-75 hover:opacity-100 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {layout.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border-default bg-bg-elevated p-8 text-center">

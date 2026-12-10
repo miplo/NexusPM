@@ -224,6 +224,7 @@ export function TaskDetailDrawer({
         parentTaskId: taskId,
         statusId: statuses[0]?.id,
         title: subtaskTitle,
+        assigneeId: task?.assigneeId ?? null,
         startDate: task?.startDate ?? null,
         dueDate: task?.dueDate ?? null,
       }),

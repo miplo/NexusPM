@@ -119,6 +119,28 @@ export function TableView({
     return list;
   }, [tasks, sortBy, sortDir, users, statuses]);
 
+  const parentIdsWithSubtasks = useMemo(
+    () =>
+      sortedTasks
+        .filter((tk) => (subtasksByParent.get(tk.id)?.length ?? 0) > 0)
+        .map((tk) => tk.id),
+    [sortedTasks, subtasksByParent],
+  );
+
+  const allSubtasksExpanded =
+    parentIdsWithSubtasks.length > 0 &&
+    parentIdsWithSubtasks.every((id) => Boolean(expandedParents[id]));
+
+  const handleToggleAllSubtasks = () => {
+    if (allSubtasksExpanded) {
+      setExpandedParents({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const id of parentIdsWithSubtasks) next[id] = true;
+      setExpandedParents(next);
+    }
+  };
+
   const toggleSort = (col: SortColumn) => {
     if (sortBy === col) {
       setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -531,14 +553,35 @@ export function TableView({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort("title")}
-                      className="inline-flex items-center gap-1 hover:text-text-primary cursor-pointer"
-                    >
-                      <span>{t("common.name")}</span>
-                      {renderSortIcon("title")}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {parentIdsWithSubtasks.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={handleToggleAllSubtasks}
+                          aria-label={
+                            allSubtasksExpanded ? t("gantt.collapseAll") : t("gantt.expandAll")
+                          }
+                          title={
+                            allSubtasksExpanded ? t("gantt.collapseAll") : t("gantt.expandAll")
+                          }
+                          className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted transition-colors hover:bg-bg-elevated hover:text-text-primary cursor-pointer"
+                        >
+                          {allSubtasksExpanded ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("title")}
+                        className="inline-flex items-center gap-1 hover:text-text-primary cursor-pointer"
+                      >
+                        <span>{t("common.name")}</span>
+                        {renderSortIcon("title")}
+                      </button>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setPinnedNameCol((v) => !v)}

@@ -1,7 +1,7 @@
 {
   "name": "nexuspm",
   "private": true,
-  "version": "2.0.1",
+  "version": "2.0.2",
   "license": "AGPL-3.0-only",
   "description": "NexusPM — Application bureautique Windows de gestion de projet inspirée de ClickUp (Tauri v2 + Rust + React 19)",
   "type": "module",

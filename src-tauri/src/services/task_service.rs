@@ -178,16 +178,20 @@ pub fn create_task(
 
     let mut start_date = req.start_date.filter(|s| !s.trim().is_empty());
     let mut due_date = req.due_date.filter(|s| !s.trim().is_empty());
+    let mut assignee_id = req.assignee_id;
 
-    // Une sous-tâche hérite par défaut des dates de début / d'échéance de sa tâche parente
+    // Une sous-tâche hérite par défaut des dates de début / d'échéance et de l'assigné de sa tâche parente
     if let Some(parent_id) = req.parent_task_id {
-        if start_date.is_none() || due_date.is_none() {
+        if start_date.is_none() || due_date.is_none() || assignee_id.is_none() {
             if let Some(parent_detail) = store.get_task_detail(parent_id)? {
                 if start_date.is_none() {
                     start_date = parent_detail.task.start_date;
                 }
                 if due_date.is_none() {
                     due_date = parent_detail.task.due_date;
+                }
+                if assignee_id.is_none() {
+                    assignee_id = parent_detail.task.assignee_id;
                 }
             }
         }
@@ -200,7 +204,7 @@ pub fn create_task(
         title: req.title,
         description: req.description.unwrap_or_default(),
         priority: req.priority.unwrap_or(TaskPriority::Normal),
-        assignee_id: req.assignee_id,
+        assignee_id,
         start_date,
         due_date,
         estimated_minutes: req.estimated_minutes,
@@ -762,8 +766,9 @@ mod tests {
             },
         )
         .expect("subtask");
-        // Héritage par défaut des dates de la tâche parente
+        // Héritage par défaut des dates et de l'assigné de la tâche parente
         assert_eq!(subtask.due_date.as_deref(), Some("2026-12-31"));
+        assert_eq!(subtask.assignee_id, Some(admin.id));
 
         let chk = add_checklist_item(&store, &admin, task.id, "Relire crypto.rs".into()).expect("chk");
         toggle_checklist_item(&store, &admin, chk.id, true).expect("toggle");

@@ -290,7 +290,7 @@ impl PostgresStore {
 
     pub(super) fn pg_audit_list(&self, filter: &AuditLogFilter) -> AppResult<Vec<AuditLogEntry>> {
         let mut client = self.lock_client()?;
-        let limit = filter.limit.unwrap_or(150).min(500) as i64;
+        let limit = filter.limit.unwrap_or(200).min(2000) as i64;
         let entity_type = filter
             .entity_type
             .as_deref()
