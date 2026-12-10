@@ -5,6 +5,19 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.1.2] — 2026-12-10
+
+### Corrigé & Amélioré
+- **Vue Liste — Défilement corrigé façon « Figer les volets » Excel (`ProjectWorkspaceView.tsx`, `ListView.tsx`)** :
+  - Correction du blocage de scroll causé par le conteneur contraint (`overflow-hidden` / flex-shrink sur les cartes de groupes).
+  - La zone haute (en-tête projet, onglets, filtres et barre d'ajout rapide *« Titre de la nouvelle tâche… »*) est désormais épinglée en `sticky top-0`, permettant au reste de la page de défiler naturellement en dessous sur l'ascenseur principal.
+- **Vue Tableur — Suppression par lots avec modale de contrôle (`TableView.tsx`, `ProjectWorkspaceView.tsx`)** :
+  - Ajout d'un bouton **Supprimer** dans la barre contextuelle d'actions groupées (aux côtés du changement de statut et de priorité par lots), protégé par la modale globale de confirmation de suppression irréversible (`requestDeleteConfirmation`) avec déduplication parent/sous-tâches.
+- **Vue Gantt — Réorganisation des lignes par glisser-déposer (`GanttView.tsx`, `ProjectWorkspaceView.tsx`)** :
+  - Réordonnancement direct des tâches parentes (avec leurs sous-tâches) et des sous-tâches entre sœurs par glisser-déposer (`@dnd-kit` + poignée `GripVertical`), avec ligne d'insertion synchronisée entre la colonne titres et la timeline, mise à jour optimiste et persistance complète en base (Mode Local AES-256-GCM & Mode Online PostgreSQL).
+
+---
+
 ## [2.1.1] — 2026-12-10
 
 ### Ajouté & Corrigé

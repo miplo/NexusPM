@@ -1,6 +1,6 @@
 # NexusPM
 
-![Version](https://img.shields.io/badge/version-2.1.1-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.1.2-6366F1?style=flat-square)
 ![License](https://img.shields.io/badge/licence-GNU%20AGPL--3.0-10B981?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square)
@@ -33,24 +33,20 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Nouveautés majeures — Version 2.1.1 (Assistant IA BYOK)
+## Nouveautés majeures — Version 2.1.2
 
-- **Assistant IA intégré multi-fournisseurs (BYOK — *Bring Your Own Key*)** :
-  - Compatible **Google Gemini** (`gemini-3.8-flash`, `gemini-2.5-pro`, `gemini-2.5-flash`), **OpenAI** (`gpt-4o`, `o3-mini`), **Anthropic Claude** (`claude-sonnet-4-5`, `claude-haiku-4-5`) et **Serveur Local compatible OpenAI** (Ollama / LM Studio, sans clé obligatoire).
-  - **Sécurité Windows Credential Manager** : clé API stockée exclusivement via `keyring` (`nexuspm` / `ai-api-key`), jamais écrite en base ni renvoyée au frontend React ; onglet dédié **Paramètres → Assistant IA** avec test de connexion (`reqwest`).
-- **Tiroir Assistant IA (`Ctrl+J`) & SAS de validation humain interactif** :
-  - Génère des plans structurés (`CreateProject`, `CreateMilestone`, `CreateTask`, `CreateSubtask`, `UpdateTask`) à partir du contexte de l'espace (projets, statuts, membres RBAC, date du jour), protégé par RBAC (Contributeur / Administrateur uniquement).
-  - **Zéro écriture avant validation** : cases à cocher globales et individuelles (cascade parent → enfants), réordonnancement par **glisser-déposer (`@dnd-kit`)**, édition rapide inline (titre, priorité, assigné, échéance) et bouton **Affiner le plan**.
-- **Exécution atomique dual-backend (`DataStore`)** : résolution `tempId → UUID` en une transaction unique (SQLite + chiffrement atomique `AES-256-GCM`, ou PostgreSQL `BEGIN ... COMMIT` + `LISTEN / NOTIFY`), avec rollback intégral en cas d'erreur.
+- **Vue Liste — « Figer les volets » façon Excel** : correction du défilement vertical ; l'en-tête projet, les onglets, les filtres et la barre d'ajout rapide restent épinglés en haut (`sticky top-0`) pendant que les groupes de tâches défilent librement en dessous sur l'ascenseur principal.
+- **Vue Tableur — Suppression par lots sécurisée** : le menu contextuel d'actions groupées intègre désormais un bouton **Supprimer** (aux côtés du statut et de la priorité par lots) avec passage systématique par la modale de confirmation de suppression irréversible.
+- **Vue Gantt — Réorganisation des lignes par glisser-déposer** : déplacez directement les lignes (tâches parentes avec leurs sous-tâches ou sous-tâches entre sœurs) par drag & drop dans la colonne titres, avec indicateur visuel synchronisé et persistance immédiate en base (Mode Local & PostgreSQL).
 
-### Rappels — Versions 2.0.0 → 2.1.0
+### Rappels — Versions 2.0.0 → 2.1.1
 
-- **v2.1.0** : Lancement de l'Assistant IA intégré BYOK, stockage Windows Keyring, tiroir `Ctrl+J` et SAS de validation interactif `@dnd-kit`.
-- **v2.0.3** : Vue Liste figée jusqu'à *« Titre de la nouvelle tâche… »*, export Excel (`.xlsx`) hiérarchique aligné sur la vue Tableur et connecteurs Gantt gauche/droite 1↔1 à la volée.
+- **v2.1.0 & v2.1.1 (Assistant IA BYOK)** : Assistant IA multi-fournisseurs (**Google Gemini** dont `gemini-3.8-flash`, **OpenAI**, **Anthropic Claude**, **Groq / Serveur local compatible OpenAI**), clé API isolée dans **Windows Credential Manager**, tiroir `Ctrl+J`, **SAS de validation humain interactif (`@dnd-kit`)** et exécution atomique SQLite / PostgreSQL (`LISTEN / NOTIFY`).
+- **v2.0.3** : Export Excel (`.xlsx`) hiérarchique aligné sur la vue Tableur et connecteurs Gantt gauche/droite 1↔1 à la volée.
 - **v2.0.2** : Export PDF avec graphiques (Tableau de bord projet & Accueil), héritage par défaut de *« Assigné à »* sur les sous-tâches, chevron *Tout déplier / Tout replier* en vue Tableur et pagination du Journal d'audit.
 - **v2.0.0 & v2.0.1** : Mise à jour automatique intégrée (`tauri-plugin-updater` + GitHub Releases avec sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak`), migration complète des pièces jointes (`AES-256-GCM` → `BYTEA` vérifié SHA-256 + `OCTET_LENGTH`) et distribution 100 % Open Source (GNU AGPL-3.0).
 
-> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.1.1`).
+> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.1.2`).
 
 ---
 
@@ -61,9 +57,9 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 - **10 vues projet complémentaires** :
   - **Tableau de bord** personnalisable (`Recharts`)
   - **Vue Liste** (groupement/tri, chevrons par statut et sous-tâches, édition inline)
-  - **Vue Tableur (`TableView`)** (grille compacte, chevron tout déplier/replier, actions groupées, colonne épinglable, colonnes `+`)
+  - **Vue Tableur (`TableView`)** (grille compacte, chevron tout déplier/replier, actions groupées statut/priorité/suppression, colonne épinglable, colonnes `+`)
   - **Vue Kanban** (drag & drop inter- et intra-colonnes `@dnd-kit`, sous-tâches cochables sur carte)
-  - **Vue Gantt** (zoom Jour/Semaine/Mois/Trimestre, tri sur `TÂCHE`, dépendances SVG anti-cycles, jalons, chevrons sous-tâches)
+  - **Vue Gantt** (zoom Jour/Semaine/Mois/Trimestre, réorganisation des lignes par glisser-déposer, tri sur `TÂCHE`, dépendances SVG 1↔1 anti-cycles, jalons, chevrons sous-tâches)
   - **Vue Calendrier** (Mois / Semaine / Jour avec drag & drop, cartes enrichies, jours non travaillés grisés)
   - **Vue Carte mentale (`MindMapView`)** (graphe gauche-droite `@xyflow/react`, connecteurs dynamiques, plein écran)
   - **Vue Équipe (`TeamView`)** (colonnes par collaborateur, drag & drop de réassignation)
@@ -82,8 +78,8 @@ Deux exécutables sont produits à chaque release Windows (disponibles dans GitH
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_2.1.1_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_2.1.1_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
+| `NexusPM_2.1.2_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_2.1.2_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
 | **Mise à jour auto intégrée** | Notification in-app via GitHub Releases (`latest.json` signé Minisign) | Zéro perte : sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak` avant installation |
 
 Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos secrets dans le Gestionnaire d'identifiants Windows — totalement séparés du dossier d'installation `%LOCALAPPDATA%\NexusPM\`.
@@ -91,7 +87,7 @@ Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexus
 > **Sécurité, Windows Defender SmartScreen & Vérification SHA-256** : L'exécutable étant tout récent, Windows Defender SmartScreen affichera probablement son alerte habituelle au premier lancement (*« Windows a protégé votre ordinateur » → Informations complémentaires → Exécuter quand même*). C'est normal en l'absence de certificat de signature commerciale : le dossier d'adhésion au programme **SignPath Foundation** (signature de code gratuite pour les projets Open Source) est en cours d'instruction (voir [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). En attendant, les binaires sont compilés directement et publiquement depuis le code source via GitHub Actions, et leur empreinte SHA-256 est vérifiable sur la page de Release :
 
 ```powershell
-Get-FileHash .\NexusPM_2.1.1_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\NexusPM_2.1.2_x64-setup.exe -Algorithm SHA256
 ```
 
 Consultez le guide complet (installation, PostgreSQL, migration & génération de clé Minisign) : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLATION_ET_POSTGRESQL.md).

@@ -9,7 +9,7 @@ import {
   Paperclip,
   Plus,
 } from "lucide-react";
-import { Fragment, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   CustomField,
@@ -44,6 +44,7 @@ interface ListViewProps {
       dueDate: string | null;
     }>,
   ) => void;
+  frozenTopContent?: ReactNode;
 }
 
 export function ListView({
@@ -57,6 +58,7 @@ export function ListView({
   onSelectTask,
   onQuickCreate,
   onInlineUpdate,
+  frozenTopContent,
 }: ListViewProps) {
   const { t } = useTranslation();
   const [quickTitle, setQuickTitle] = useState("");
@@ -127,48 +129,51 @@ export function ListView({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      {canWrite ? (
-        <form
-          onSubmit={handleAdd}
-          data-list-frozen-quick-add="true"
-          className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border-default bg-bg-elevated p-3 shadow-xs"
-        >
-          <Input
-            id="list-quick-add-task"
-            value={quickTitle}
-            onChange={(e) => setQuickTitle(e.target.value)}
-            placeholder={t("tasks.quickAddPlaceholder")}
-            className="h-9 flex-1 min-w-[220px]"
-          />
-          <select
-            aria-label={t("tasks.status")}
-            value={quickStatusId || statuses[0]?.id || ""}
-            onChange={(e) => setQuickStatusId(e.target.value)}
-            className="h-9 rounded-lg border border-border-default bg-bg-primary px-2.5 text-xs"
-          >
-            {statuses.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <Button type="submit" size="md" leftIcon={<Plus className="h-4 w-4" />}>
-            {t("tasks.newTask")}
-          </Button>
-        </form>
-      ) : null}
-
+    <div className="flex flex-col gap-4">
       <div
-        data-list-scroll-body="true"
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-6 pr-1"
+        data-list-frozen-top="true"
+        className="sticky top-0 z-20 -mx-6 flex flex-col gap-3 border-b border-border-default bg-bg-primary/95 px-6 pt-5 pb-3 shadow-xs backdrop-blur-sm"
       >
+        {frozenTopContent}
+        {canWrite ? (
+          <form
+            onSubmit={handleAdd}
+            data-list-frozen-quick-add="true"
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-border-default bg-bg-elevated p-3 shadow-xs"
+          >
+            <Input
+              id="list-quick-add-task"
+              value={quickTitle}
+              onChange={(e) => setQuickTitle(e.target.value)}
+              placeholder={t("tasks.quickAddPlaceholder")}
+              className="h-9 flex-1 min-w-[220px]"
+            />
+            <select
+              aria-label={t("tasks.status")}
+              value={quickStatusId || statuses[0]?.id || ""}
+              onChange={(e) => setQuickStatusId(e.target.value)}
+              className="h-9 rounded-lg border border-border-default bg-bg-primary px-2.5 text-xs"
+            >
+              {statuses.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" size="md" leftIcon={<Plus className="h-4 w-4" />}>
+              {t("tasks.newTask")}
+            </Button>
+          </form>
+        ) : null}
+      </div>
+
+      <div data-list-scroll-body="true" className="flex flex-col gap-4 pb-6">
       {groups.map((group) => {
         const isGroupCollapsed = Boolean(collapsedGroups[group.key]);
         return (
         <div
           key={group.key}
-          className="overflow-hidden rounded-xl border border-border-default bg-bg-elevated"
+          className="shrink-0 overflow-hidden rounded-xl border border-border-default bg-bg-elevated"
         >
           <div
             className={`flex items-center justify-between bg-bg-secondary/60 px-4 py-2.5 ${
