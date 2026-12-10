@@ -10,7 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import {
   extractErrorMessage,
@@ -31,7 +31,7 @@ import {
 } from "@shared/index";
 
 const PROVIDER_MODELS: Record<AiProvider, string[]> = {
-  google_gemini: ["gemini-2.5-pro", "gemini-2.5-flash"],
+  google_gemini: ["gemini-3.8-flash", "gemini-2.5-pro", "gemini-2.5-flash"],
   open_ai: ["gpt-4o", "o3-mini"],
   anthropic_claude: ["claude-sonnet-4-5", "claude-haiku-4-5"],
   local_open_ai_compatible: ["llama3.1", "qwen2.5-coder", "mistral"],
@@ -77,8 +77,11 @@ export function AiSettingsPanel() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<AiConnectionTestResult | null>(null);
 
+  const hydratedRef = useRef(false);
+
   useEffect(() => {
-    if (!configQuery.data) return;
+    if (!configQuery.data || hydratedRef.current) return;
+    hydratedRef.current = true;
     setProvider(configQuery.data.provider);
     setModel(configQuery.data.model);
     setLocalBaseUrl(configQuery.data.localBaseUrl || "http://localhost:11434/v1");
@@ -88,6 +91,7 @@ export function AiSettingsPanel() {
   const isLocal = provider === "local_open_ai_compatible";
 
   const handleProviderChange = (next: AiProvider) => {
+    hydratedRef.current = true;
     setProvider(next);
     setTestResult(null);
     setErrorMsg(null);
@@ -254,7 +258,10 @@ export function AiSettingsPanel() {
                 <select
                   id="ai-model-select"
                   value={model}
-                  onChange={(e) => setModel(e.target.value)}
+                  onChange={(e) => {
+                    hydratedRef.current = true;
+                    setModel(e.target.value);
+                  }}
                   className="h-9 rounded-lg border border-border-default bg-bg-primary px-3 text-sm text-text-primary focus:border-brand-500 focus:outline-none"
                 >
                   {PROVIDER_MODELS[provider].map((m) => (

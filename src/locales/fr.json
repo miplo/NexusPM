@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v2.1.0 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.1.1 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Annuler",
@@ -624,11 +624,12 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v2.1.0)",
-      "recent1": "Assistant IA intégré (architecture BYOK — Google Gemini, OpenAI, Anthropic Claude ou serveur local Ollama/LM Studio) avec stockage exclusif de la clé API dans Windows Credential Manager.",
-      "recent2": "Tiroir latéral Assistant IA (raccourci Ctrl+J) avec contexte automatique d'espace (projets, statuts, membres RBAC) et SAS de validation humain interactif avant toute écriture en base.",
-      "recent3": "SAS interactif complet : sélection granulaire par cases à cocher, réordonnancement par glisser-déposer (@dnd-kit), édition inline, affinement itératif et exécution atomique SQLite chiffré / PostgreSQL LISTEN-NOTIFY.",
-      "historyTitle": "Historique des versions précédentes (v1.0.1 → v2.0.3)",
+      "recentTitle": "Dernières nouveautés (v2.1.1)",
+      "recent1": "Configuration Assistant IA (Google Gemini) : ajout du modèle gemini-3.8-flash en complément de gemini-2.5-pro et gemini-2.5-flash.",
+      "recent2": "Assistant IA intégré (BYOK — Google Gemini, OpenAI, Anthropic Claude ou serveur local Ollama/LM Studio) avec stockage exclusif de la clé API dans Windows Credential Manager et tiroir Ctrl+J.",
+      "recent3": "SAS de validation humain interactif (@dnd-kit, cases à cocher granulaires, édition inline, affinement itératif) et exécution atomique SQLite chiffré / PostgreSQL LISTEN-NOTIFY.",
+      "historyTitle": "Historique des versions précédentes (v1.0.1 → v2.1.0)",
+      "history210": "Assistant IA intégré (architecture BYOK, Windows Credential Manager, tiroir Ctrl+J, SAS interactif @dnd-kit et exécution atomique dual-backend).",
       "history203": "Vue Liste figée jusqu'à « Titre de la nouvelle tâche… », export Excel (.xlsx) hiérarchique comme la vue Tableur et connecteurs Gantt gauche/droite 1↔1 à la volée.",
       "history202": "Export PDF avec graphiques (Tableau de bord & Accueil), héritage « Assigné à » des sous-tâches, chevron Tout déplier/replier en vue Tableur et pagination du Journal d'audit.",
       "history201": "Liens cliquables dans la modale À propos via opener, rendu natif des badges README et lien GitHub Sponsors nettoyé.",
@@ -1042,7 +1043,7 @@
     "providers": {
       "google_gemini": {
         "label": "Google Gemini",
-        "desc": "Modèles Gemini 2.5 Pro & Flash avec sortie JSON structurée native."
+        "desc": "Modèles Gemini 3.8 Flash, 2.5 Pro & 2.5 Flash avec sortie JSON structurée native."
       },
       "open_ai": {
         "label": "OpenAI",

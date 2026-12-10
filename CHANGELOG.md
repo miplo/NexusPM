@@ -5,6 +5,14 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.1.1] — 2026-12-10
+
+### Ajouté & Corrigé
+- **Configuration Assistant IA — Google Gemini (`AiSettingsPanel.tsx`)** :
+  - Ajout du modèle **`gemini-3.8-flash`** dans la liste des modèles Google Gemini (aux côtés de `gemini-2.5-pro` et `gemini-2.5-flash`).
+
+---
+
 ## [2.1.0] — 2026-12-10
 
 ### Ajouté (Majeur) — Assistant IA intégré (Architecture BYOK & SAS de validation)

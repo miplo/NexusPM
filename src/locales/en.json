@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.1.0 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.1.1 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -624,11 +624,12 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.1.0)",
-      "recent1": "Built-in BYOK AI Assistant (Google Gemini, OpenAI, Anthropic Claude, or local Ollama/LM Studio) with API keys stored exclusively in Windows Credential Manager.",
-      "recent2": "Right-side sliding AI Assistant drawer (Ctrl+J) with automatic workspace context (projects, statuses, RBAC members) and interactive Human Validation SAS before any DB write.",
-      "recent3": "Interactive SAS with granular checkboxes, @dnd-kit drag-and-drop reordering, inline quick editing, iterative plan refinement, and atomic SQLite/PostgreSQL LISTEN-NOTIFY execution.",
-      "historyTitle": "Previous versions history (v1.0.1 → v2.0.3)",
+      "recentTitle": "Latest updates (v2.1.1)",
+      "recent1": "AI Assistant configuration (Google Gemini): added gemini-3.8-flash model alongside gemini-2.5-pro and gemini-2.5-flash.",
+      "recent2": "Built-in BYOK AI Assistant (Google Gemini, OpenAI, Anthropic Claude, or local Ollama/LM Studio) with Windows Credential Manager key storage and Ctrl+J sliding drawer.",
+      "recent3": "Interactive Human Validation SAS (@dnd-kit drag-and-drop, granular checkboxes, inline quick edit, iterative refinement) and atomic SQLite/PostgreSQL LISTEN-NOTIFY execution.",
+      "historyTitle": "Previous versions history (v1.0.1 → v2.1.0)",
+      "history210": "Built-in BYOK AI Assistant (Windows Credential Manager, Ctrl+J drawer, @dnd-kit Validation SAS, and atomic dual-backend execution).",
       "history203": "Frozen List View header through quick-add bar, hierarchical Table-formatted Excel (.xlsx) export, and 1↔1 drag-and-drop Gantt dependency connectors.",
       "history202": "PDF export embedding Dashboard & Home charts, default assignee inheritance for subtasks, Table View expand/collapse-all chevron, and paginated Audit Log.",
       "history201": "Clickable Markdown/external links in the About modal via opener, native README badges rendering, and clean GitHub Sponsors link.",
@@ -1042,7 +1043,7 @@
     "providers": {
       "google_gemini": {
         "label": "Google Gemini",
-        "desc": "Gemini 2.5 Pro & Flash models with native structured JSON output."
+        "desc": "Gemini 3.8 Flash, 2.5 Pro & 2.5 Flash models with native structured JSON output."
       },
       "open_ai": {
         "label": "OpenAI",
