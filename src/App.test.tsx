@@ -6,6 +6,8 @@ import { useWorkspaceNavStore } from "@core/navigation/useWorkspaceNavStore";
 import { queryClient } from "@core/query/queryClient";
 import { useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { useThemeStore } from "@core/theme/useThemeStore";
+import * as XLSX from "xlsx";
+import { buildProjectExcelWorkbook } from "@modules/audit-export";
 import App from "./App";
 
 async function bootstrapAdminSession() {
@@ -164,16 +166,16 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.0.2 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.0.3 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v2.0.2").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v2.0.3").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("10 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole("button", { name: /rechercher une mise à jour/i }));
     expect(
-      await screen.findByText(/votre version v2\.0\.2 de nexuspm est à jour/i),
+      await screen.findByText(/votre version v2\.0\.3 de nexuspm est à jour/i),
     ).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
@@ -321,5 +323,107 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
     expect(await screen.findByText(/affichage 1–10 sur/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /page suivante/i }));
     expect(await screen.findByText(/affichage 11–/i)).toBeInTheDocument();
+  });
+
+  it("couvre les nouveautés v2.0.3 : en-tête figé vue Liste, export Excel hiérarchique sous parents et connecteurs Gantt 1↔1", async () => {
+    await bootstrapAdminSession();
+
+    const space = await ipcClient.createSpace({ name: "Espace V203", color: "#6366F1" });
+    const project = await ipcClient.createProject({
+      spaceId: space.id,
+      name: "Projet V203",
+      color: "#10B981",
+    });
+    const details = await ipcClient.getProjectDetails(project.id);
+    const users = await ipcClient.listDirectoryUsers();
+
+    // Créer 2 tâches parentes + 1 jalon, puis des sous-tâches ajoutées APRÈS (en fin de tableau brut)
+    const t1 = await ipcClient.createTask({
+      projectId: project.id,
+      title: "Phase 1 - Cadrage",
+      startDate: "2026-12-11",
+      dueDate: "2026-12-15",
+    });
+    const t2 = await ipcClient.createTask({
+      projectId: project.id,
+      title: "Phase 2 - Développement",
+      startDate: "2026-12-16",
+      dueDate: "2026-12-20",
+    });
+    const t3 = await ipcClient.createTask({
+      projectId: project.id,
+      title: "Jalon Livraison",
+      startDate: "2026-12-21",
+      dueDate: "2026-12-21",
+      isMilestone: true,
+    });
+    const st1a = await ipcClient.createTask({
+      projectId: project.id,
+      parentTaskId: t1.id,
+      title: "Atelier besoin",
+    });
+    const st1b = await ipcClient.createTask({
+      projectId: project.id,
+      parentTaskId: t1.id,
+      title: "Validation cahier des charges",
+    });
+    const st2a = await ipcClient.createTask({
+      projectId: project.id,
+      parentTaskId: t2.id,
+      title: "API & UI",
+    });
+
+    // 1. Export Excel (.xlsx) : les sous-tâches doivent apparaître ligne par ligne juste sous leur tâche parente
+    const allTasks = await ipcClient.listProjectAllTasks(project.id);
+    const wb = buildProjectExcelWorkbook(allTasks, details.statuses, details.customFields, users);
+    const ws = wb.Sheets.Taches!;
+    const rows = XLSX.utils.sheet_to_json<Record<string, string>>(ws);
+    expect(rows.map((r) => [r["#"], r["Nom"]])).toEqual([
+      ["1", "Phase 1 - Cadrage"],
+      ["1.1", `  ↳ ${st1a.title}`],
+      ["1.2", `  ↳ ${st1b.title}`],
+      ["2", "Phase 2 - Développement"],
+      ["2.1", `  ↳ ${st2a.title}`],
+      ["3", "Jalon Livraison"],
+    ]);
+    // Niveaux de plan Excel sur les sous-tâches
+    expect(ws["!rows"]?.[1]?.level).toBeUndefined();
+    expect(ws["!rows"]?.[2]?.level).toBe(1);
+    expect(ws["!rows"]?.[3]?.level).toBe(1);
+    expect(ws["!rows"]?.[4]?.level).toBeUndefined();
+    expect(ws["!rows"]?.[5]?.level).toBe(1);
+
+    // 2. Vue Liste : zone haute + barre "Titre de la nouvelle tâche…" figées au-dessus du corps scrollable
+    await queryClient.invalidateQueries({ queryKey: ["workspace", "tree"] });
+    fireEvent.click(await screen.findByText("Projet V203"));
+    expect(await screen.findByRole("heading", { name: "Projet V203" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^liste$/i }));
+    expect(await screen.findByText("Phase 1 - Cadrage")).toBeInTheDocument();
+    expect(document.querySelector('[data-list-frozen-top="true"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-list-frozen-quick-add="true"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-list-scroll-body="true"]')).toBeInTheDocument();
+
+    // 3. Vue Gantt : points de connexion gauche/droite sur chaque bloc + règle stricte 1↔1
+    fireEvent.click(screen.getByRole("button", { name: /^gantt$/i }));
+    expect(
+      await screen.findByRole("button", { name: /connecteur sortie \(successeur\) — Phase 1 - Cadrage/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /connecteur entrée \(prédécesseur\) — Jalon Livraison/i }),
+    ).toBeInTheDocument();
+
+    // Dépendance 1↔1 : t1 -> t2 autorisée, puis t1 -> t3 (2e sortie sur t1) et t3 -> t2 (2e entrée sur t2) refusées,
+    // tandis que la chaîne t2 -> t3 est autorisée !
+    await ipcClient.addTaskDependency(t2.id, t1.id);
+    await expect(ipcClient.addTaskDependency(t3.id, t1.id)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    await expect(ipcClient.addTaskDependency(t2.id, t3.id)).rejects.toMatchObject({
+      code: "VALIDATION_ERROR",
+    });
+    await expect(ipcClient.addTaskDependency(t3.id, t2.id)).resolves.toMatchObject({
+      taskId: t3.id,
+      dependsOnTaskId: t2.id,
+    });
   });
 });

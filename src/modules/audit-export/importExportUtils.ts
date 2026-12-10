@@ -44,20 +44,112 @@ function stripHtmlForExport(raw: string): string {
     .trim();
 }
 
+export interface HierarchicalTaskEntry {
+  task: TaskSummary;
+  depth: number;
+  rowNumber: string;
+  parentTitle: string;
+}
+
+const PRIORITY_EXPORT_LABELS: Record<TaskPriority, string> = {
+  urgent: "Urgente",
+  high: "Haute",
+  normal: "Normale",
+  low: "Basse",
+};
+
+function formatEstimatedMinutes(minutes: number | null): string {
+  if (!minutes || minutes <= 0) return "";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}min`;
+  if (h > 0) return `${h}h`;
+  return `${m} min`;
+}
+
+/**
+ * Ordonne les tâches de manière hiérarchique : chaque tâche parente est immédiatement
+ * suivie ligne par ligne de ses sous-tâches (triées par position), comme dans la vue Tableur.
+ * Si `rootOrderIds` est fourni (ex. ordre trié actuel de la vue Tableur), il est respecté pour les racines.
+ */
+export function orderTasksHierarchically(
+  tasks: TaskSummary[],
+  rootOrderIds?: string[],
+): HierarchicalTaskEntry[] {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const childrenByParent = new Map<string, TaskSummary[]>();
+  const roots: TaskSummary[] = [];
+
+  for (const tk of tasks) {
+    if (tk.parentTaskId && byId.has(tk.parentTaskId) && tk.parentTaskId !== tk.id) {
+      const list = childrenByParent.get(tk.parentTaskId) ?? [];
+      list.push(tk);
+      childrenByParent.set(tk.parentTaskId, list);
+    } else {
+      roots.push(tk);
+    }
+  }
+
+  if (rootOrderIds && rootOrderIds.length > 0) {
+    const orderIdx = new Map(rootOrderIds.map((id, idx) => [id, idx]));
+    roots.sort((a, b) => {
+      const ia = orderIdx.get(a.id);
+      const ib = orderIdx.get(b.id);
+      if (ia !== undefined && ib !== undefined) return ia - ib;
+      if (ia !== undefined) return -1;
+      if (ib !== undefined) return 1;
+      return a.position - b.position;
+    });
+  } else {
+    roots.sort((a, b) => a.position - b.position);
+  }
+
+  for (const [, children] of childrenByParent) {
+    children.sort((a, b) => a.position - b.position);
+  }
+
+  const ordered: HierarchicalTaskEntry[] = [];
+  const visited = new Set<string>();
+
+  const visit = (task: TaskSummary, depth: number, rowNumber: string, parentTitle: string) => {
+    if (visited.has(task.id)) return;
+    visited.add(task.id);
+    ordered.push({ task, depth, rowNumber, parentTitle });
+    const children = childrenByParent.get(task.id) ?? [];
+    children.forEach((child, idx) => {
+      visit(child, depth + 1, `${rowNumber}.${idx + 1}`, task.title);
+    });
+  };
+
+  roots.forEach((root, idx) => {
+    visit(root, 0, String(idx + 1), "");
+  });
+
+  // Filet de sécurité : si un cycle anormal existait, ne perdre aucune tâche
+  for (const tk of tasks) {
+    if (!visited.has(tk.id)) {
+      visit(tk, 0, String(ordered.length + 1), "");
+    }
+  }
+
+  return ordered;
+}
+
 function buildFlatRows(
   tasks: TaskSummary[],
   statuses: ProjectStatus[],
   users: UserProfile[],
 ) {
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  return tasks.map((t) => {
-    const parentTitle = t.parentTaskId ? (byId.get(t.parentTaskId)?.title ?? "") : "";
+  const ordered = orderTasksHierarchically(tasks);
+  return ordered.map(({ task: t, depth, rowNumber, parentTitle }) => {
+    const indent = depth > 0 ? `${"  ".repeat(depth - 1)}↳ ` : "";
     return {
-      Titre: t.parentTaskId ? `↳ ${t.title}` : t.title,
+      Numero: rowNumber,
+      Titre: `${indent}${t.title}`,
       TacheParente: parentTitle,
       Description: stripHtmlForExport(t.description),
       Statut: statuses.find((s) => s.id === t.statusId)?.name ?? "",
-      Priorite: t.priority,
+      Priorite: PRIORITY_EXPORT_LABELS[t.priority] ?? t.priority,
       Assigne: users.find((u) => u.id === t.assigneeId)?.displayName ?? "",
       Debut: t.startDate ?? "",
       Echeance: t.dueDate ?? "",
@@ -109,16 +201,87 @@ export async function exportTasksToCsv(
   );
 }
 
-export async function exportProjectToExcel(
-  project: Project,
+export function buildProjectExcelWorkbook(
   tasks: TaskSummary[],
   statuses: ProjectStatus[],
   customFields: CustomField[],
   users: UserProfile[],
-): Promise<string> {
+  rootOrderIds?: string[],
+): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
-  const flatRows = buildFlatRows(tasks, statuses, users);
-  const wsTasks = XLSX.utils.json_to_sheet(flatRows);
+  const ordered = orderTasksHierarchically(tasks, rootOrderIds);
+
+  // Formatage fidèle à la vue Tableur : #, Nom (avec indentation ↳ sous la tâche parente),
+  // Assigné à, Statut, Date d'échéance, Priorité, puis colonnes détaillées + champs personnalisés.
+  const headers: string[] = [
+    "#",
+    "Nom",
+    "Assigné à",
+    "Statut",
+    "Date d'échéance",
+    "Priorité",
+    "Date de début",
+    "Temps passé",
+    "Estimation",
+    "Tags",
+    "Jalon",
+    "Tâche parente",
+    "Description",
+    ...customFields.map((cf) => cf.name),
+  ];
+
+  const aoa: (string | number)[][] = [headers];
+  const rowMeta: XLSX.RowInfo[] = [{}]; // Ligne d'en-tête
+
+  for (const { task: t, depth, rowNumber, parentTitle } of ordered) {
+    const indent = depth > 0 ? `${"  ".repeat(depth)}↳ ` : "";
+    const statusName = statuses.find((s) => s.id === t.statusId)?.name ?? "";
+    const assigneeName = users.find((u) => u.id === t.assigneeId)?.displayName ?? "";
+    const tagsLabel = t.tags.map((tg) => `#${tg.name}`).join(", ");
+    const cfValues = customFields.map((cf) => {
+      const val = t.customFieldValues[cf.id];
+      if (val === true) return "Oui";
+      if (val === false || val === undefined || val === null) return "";
+      return String(val);
+    });
+
+    aoa.push([
+      rowNumber,
+      `${indent}${t.title}`,
+      assigneeName,
+      statusName,
+      t.dueDate ?? "",
+      PRIORITY_EXPORT_LABELS[t.priority] ?? t.priority,
+      t.startDate ?? "",
+      formatDuration(t.trackedSeconds),
+      formatEstimatedMinutes(t.estimatedMinutes),
+      tagsLabel,
+      t.isMilestone ? "Oui" : "Non",
+      parentTitle,
+      stripHtmlForExport(t.description),
+      ...cfValues,
+    ]);
+
+    // Niveau de plan natif Excel : permet de replier/déplier les sous-tâches sous leur tâche parente
+    rowMeta.push(depth > 0 ? { level: Math.min(7, depth) } : {});
+  }
+
+  const wsTasks = XLSX.utils.aoa_to_sheet(aoa);
+  wsTasks["!rows"] = rowMeta;
+  wsTasks["!cols"] = headers.map((header, colIdx) => {
+    let maxLen = header.length;
+    for (let r = 1; r < aoa.length; r += 1) {
+      const cellStr = String(aoa[r]?.[colIdx] ?? "");
+      const firstLineLen = cellStr.split("\n")[0]?.length ?? 0;
+      if (firstLineLen > maxLen) maxLen = firstLineLen;
+    }
+    const minW = colIdx === 0 ? 8 : colIdx === 1 ? 34 : 12;
+    const maxW = colIdx === 1 || colIdx === 12 ? 52 : 28;
+    return { wch: Math.min(maxW, Math.max(minW, maxLen + 3)) };
+  });
+  if (wsTasks["!ref"]) {
+    wsTasks["!autofilter"] = { ref: wsTasks["!ref"] };
+  }
   XLSX.utils.book_append_sheet(wb, wsTasks, "Taches");
 
   const wsStatuses = XLSX.utils.json_to_sheet(
@@ -129,6 +292,7 @@ export async function exportProjectToExcel(
       Ordre: s.position,
     })),
   );
+  wsStatuses["!cols"] = [{ wch: 24 }, { wch: 16 }, { wch: 12 }, { wch: 10 }];
   XLSX.utils.book_append_sheet(wb, wsStatuses, "Statuts");
 
   if (customFields.length > 0) {
@@ -140,9 +304,22 @@ export async function exportProjectToExcel(
         Options: f.options.join(", "),
       })),
     );
+    wsFields["!cols"] = [{ wch: 24 }, { wch: 14 }, { wch: 10 }, { wch: 32 }];
     XLSX.utils.book_append_sheet(wb, wsFields, "ChampsCustom");
   }
 
+  return wb;
+}
+
+export async function exportProjectToExcel(
+  project: Project,
+  tasks: TaskSummary[],
+  statuses: ProjectStatus[],
+  customFields: CustomField[],
+  users: UserProfile[],
+  rootOrderIds?: string[],
+): Promise<string> {
+  const wb = buildProjectExcelWorkbook(tasks, statuses, customFields, users, rootOrderIds);
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
   return ipcClient.saveExportFile(
     `${safeFileSlug(project.name)}.xlsx`,
@@ -458,12 +635,14 @@ export async function parseCsvOrExcelTasks(file: File): Promise<ImportedTaskRow[
     const milestoneRaw = pickField(rec, ["jalon", "milestone"]).toLowerCase();
 
     rows.push({
-      title,
+      title: title.replace(/^↳\s*/, "").trim(),
       description: pickField(rec, ["description", "desc"]) || undefined,
       statusName: pickField(rec, ["statut", "status"]) || undefined,
       priority: normalizePriority(pickField(rec, ["priorite", "priority"])),
-      startDate: pickField(rec, ["debut", "start", "start_date", "startdate"]) || undefined,
-      dueDate: pickField(rec, ["echeance", "due", "due_date", "duedate"]) || undefined,
+      startDate:
+        pickField(rec, ["debut", "date de debut", "start", "start_date", "startdate"]) || undefined,
+      dueDate:
+        pickField(rec, ["echeance", "date d'echeance", "due", "due_date", "duedate"]) || undefined,
       estimatedMinutes: Number.isFinite(estNum) && estNum > 0 ? Math.round(estNum) : undefined,
       isMilestone:
         milestoneRaw === "oui" ||

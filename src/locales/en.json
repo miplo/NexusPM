@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.0.2 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.0.3 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -484,11 +484,19 @@
     "dependsOn": "Depends on",
     "taskLabel": "Task",
     "noDatedTasks": "Add start or due dates to tasks to schedule them on the Gantt timeline.",
-    "dragHint": "Drag any bar to shift dates or drag left/right edges to resize.",
+    "dragHint": "Drag any bar to shift dates, drag edges to resize, or drag left/right connector dots between blocks to link a 1↔1 dependency.",
     "collapseAll": "Collapse all",
     "expandAll": "Expand all",
     "sortAsc": "Sort tasks (A → Z)",
-    "sortDesc": "Sort tasks (Z → A)"
+    "sortDesc": "Sort tasks (Z → A)",
+    "connectLeft": "Input connector (predecessor)",
+    "connectRight": "Output connector (successor)",
+    "handleFreeHint": "Drag to another block to create a dependency (1↔1)",
+    "handleOccupiedHint": "Already linked (1↔1): {{title}}. Delete the existing dependency first to relink.",
+    "linkSelfError": "A task cannot depend on itself.",
+    "linkOneToOneOutError": "1↔1 rule: this task already has an outgoing dependency. Remove the existing dependency first.",
+    "linkOneToOneInError": "1↔1 rule: the target task already depends on another task. Remove the existing dependency first.",
+    "linkCycleError": "Cyclic dependency rejected: these tasks are already connected."
   },
   "calendar": {
     "month": "Month",
@@ -616,11 +624,12 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.0.2)",
-      "recent1": "Enhanced PDF export automatically embedding rendered charts from both the Project Dashboard and Home page.",
-      "recent2": "New subtasks now inherit the parent task's assignee by default whenever one is set.",
-      "recent3": "Expand/Collapse-all chevron next to Name in Table View and full pagination on the Audit Log page.",
-      "historyTitle": "Previous versions history (v1.0.1 → v2.0.1)",
+      "recentTitle": "Latest updates (v2.0.3)",
+      "recent1": "List View: project header, tabs, filters, and quick-add task bar now stay frozen at the top while scrolling the task list.",
+      "recent2": "Excel (.xlsx) export formatted like Table View: subtasks appear row-by-row directly beneath their parent task with hierarchical numbering and native Excel outline grouping.",
+      "recent3": "Gantt View: left/right connector dots on every block to drag-and-drop dependencies on the fly with strict 1↔1 enforcement.",
+      "historyTitle": "Previous versions history (v1.0.1 → v2.0.2)",
+      "history202": "PDF export embedding Dashboard & Home charts, default assignee inheritance for subtasks, Table View expand/collapse-all chevron, and paginated Audit Log.",
       "history201": "Clickable Markdown/external links in the About modal via opener, native README badges rendering, and clean GitHub Sponsors link.",
       "history200": "Built-in auto-updater via GitHub Releases (tauri-plugin-updater), automatic pre-update vault backup, and full Local → PostgreSQL migration including all encrypted attachments (SHA-256 + OCTET_LENGTH).",
       "history111": "Hours + minutes estimates, intra-column Kanban drag reordering, Gantt click-to-sort on TASK, Mind Map connector fix, removable Plan cities, Audit Log in sidebar footer, reliable Notifications & IT Migration tab.",

@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
@@ -10,8 +11,17 @@ import {
   Link2,
   Plus,
   Trash2,
+  X,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectStatus, TaskDependency, TaskSummary } from "@core/ipc/client";
 import { Button, HelpTip, Select, requestDeleteConfirmation } from "@shared/index";
@@ -72,6 +82,37 @@ interface DragState {
   deltaDays: number;
 }
 
+interface LinkDragState {
+  sourceTask: TaskSummary;
+  sourceSide: "left" | "right";
+  startX: number;
+  startY: number;
+  currentX: number;
+  currentY: number;
+  hoveredTaskId: string | null;
+}
+
+function createsDependencyCycle(
+  predId: string,
+  succId: string,
+  deps: TaskDependency[],
+): boolean {
+  if (predId === succId) return true;
+  // Si predId dépend déjà (directement ou transitivement) de succId, alors succId -> predId ferait un cycle
+  const visited = new Set<string>();
+  const stack = [predId];
+  while (stack.length > 0) {
+    const cur = stack.pop()!;
+    if (cur === succId) return true;
+    if (visited.has(cur)) continue;
+    visited.add(cur);
+    for (const d of deps) {
+      if (d.taskId === cur) stack.push(d.dependsOnTaskId);
+    }
+  }
+  return false;
+}
+
 export function GanttView({
   tasks,
   allTasks,
@@ -86,11 +127,49 @@ export function GanttView({
   const { t, i18n } = useTranslation();
   const [zoom, setZoom] = useState<GanttZoom>("week");
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [linkDrag, setLinkDrag] = useState<LinkDragState | null>(null);
+  const [linkNotice, setLinkNotice] = useState<string | null>(null);
   const [depFromId, setDepFromId] = useState("");
   const [depToId, setDepToId] = useState("");
+  const timelineGridRef = useRef<HTMLDivElement | null>(null);
   // Sous-tâches affichées par défaut ; `collapsedIds` mémorise celles repliées manuellement
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [titleSort, setTitleSort] = useState<"none" | "asc" | "desc">("none");
+
+  const incomingDepByTask = useMemo(() => {
+    const map = new Map<string, TaskDependency>();
+    for (const d of dependencies) {
+      map.set(d.taskId, d);
+    }
+    return map;
+  }, [dependencies]);
+
+  const outgoingDepByTask = useMemo(() => {
+    const map = new Map<string, TaskDependency>();
+    for (const d of dependencies) {
+      map.set(d.dependsOnTaskId, d);
+    }
+    return map;
+  }, [dependencies]);
+
+  const validateOneToOneLink = useCallback(
+    (predId: string, succId: string): { ok: true } | { ok: false; reason: string } => {
+      if (predId === succId) {
+        return { ok: false, reason: t("gantt.linkSelfError") };
+      }
+      if (outgoingDepByTask.has(predId)) {
+        return { ok: false, reason: t("gantt.linkOneToOneOutError") };
+      }
+      if (incomingDepByTask.has(succId)) {
+        return { ok: false, reason: t("gantt.linkOneToOneInError") };
+      }
+      if (createsDependencyCycle(predId, succId, dependencies)) {
+        return { ok: false, reason: t("gantt.linkCycleError") };
+      }
+      return { ok: true };
+    },
+    [dependencies, incomingDepByTask, outgoingDepByTask, t],
+  );
 
   const pxPerDay = PX_PER_DAY[zoom];
   const locale = i18n.language?.startsWith("en") ? "en-US" : "fr-FR";
@@ -297,9 +376,120 @@ export function GanttView({
     return map;
   }, [scheduledRows, drag, rangeStart, pxPerDay]);
 
+  // Glisser-déposer d'un connecteur (point gauche/droit) vers un autre bloc pour créer une dépendance 1↔1
+  useEffect(() => {
+    if (!linkDrag) return;
+
+    const findTaskAtLocalPoint = (lx: number, ly: number, sourceId: string): string | null => {
+      const rowIdx = Math.floor(ly / ROW_HEIGHT);
+      if (rowIdx < 0 || rowIdx >= scheduledRows.length) return null;
+      const rowTask = scheduledRows[rowIdx]?.task;
+      if (!rowTask || rowTask.id === sourceId) return null;
+      const c = barCoords.get(rowTask.id);
+      if (!c) return null;
+      // Zone de capture tolérante (+/- 18px autour des bords gauche/droite du bloc)
+      if (lx >= c.left - 18 && lx <= c.left + c.width + 18) {
+        return rowTask.id;
+      }
+      return null;
+    };
+
+    const getLocalCoords = (clientX: number, clientY: number) => {
+      const rect = timelineGridRef.current?.getBoundingClientRect();
+      if (!rect) return { lx: linkDrag.currentX, ly: linkDrag.currentY };
+      return { lx: clientX - rect.left, ly: clientY - rect.top };
+    };
+
+    const onMove = (e: PointerEvent) => {
+      const { lx, ly } = getLocalCoords(e.clientX, e.clientY);
+      setLinkDrag((prev) => {
+        if (!prev) return null;
+        const hovered = findTaskAtLocalPoint(lx, ly, prev.sourceTask.id);
+        return {
+          ...prev,
+          currentX: lx,
+          currentY: ly,
+          hoveredTaskId: hovered,
+        };
+      });
+    };
+
+    const onUp = (e: PointerEvent) => {
+      const { lx, ly } = getLocalCoords(e.clientX, e.clientY);
+      const targetIdFromPoint = findTaskAtLocalPoint(lx, ly, linkDrag.sourceTask.id);
+      const targetEl =
+        typeof document !== "undefined" && typeof document.elementFromPoint === "function"
+          ? document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-gantt-task-id]")
+          : null;
+      const targetId =
+        targetIdFromPoint ??
+        targetEl?.getAttribute("data-gantt-task-id") ??
+        linkDrag.hoveredTaskId;
+
+      if (targetId && targetId !== linkDrag.sourceTask.id) {
+        const predId = linkDrag.sourceSide === "right" ? linkDrag.sourceTask.id : targetId;
+        const succId = linkDrag.sourceSide === "right" ? targetId : linkDrag.sourceTask.id;
+        const check = validateOneToOneLink(predId, succId);
+        if (!check.ok) {
+          setLinkNotice(check.reason);
+        } else {
+          setLinkNotice(null);
+          onAddDependency(succId, predId);
+        }
+      }
+      setLinkDrag(null);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+  }, [linkDrag, scheduledRows, barCoords, validateOneToOneLink, onAddDependency]);
+
+  const startLinkFromHandle = (
+    e: ReactPointerEvent,
+    task: TaskSummary,
+    side: "left" | "right",
+    coords: { rowIdx: number; left: number; width: number },
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!canWrite) return;
+
+    if (side === "right" && outgoingDepByTask.has(task.id)) {
+      setLinkNotice(t("gantt.linkOneToOneOutError"));
+      return;
+    }
+    if (side === "left" && incomingDepByTask.has(task.id)) {
+      setLinkNotice(t("gantt.linkOneToOneInError"));
+      return;
+    }
+
+    setLinkNotice(null);
+    const startX = side === "right" ? coords.left + coords.width : coords.left;
+    const startY = coords.rowIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+    setLinkDrag({
+      sourceTask: task,
+      sourceSide: side,
+      startX,
+      startY,
+      currentX: startX,
+      currentY: startY,
+      hoveredTaskId: null,
+    });
+  };
+
   const handleLinkSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!depFromId || !depToId || depFromId === depToId) return;
+    const check = validateOneToOneLink(depFromId, depToId);
+    if (!check.ok) {
+      setLinkNotice(check.reason);
+      return;
+    }
+    setLinkNotice(null);
     onAddDependency(depToId, depFromId);
     setDepFromId("");
     setDepToId("");
@@ -355,6 +545,26 @@ export function GanttView({
           </div>
         </div>
       </div>
+
+      {linkNotice ? (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{linkNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLinkNotice(null)}
+            aria-label={t("common.close")}
+            className="rounded p-0.5 opacity-75 hover:opacity-100 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
 
       {scheduledRows.length === 0 ? (
         <div className="rounded-xl border border-border-default bg-bg-elevated p-8 text-center text-sm text-text-muted">
@@ -475,6 +685,7 @@ export function GanttView({
 
               {/* Grille & Barres */}
               <div
+                ref={timelineGridRef}
                 style={{ height: scheduledRows.length * ROW_HEIGHT }}
                 className="relative select-none"
               >
@@ -503,6 +714,26 @@ export function GanttView({
                     >
                       <path d="M0,0 L0,6 L6,3 z" fill="#6366F1" />
                     </marker>
+                    <marker
+                      id="gantt-arrow-preview-ok"
+                      markerWidth="8"
+                      markerHeight="8"
+                      refX="6"
+                      refY="3"
+                      orient="auto"
+                    >
+                      <path d="M0,0 L0,6 L6,3 z" fill="#10B981" />
+                    </marker>
+                    <marker
+                      id="gantt-arrow-preview-bad"
+                      markerWidth="8"
+                      markerHeight="8"
+                      refX="6"
+                      refY="3"
+                      orient="auto"
+                    >
+                      <path d="M0,0 L0,6 L6,3 z" fill="#EF4444" />
+                    </marker>
                   </defs>
                   {dependencies.map((dep) => {
                     const from = barCoords.get(dep.dependsOnTaskId);
@@ -529,6 +760,60 @@ export function GanttView({
                       />
                     );
                   })}
+
+                  {/* Aperçu temps réel de la liaison en cours de glisser-déposer */}
+                  {linkDrag
+                    ? (() => {
+                        let endX = linkDrag.currentX;
+                        let endY = linkDrag.currentY;
+                        let stroke = "#6366F1";
+                        let marker = "url(#gantt-arrow)";
+
+                        if (linkDrag.hoveredTaskId) {
+                          const predId =
+                            linkDrag.sourceSide === "right"
+                              ? linkDrag.sourceTask.id
+                              : linkDrag.hoveredTaskId;
+                          const succId =
+                            linkDrag.sourceSide === "right"
+                              ? linkDrag.hoveredTaskId
+                              : linkDrag.sourceTask.id;
+                          const valid = validateOneToOneLink(predId, succId).ok;
+                          const targetCoords = barCoords.get(linkDrag.hoveredTaskId);
+                          if (targetCoords) {
+                            endX =
+                              linkDrag.sourceSide === "right"
+                                ? targetCoords.left
+                                : targetCoords.left + targetCoords.width;
+                            endY = targetCoords.rowIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+                          }
+                          stroke = valid ? "#10B981" : "#EF4444";
+                          marker = valid
+                            ? "url(#gantt-arrow-preview-ok)"
+                            : "url(#gantt-arrow-preview-bad)";
+                        }
+
+                        const dx = Math.max(24, Math.abs(endX - linkDrag.startX) * 0.45);
+                        const c1x =
+                          linkDrag.sourceSide === "right"
+                            ? linkDrag.startX + dx
+                            : linkDrag.startX - dx;
+                        const c2x =
+                          linkDrag.sourceSide === "right" ? endX - dx : endX + dx;
+                        const pathD = `M ${linkDrag.startX} ${linkDrag.startY} C ${c1x} ${linkDrag.startY}, ${c2x} ${endY}, ${endX} ${endY}`;
+
+                        return (
+                          <path
+                            d={pathD}
+                            fill="none"
+                            stroke={stroke}
+                            strokeWidth={2.25}
+                            strokeDasharray="6 4"
+                            markerEnd={marker}
+                          />
+                        );
+                      })()
+                    : null}
                 </svg>
 
                 {/* Lignes & Barres */}
@@ -536,6 +821,74 @@ export function GanttView({
                   const coords = barCoords.get(task.id)!;
                   const stColor =
                     statuses.find((s) => s.id === task.statusId)?.color ?? "#6366F1";
+                  const hasIncoming = incomingDepByTask.has(task.id);
+                  const hasOutgoing = outgoingDepByTask.has(task.id);
+                  const incomingPredTitle = hasIncoming
+                    ? allVisibleForDeps.find(
+                        (tk) => tk.id === incomingDepByTask.get(task.id)?.dependsOnTaskId,
+                      )?.title ?? ""
+                    : "";
+                  const outgoingSuccTitle = hasOutgoing
+                    ? allVisibleForDeps.find(
+                        (tk) => tk.id === outgoingDepByTask.get(task.id)?.taskId,
+                      )?.title ?? ""
+                    : "";
+
+                  const isLinkTarget =
+                    linkDrag !== null && linkDrag.sourceTask.id !== task.id;
+                  const linkTargetCheck = isLinkTarget
+                    ? validateOneToOneLink(
+                        linkDrag.sourceSide === "right" ? linkDrag.sourceTask.id : task.id,
+                        linkDrag.sourceSide === "right" ? task.id : linkDrag.sourceTask.id,
+                      )
+                    : null;
+                  const isHoveredTarget = isLinkTarget && linkDrag.hoveredTaskId === task.id;
+                  const targetRingClass = isHoveredTarget
+                    ? linkTargetCheck?.ok
+                      ? "ring-2 ring-emerald-400 ring-offset-1"
+                      : "ring-2 ring-rose-500 ring-offset-1"
+                    : isLinkTarget && linkTargetCheck?.ok
+                      ? "ring-1 ring-emerald-400/60"
+                      : "";
+
+                  const renderHandle = (side: "left" | "right") => {
+                    if (!canWrite) return null;
+                    const isOccupied = side === "left" ? hasIncoming : hasOutgoing;
+                    const linkedName = side === "left" ? incomingPredTitle : outgoingSuccTitle;
+                    const isHighlightedTargetSide =
+                      isLinkTarget &&
+                      linkTargetCheck?.ok &&
+                      ((linkDrag.sourceSide === "right" && side === "left") ||
+                        (linkDrag.sourceSide === "left" && side === "right"));
+
+                    return (
+                      <button
+                        type="button"
+                        data-gantt-handle={side}
+                        data-gantt-task-id={task.id}
+                        aria-label={
+                          side === "left"
+                            ? `${t("gantt.connectLeft")} — ${task.title}`
+                            : `${t("gantt.connectRight")} — ${task.title}`
+                        }
+                        title={
+                          isOccupied
+                            ? t("gantt.handleOccupiedHint", { title: linkedName })
+                            : t("gantt.handleFreeHint")
+                        }
+                        onPointerDown={(e) => startLinkFromHandle(e, task, side, coords)}
+                        className={`absolute top-1/2 z-30 h-3 w-3 -translate-y-1/2 rounded-full border-2 border-white shadow-xs transition-transform ${
+                          side === "left" ? "-left-2" : "-right-2"
+                        } ${
+                          isHighlightedTargetSide
+                            ? "scale-125 bg-emerald-500 ring-2 ring-emerald-300/80 cursor-crosshair"
+                            : isOccupied
+                              ? "bg-indigo-600 ring-2 ring-indigo-300/70 cursor-not-allowed"
+                              : "bg-brand-500 opacity-85 hover:scale-125 hover:opacity-100 hover:bg-brand-600 cursor-crosshair"
+                        }`}
+                      />
+                    );
+                  };
 
                   return (
                     <div
@@ -547,25 +900,33 @@ export function GanttView({
                     >
                       {task.isMilestone ? (
                         <div
-                          onPointerDown={(e) => {
-                            if (!canWrite) return;
-                            e.stopPropagation();
-                            setDrag({
-                              task,
-                              mode: "move",
-                              originX: e.clientX,
-                              origStart: start,
-                              origEnd: end,
-                              deltaDays: 0,
-                            });
-                          }}
-                          onDoubleClick={() => onSelectTask(task.id)}
-                          style={{ left: coords.left }}
-                          title={`${task.title} (${formatIsoDay(start)})`}
-                          className="absolute top-3 z-20 flex h-5 w-5 rotate-45 items-center justify-center rounded-xs bg-amber-500 shadow-sm cursor-grab active:cursor-grabbing"
-                        />
+                          data-gantt-task-id={task.id}
+                          style={{ left: coords.left, width: coords.width }}
+                          className={`group absolute top-2 z-20 flex h-7 items-center justify-center rounded-md ${targetRingClass}`}
+                        >
+                          {renderHandle("left")}
+                          <div
+                            onPointerDown={(e) => {
+                              if (!canWrite) return;
+                              e.stopPropagation();
+                              setDrag({
+                                task,
+                                mode: "move",
+                                originX: e.clientX,
+                                origStart: start,
+                                origEnd: end,
+                                deltaDays: 0,
+                              });
+                            }}
+                            onDoubleClick={() => onSelectTask(task.id)}
+                            title={`${task.title} (${formatIsoDay(start)})`}
+                            className="flex h-5 w-5 rotate-45 items-center justify-center rounded-xs bg-amber-500 shadow-sm cursor-grab active:cursor-grabbing"
+                          />
+                          {renderHandle("right")}
+                        </div>
                       ) : (
                         <div
+                          data-gantt-task-id={task.id}
                           onPointerDown={(e) => {
                             if (!canWrite) return;
                             setDrag({
@@ -587,8 +948,9 @@ export function GanttView({
                           title={`${task.title} (${formatIsoDay(start)} → ${formatIsoDay(end)})`}
                           className={`group absolute z-20 flex items-center rounded-md px-2 text-[11px] font-medium text-white shadow-xs cursor-grab active:cursor-grabbing ${
                             depth > 0 ? "top-2.5 h-6" : "top-2 h-7"
-                          }`}
+                          } ${targetRingClass}`}
                         >
+                          {renderHandle("left")}
                           {canWrite ? (
                             <span
                               onPointerDown={(e) => {
@@ -602,7 +964,7 @@ export function GanttView({
                                   deltaDays: 0,
                                 });
                               }}
-                              className="absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize rounded-l-md bg-black/15 opacity-0 group-hover:opacity-100"
+                              className="absolute left-1 top-0 bottom-0 w-1.5 cursor-ew-resize bg-black/15 opacity-0 group-hover:opacity-100"
                             />
                           ) : null}
                           <span className="truncate">{task.title}</span>
@@ -619,9 +981,10 @@ export function GanttView({
                                   deltaDays: 0,
                                 });
                               }}
-                              className="absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize rounded-r-md bg-black/15 opacity-0 group-hover:opacity-100"
+                              className="absolute right-1 top-0 bottom-0 w-1.5 cursor-ew-resize bg-black/15 opacity-0 group-hover:opacity-100"
                             />
                           ) : null}
+                          {renderHandle("right")}
                         </div>
                       )}
                     </div>

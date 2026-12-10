@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Gestion de projet moderne, sécurisée et hybride",
-    "milestoneBadge": "v2.0.2 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.0.3 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Annuler",
@@ -484,11 +484,19 @@
     "dependsOn": "Dépend de",
     "taskLabel": "Tâche",
     "noDatedTasks": "Ajoutez une date de début ou d'échéance à vos tâches pour les piloter sur la timeline Gantt.",
-    "dragHint": "Glissez une barre pour décaler ses dates ou étirez ses bords pour redimensionner.",
+    "dragHint": "Glissez une barre pour décaler ses dates, étirez ses bords pour redimensionner ou reliez les points gauche/droite entre deux blocs (1↔1).",
     "collapseAll": "Tout replier",
     "expandAll": "Tout déplier",
     "sortAsc": "Trier les tâches (A → Z)",
-    "sortDesc": "Trier les tâches (Z → A)"
+    "sortDesc": "Trier les tâches (Z → A)",
+    "connectLeft": "Connecteur entrée (prédécesseur)",
+    "connectRight": "Connecteur sortie (successeur)",
+    "handleFreeHint": "Glisser vers un autre bloc pour créer une dépendance (1↔1)",
+    "handleOccupiedHint": "Déjà connecté (1↔1) : {{title}}. Supprimez la dépendance existante pour reconnecter.",
+    "linkSelfError": "Une tâche ne peut pas dépendre d'elle-même.",
+    "linkOneToOneOutError": "Règle 1↔1 : cette tâche a déjà une dépendance sortante. Supprimez d'abord la dépendance existante.",
+    "linkOneToOneInError": "Règle 1↔1 : la tâche cible dépend déjà d'une autre tâche. Supprimez d'abord la dépendance existante.",
+    "linkCycleError": "Dépendance cyclique refusée : ces deux tâches sont déjà reliées."
   },
   "calendar": {
     "month": "Mois",
@@ -616,11 +624,12 @@
       "title": "Nouveautés & Feuille de route",
       "subtitle": "Dernières évolutions livrées dans NexusPM et prochaines fonctionnalités annoncées.",
       "dismiss": "Masquer les annonces",
-      "recentTitle": "Dernières nouveautés (v2.0.2)",
-      "recent1": "Export PDF enrichi avec inclusion automatique des graphiques sur le Tableau de bord projet et la page d'Accueil.",
-      "recent2": "Héritage automatique de l'assigné (« Assigné à ») de la tâche parente lors de la création d'une sous-tâche.",
-      "recent3": "Chevron Tout déplier / Tout replier à côté de « Nom » en vue Tableur et pagination complète du Journal d'audit.",
-      "historyTitle": "Historique des versions précédentes (v1.0.1 → v2.0.1)",
+      "recentTitle": "Dernières nouveautés (v2.0.3)",
+      "recent1": "Vue Liste : en-tête projet, onglets, filtres et barre « Titre de la nouvelle tâche… » désormais figés en haut pendant le défilement.",
+      "recent2": "Export Excel (.xlsx) aligné sur la vue Tableur : chaque sous-tâche est placée ligne par ligne directement sous sa tâche parente (avec numérotation hiérarchique et plan pliable Excel).",
+      "recent3": "Vue Gantt : points de connexion gauche/droite sur chaque bloc pour créer une dépendance à la volée par glisser-déposer (règle stricte 1↔1).",
+      "historyTitle": "Historique des versions précédentes (v1.0.1 → v2.0.2)",
+      "history202": "Export PDF avec graphiques (Tableau de bord & Accueil), héritage « Assigné à » des sous-tâches, chevron Tout déplier/replier en vue Tableur et pagination du Journal d'audit.",
       "history201": "Liens cliquables dans la modale À propos via opener, rendu natif des badges README et lien GitHub Sponsors nettoyé.",
       "history200": "Mise à jour automatique intégrée via GitHub Releases (tauri-plugin-updater), sauvegarde auto du coffre local et migration complète Local → PostgreSQL incluant toutes les pièces jointes chiffrées (SHA-256 + OCTET_LENGTH).",
       "history111": "Estimation H+min, réordonnancement intra-colonne Kanban, tri Gantt sur TÂCHE, connecteurs Carte mentale, retrait villes Plan, Journal d'audit en bas de sidebar, Notifications fiabilisées & Migration IT.",

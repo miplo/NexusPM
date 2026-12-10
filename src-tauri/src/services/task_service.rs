@@ -614,7 +614,30 @@ pub fn add_task_dependency(
     depends_on_task_id: Uuid,
     dependency_type: Option<String>,
 ) -> AppResult<TaskDependency> {
-    require_task_perm(store, actor, task_id, Permission::WriteTask)?;
+    let project_id = require_task_perm(store, actor, task_id, Permission::WriteTask)?;
+    if task_id == depends_on_task_id {
+        return Err(AppError::Validation(
+            "Une tâche ne peut pas dépendre d'elle-même.".into(),
+        ));
+    }
+
+    // Règle stricte 1↔1 : chaque tâche ne peut avoir au plus qu'un seul prédécesseur (entrée)
+    // et au plus qu'un seul successeur (sortie).
+    let existing = store.list_project_dependencies(project_id)?;
+    if existing.iter().any(|d| d.task_id == task_id) {
+        return Err(AppError::Validation(
+            "Dépendance 1↔1 uniquement : cette tâche dépend déjà d'une autre tâche. Supprimez d'abord la dépendance existante.".into(),
+        ));
+    }
+    if existing
+        .iter()
+        .any(|d| d.depends_on_task_id == depends_on_task_id)
+    {
+        return Err(AppError::Validation(
+            "Dépendance 1↔1 uniquement : la tâche prédécesseur est déjà liée à une autre tâche. Supprimez d'abord la dépendance existante.".into(),
+        ));
+    }
+
     let dep = store.add_task_dependency(
         task_id,
         depends_on_task_id,
