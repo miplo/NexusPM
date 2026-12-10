@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.1.2 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.1.3 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -625,11 +625,12 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.1.2)",
-      "recent1": "List View: fixed scrolling using an Excel-style Freeze Panes layout — top headers and quick-add stay pinned while task groups scroll smoothly underneath.",
-      "recent2": "Table View: added batch Delete in the selection action bar, protected by the irreversible deletion confirmation modal.",
-      "recent3": "Gantt View: drag-and-drop row reordering for parent tasks and subtasks with synchronized drop indicators and full persistence (Local & PostgreSQL).",
-      "historyTitle": "Previous versions history (v1.0.1 → v2.1.1)",
+      "recentTitle": "Latest updates (v2.1.3)",
+      "recent1": "Kanban View: added a floating DragOverlay that smoothly follows the mouse pointer across all columns with full-card grab support.",
+      "recent2": "Kanban View: pointer-first collision detection (pointerWithin) fixing drops into empty columns (including an empty middle In Progress column) with a clear Drop here zone.",
+      "recent3": "Kanban View: instant optimistic UI updates when moving cards across or within columns for smooth, bounce-free dragging.",
+      "historyTitle": "Previous versions history (v1.0.1 → v2.1.2)",
+      "history212": "Excel-style Freeze Panes List View scrolling fix, Table View batch delete with confirmation modal, and Gantt drag-and-drop row reordering.",
       "history211": "AI Assistant configuration (Google Gemini): added gemini-3.8-flash model alongside gemini-2.5-pro and gemini-2.5-flash.",
       "history210": "Built-in BYOK AI Assistant (Windows Credential Manager, Ctrl+J drawer, @dnd-kit Validation SAS, and atomic dual-backend execution).",
       "history203": "Frozen List View header through quick-add bar, hierarchical Table-formatted Excel (.xlsx) export, and 1↔1 drag-and-drop Gantt dependency connectors.",
@@ -983,6 +984,9 @@
       "task": "This task along with its subtasks, checklists, comments, attachments, and time entries will be permanently erased.",
       "channel": "All messages and attachments posted in this channel will be permanently erased."
     }
+  },
+  "kanban": {
+    "dropHere": "Drop here"
   },
   "tableView": {
     "selectedCount": "{{count}} task(s) selected",

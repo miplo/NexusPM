@@ -8,6 +8,7 @@ import { useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { useThemeStore } from "@core/theme/useThemeStore";
 import * as XLSX from "xlsx";
 import { buildProjectExcelWorkbook } from "@modules/audit-export";
+import { kanbanCollisionDetection } from "@modules/views";
 import App from "./App";
 
 async function bootstrapAdminSession() {
@@ -166,16 +167,16 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.1.2 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.1.3 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v2.1.2").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v2.1.3").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("10 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole("button", { name: /rechercher une mise à jour/i }));
     expect(
-      await screen.findByText(/votre version v2\.1\.2 de nexuspm est à jour/i),
+      await screen.findByText(/votre version v2\.1\.3 de nexuspm est à jour/i),
     ).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
@@ -562,5 +563,78 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
       expect(screen.queryByText("Ligne Beta")).not.toBeInTheDocument();
     });
     expect(screen.getByText("Ligne Gamma")).toBeInTheDocument();
+  });
+
+  it("couvre la v2.1.3 : détection collision Kanban sur colonne centrale vide (En cours) depuis gauche et droite", () => {
+    const mkRect = (left: number, top: number, width: number, height: number) => ({
+      left,
+      top,
+      right: left + width,
+      bottom: top + height,
+      width,
+      height,
+    });
+
+    // 3 colonnes : À faire (x=0..288, pleine), En cours (x=304..592, VIDE), Terminé (x=608..896, pleine)
+    const droppableRects = new Map([
+      ["kanban-col:todo", mkRect(0, 0, 288, 600)],
+      ["card-left-1", mkRect(12, 60, 264, 120)],
+      ["card-left-2", mkRect(12, 196, 264, 120)],
+      ["kanban-col:in_progress", mkRect(304, 0, 288, 600)],
+      ["kanban-col:done", mkRect(608, 0, 288, 600)],
+      ["card-right-1", mkRect(620, 60, 264, 120)],
+      ["card-right-2", mkRect(620, 196, 264, 120)],
+    ]);
+
+    const droppableContainers = Array.from(droppableRects.keys()).map((id) => ({
+      id,
+      key: id,
+      disabled: false,
+      node: { current: null },
+      rect: { current: droppableRects.get(id)! },
+      data: { current: {} },
+    }));
+
+    // Glisser depuis la colonne gauche au milieu de la colonne centrale vide "En cours" (x=448, y=250)
+    const hitFromLeft = kanbanCollisionDetection({
+      active: {
+        id: "card-left-1",
+        data: { current: {} },
+        rect: { current: { initial: mkRect(12, 60, 264, 120), translated: mkRect(316, 190, 264, 120) } },
+      },
+      collisionRect: mkRect(316, 190, 264, 120),
+      droppableRects,
+      droppableContainers,
+      pointerCoordinates: { x: 448, y: 250 },
+    });
+    expect(hitFromLeft[0]?.id).toBe("kanban-col:in_progress");
+
+    // Glisser depuis la colonne droite au milieu de la colonne centrale vide "En cours" (x=420, y=240)
+    const hitFromRight = kanbanCollisionDetection({
+      active: {
+        id: "card-right-1",
+        data: { current: {} },
+        rect: { current: { initial: mkRect(620, 60, 264, 120), translated: mkRect(310, 180, 264, 120) } },
+      },
+      collisionRect: mkRect(310, 180, 264, 120),
+      droppableRects,
+      droppableContainers,
+      pointerCoordinates: { x: 420, y: 240 },
+    });
+    expect(hitFromRight[0]?.id).toBe("kanban-col:in_progress");
+
+    // Survoler une carte précise dans la colonne droite retourne bien la carte (pas juste la colonne)
+    const hitRightCard = kanbanCollisionDetection({
+      active: {
+        id: "card-left-1",
+        data: { current: {} },
+        rect: { current: { initial: mkRect(12, 60, 264, 120), translated: mkRect(620, 200, 264, 120) } },
+      },
+      collisionRect: mkRect(620, 200, 264, 120),
+      droppableRects,
+      droppableContainers,
+      pointerCoordinates: { x: 700, y: 250 },
+    });
+    expect(hitRightCard[0]?.id).toBe("card-right-2");
   });
 });
