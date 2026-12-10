@@ -5,6 +5,20 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.0.3] — 2026-12-10
+
+### Ajouté & Amélioré
+- **Vue Liste figée jusqu'à « Titre de la nouvelle tâche… » (`ProjectWorkspaceView.tsx`, `ListView.tsx`)** :
+  - L'en-tête du projet, les onglets de vues, la barre de filtres et la barre d'ajout rapide *« Titre de la nouvelle tâche… »* restent désormais figés en haut de l'écran pendant le défilement des groupes de tâches.
+- **Export Excel (`.xlsx`) formaté comme la vue Tableur (`importExportUtils.ts`, `TableView.tsx`)** :
+  - Chaque sous-tâche est désormais placée ligne par ligne directement sous sa tâche parente (fin des sous-tâches reléguées en bas de fichier), avec numérotation hiérarchique (`1`, `1.1`, `1.2`, `2`…), indentation `↳`, colonnes fidèles à la vue Tableur (y compris champs personnalisés), largeurs automatiques, filtre automatique et niveaux de plan natifs Excel repliables.
+  - Ajout d'un bouton direct **Exporter Excel (.xlsx)** en pied de vue Tableur.
+- **Vue Gantt — connecteurs gauche/droite & dépendances 1↔1 à la volée (`GanttView.tsx`, `task_service.rs`)** :
+  - Chaque bloc (tâche ou jalon) dispose désormais d'un point de connexion à gauche (prédécesseur) et à droite (successeur) permettant de tirer une liaison en glisser-déposer vers un autre bloc avec aperçu SVG temps réel (aimantation verte sur cible valide, rouge si bloquée).
+  - Application stricte de la règle **1↔1** (un seul prédécesseur entrant et un seul successeur sortant par tâche, avec protection anti-cycles) à la fois dans l'interface Gantt et dans le backend Rust.
+
+---
+
 ## [2.0.2] — 2026-12-10
 
 ### Ajouté & Amélioré

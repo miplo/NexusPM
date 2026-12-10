@@ -1051,7 +1051,7 @@ export function AppSettingsView() {
             <CardDescription>{t("updater.settingsDesc")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <UpdatePanel currentVersion="v2.0.2" />
+            <UpdatePanel currentVersion="v2.0.3" />
           </CardContent>
         </Card>
       ) : null}

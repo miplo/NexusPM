@@ -215,7 +215,7 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       return {
         name: "NexusPM",
-        version: "2.0.2",
+        version: "2.0.3",
         platform: "browser-preview",
         arch: "web",
         supportedModes: ["local_offline", "online_postgres"],
@@ -1472,6 +1472,38 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       if (taskId === dependsOnTaskId) {
         throw { code: "VALIDATION_ERROR", message: "Une tâche ne peut pas dépendre d'elle-même." };
+      }
+      // Règle stricte 1↔1 : 1 seul prédécesseur et 1 seul successeur par tâche
+      if (mock.dependencies.some((d) => d.taskId === taskId)) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message:
+            "Dépendance 1↔1 uniquement : cette tâche dépend déjà d'une autre tâche. Supprimez d'abord la dépendance existante.",
+        };
+      }
+      if (mock.dependencies.some((d) => d.dependsOnTaskId === dependsOnTaskId)) {
+        throw {
+          code: "VALIDATION_ERROR",
+          message:
+            "Dépendance 1↔1 uniquement : la tâche prédécesseur est déjà liée à une autre tâche. Supprimez d'abord la dépendance existante.",
+        };
+      }
+      // Anti-cycle : vérifie si dependsOnTaskId dépend déjà (transitivement) de taskId
+      const visited = new Set<string>();
+      const stack = [dependsOnTaskId];
+      while (stack.length > 0) {
+        const cur = stack.pop()!;
+        if (cur === taskId) {
+          throw {
+            code: "VALIDATION_ERROR",
+            message: "Dépendance cyclique refusée : ces tâches sont déjà reliées.",
+          };
+        }
+        if (visited.has(cur)) continue;
+        visited.add(cur);
+        for (const d of mock.dependencies) {
+          if (d.taskId === cur) stack.push(d.dependsOnTaskId);
+        }
       }
       const dep: TaskDependency = {
         id: nextMockId(),

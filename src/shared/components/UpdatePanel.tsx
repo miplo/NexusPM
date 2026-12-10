@@ -18,7 +18,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} Mo`;
 }
 
-export function UpdatePanel({ currentVersion = "v2.0.2" }: { currentVersion?: string }) {
+export function UpdatePanel({ currentVersion = "v2.0.3" }: { currentVersion?: string }) {
   const { t } = useTranslation();
   const status = useUpdaterStore((s) => s.status);
   const availableVersion = useUpdaterStore((s) => s.availableVersion);

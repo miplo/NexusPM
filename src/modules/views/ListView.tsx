@@ -127,11 +127,12 @@ export function ListView({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       {canWrite ? (
         <form
           onSubmit={handleAdd}
-          className="flex flex-wrap items-center gap-2 rounded-xl border border-border-default bg-bg-elevated p-3"
+          data-list-frozen-quick-add="true"
+          className="flex shrink-0 flex-wrap items-center gap-2 rounded-xl border border-border-default bg-bg-elevated p-3 shadow-xs"
         >
           <Input
             id="list-quick-add-task"
@@ -158,6 +159,10 @@ export function ListView({
         </form>
       ) : null}
 
+      <div
+        data-list-scroll-body="true"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-6 pr-1"
+      >
       {groups.map((group) => {
         const isGroupCollapsed = Boolean(collapsedGroups[group.key]);
         return (
@@ -519,6 +524,7 @@ export function ListView({
         </div>
         );
       })}
+      </div>
     </div>
   );
 }

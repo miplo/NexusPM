@@ -570,8 +570,20 @@ export function ProjectWorkspaceView({
     activeTab === "team" ||
     activeTab === "plan";
 
+  const isListFrozenLayout = activeTab === "list";
+
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-6">
+    <div
+      className={
+        isListFrozenLayout
+          ? "mx-auto flex h-full w-full max-w-7xl flex-col gap-4 overflow-hidden px-6 pt-6"
+          : "mx-auto flex w-full max-w-7xl flex-col gap-5 p-6"
+      }
+    >
+      <div
+        data-list-frozen-top={isListFrozenLayout ? "true" : undefined}
+        className={isListFrozenLayout ? "flex shrink-0 flex-col gap-4" : "contents"}
+      >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
           <span
@@ -922,6 +934,7 @@ export function ProjectWorkspaceView({
           ) : null}
         </div>
       ) : null}
+      </div>
 
       {activeTab === "dashboard" ? (
         <DashboardView
@@ -952,6 +965,7 @@ export function ProjectWorkspaceView({
 
       {activeTab === "table" ? (
         <TableView
+          project={project}
           tasks={filteredTasks}
           allTasks={allTasks}
           statuses={statuses}

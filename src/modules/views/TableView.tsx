@@ -1,10 +1,14 @@
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
+  FileSpreadsheet,
   Flag,
+  FolderOpen,
   Maximize2,
   Pin,
   Plus,
@@ -12,13 +16,18 @@ import {
 } from "lucide-react";
 import { Fragment, useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type {
-  CustomField,
-  ProjectStatus,
-  TaskPriority,
-  TaskSummary,
-  UserProfile,
+import {
+  extractErrorMessage,
+  ipcClient,
+  isTauriRuntime,
+  type CustomField,
+  type Project,
+  type ProjectStatus,
+  type TaskPriority,
+  type TaskSummary,
+  type UserProfile,
 } from "@core/ipc/client";
+import { exportProjectToExcel } from "@modules/audit-export";
 import { Badge, Button, Input } from "@shared/index";
 import { formatDuration, PRIORITY_COLORS } from "./filterUtils";
 
@@ -33,6 +42,7 @@ const PRIORITY_WEIGHT: Record<TaskPriority, number> = {
 };
 
 interface TableViewProps {
+  project?: Project;
   tasks: TaskSummary[];
   allTasks?: TaskSummary[];
   statuses: ProjectStatus[];
@@ -55,6 +65,7 @@ interface TableViewProps {
 }
 
 export function TableView({
+  project,
   tasks,
   allTasks,
   statuses,
@@ -76,6 +87,12 @@ export function TableView({
   const [visibleCustomFieldIds, setVisibleCustomFieldIds] = useState<string[]>([]);
   const [newRowTitle, setNewRowTitle] = useState("");
   const [addingRow, setAddingRow] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
+  const [excelFeedback, setExcelFeedback] = useState<{
+    kind: "success" | "error";
+    message: string;
+    path?: string;
+  } | null>(null);
 
   const subtasksByParent = useMemo(() => {
     const map = new Map<string, TaskSummary[]>();
@@ -203,6 +220,42 @@ export function TableView({
     onQuickCreate(newRowTitle.trim(), statuses[0]?.id);
     setNewRowTitle("");
     setAddingRow(false);
+  };
+
+  const handleExportExcel = async () => {
+    if (!project) return;
+    setExportingExcel(true);
+    setExcelFeedback(null);
+    try {
+      // Inclut uniquement les tâches filtrées (dans l'ordre trié de la vue Tableur) + leurs sous-tâches juste en dessous
+      const visibleParentIds = new Set(sortedTasks.map((tk) => tk.id));
+      const pool: TaskSummary[] = [
+        ...sortedTasks,
+        ...(allTasks ?? []).filter(
+          (tk) => tk.parentTaskId && visibleParentIds.has(tk.parentTaskId),
+        ),
+      ];
+      const savedPath = await exportProjectToExcel(
+        project,
+        pool,
+        statuses,
+        customFields,
+        users,
+        sortedTasks.map((tk) => tk.id),
+      );
+      setExcelFeedback({
+        kind: "success",
+        message: t("export.exportSuccess", { path: savedPath }),
+        path: savedPath,
+      });
+    } catch (err) {
+      setExcelFeedback({
+        kind: "error",
+        message: extractErrorMessage(err),
+      });
+    } finally {
+      setExportingExcel(false);
+    }
   };
 
   const renderSortIcon = (col: SortColumn) => {
@@ -774,38 +827,92 @@ export function TableView({
           </div>
         ) : null}
 
-        {/* Pied de tableur : ajout rapide d'une ligne "+" */}
-        {canWrite ? (
-          <div className="border-t border-border-default bg-bg-secondary/35 px-3 py-2">
-            {addingRow ? (
-              <form onSubmit={handleQuickAdd} className="flex items-center gap-2">
-                <Input
-                  autoFocus
-                  value={newRowTitle}
-                  onChange={(e) => setNewRowTitle(e.target.value)}
-                  placeholder={t("tasks.quickAddPlaceholder")}
-                  className="h-8 max-w-md text-xs"
-                />
-                <Button size="sm" type="submit">
-                  {t("common.create")}
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setAddingRow(false)}>
-                  {t("common.cancel")}
-                </Button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAddingRow(true)}
-                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {t("tableView.addRow")}
-              </button>
-            )}
+        {/* Pied de tableur : ajout rapide d'une ligne "+" et export Excel (.xlsx) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-default bg-bg-secondary/35 px-3 py-2">
+          <div>
+            {canWrite ? (
+              addingRow ? (
+                <form onSubmit={handleQuickAdd} className="flex items-center gap-2">
+                  <Input
+                    autoFocus
+                    value={newRowTitle}
+                    onChange={(e) => setNewRowTitle(e.target.value)}
+                    placeholder={t("tasks.quickAddPlaceholder")}
+                    className="h-8 max-w-md text-xs"
+                  />
+                  <Button size="sm" type="submit">
+                    {t("common.create")}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAddingRow(false)}>
+                    {t("common.cancel")}
+                  </Button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAddingRow(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t("tableView.addRow")}
+                </button>
+              )
+            ) : null}
           </div>
-        ) : null}
+
+          {project ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={exportingExcel}
+              onClick={() => void handleExportExcel()}
+              leftIcon={<FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />}
+            >
+              {t("export.exportExcel")}
+            </Button>
+          ) : null}
+        </div>
       </div>
+
+      {excelFeedback ? (
+        <div
+          role={excelFeedback.kind === "error" ? "alert" : "status"}
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+            excelFeedback.kind === "error"
+              ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            {excelFeedback.kind === "error" ? (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            <span className="break-all">{excelFeedback.message}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {excelFeedback.path && isTauriRuntime() ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void ipcClient.revealExportedFile(excelFeedback.path!)}
+                leftIcon={<FolderOpen className="h-3.5 w-3.5" />}
+              >
+                {t("export.revealFile")}
+              </Button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setExcelFeedback(null)}
+              aria-label={t("common.close")}
+              className="rounded p-1 opacity-75 hover:opacity-100 cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

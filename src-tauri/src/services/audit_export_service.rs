@@ -342,10 +342,42 @@ mod tests {
         )
         .expect("t2");
 
+        let t3 = task_service::create_task(
+            &store,
+            &admin,
+            CreateTaskRequest {
+                project_id: project.id,
+                parent_task_id: None,
+                status_id: None,
+                title: "Recette finale".into(),
+                description: None,
+                priority: Some(TaskPriority::Normal),
+                assignee_id: None,
+                start_date: Some("2026-06-11".into()),
+                due_date: Some("2026-06-14".into()),
+                estimated_minutes: Some(60),
+                is_milestone: Some(false),
+            },
+        )
+        .expect("t3");
+
         // Dépendance t2 dépend de t1 -> OK, mais t1 dépend de t2 -> Cycle refusé !
         task_service::add_task_dependency(&store, &admin, t2.id, t1.id, None).expect("dep ok");
         let cycle = task_service::add_task_dependency(&store, &admin, t1.id, t2.id, None);
         assert!(matches!(cycle, Err(AppError::Validation(_))));
+
+        // Règle stricte 1↔1 : refus d'un 2e successeur depuis t1 (t3 dépend de t1) et d'un 2e prédécesseur sur t2 (t2 dépend de t3)
+        let second_out = task_service::add_task_dependency(&store, &admin, t3.id, t1.id, None);
+        assert!(matches!(second_out, Err(AppError::Validation(_))));
+        let second_in = task_service::add_task_dependency(&store, &admin, t2.id, t3.id, None);
+        assert!(matches!(second_in, Err(AppError::Validation(_))));
+
+        // Enchaînement 1↔1 valide : t3 dépend de t2 (t1 -> t2 -> t3)
+        let dep2 = task_service::add_task_dependency(&store, &admin, t3.id, t2.id, None)
+            .expect("chain dep ok");
+        // Nettoyage pour préserver les assertions suivantes sur le nombre de tâches/dépendances
+        task_service::delete_task_dependency(&store, &admin, dep2.id).expect("del dep2");
+        task_service::delete_task(&store, &admin, t3.id).expect("del t3");
 
         // Export JSON + Import JSON dans un nouvel espace
         let bundle = export_project_json(&store, &admin, project.id).expect("export");

@@ -1,6 +1,6 @@
 # NexusPM
 
-![Version](https://img.shields.io/badge/version-2.0.2-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.0.3-6366F1?style=flat-square)
 ![License](https://img.shields.io/badge/licence-GNU%20AGPL--3.0-10B981?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square)
@@ -33,20 +33,18 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Nouveautés — Version 2.0.2
+## Nouveautés — Version 2.0.3
 
-- **Export PDF avec graphiques (Tableau de bord projet & Accueil)** : inclusion automatique des graphiques Recharts présents sur la page (haute résolution, contraste adapté au papier blanc même en thème sombre, légendes colorées), avec bouton **Rapport PDF** direct sur le Tableau de bord projet et la page d'Accueil.
-- **Sous-tâches — héritage par défaut de « Assigné à »** : si une tâche parente a un collaborateur assigné, il est copié par défaut lors de la création de toute sous-tâche.
-- **Vue Tableur (`TableView`)** : ajout d'un chevron **Tout déplier / Tout replier** à côté de l'en-tête **Nom** pour déplier/replier en un clic toutes les lignes parentes (comme en vue Gantt).
-- **Journal d'audit paginé** : pagination complète (10 / 25 / 50 / 100 entrées par page, compteur, navigation numérotée) et plafond de requête relevé à 2 000 entrées.
+- **Vue Liste figée** : l'en-tête du projet, les onglets, les filtres et la barre d'ajout rapide *« Titre de la nouvelle tâche… »* restent figés en haut pendant le défilement des tâches.
+- **Export Excel (`.xlsx`) hiérarchique comme la vue Tableur** : les sous-tâches sont désormais exportées ligne par ligne directement sous leur tâche parente (`1`, `1.1`, `1.2`… + indentation `↳` + niveaux de plan repliables Excel + bouton **Exporter Excel** direct dans la vue Tableur).
+- **Vue Gantt — connecteurs gauche/droite 1↔1 à la volée** : chaque bloc affiche des points de connexion à gauche et à droite pour créer une dépendance en glisser-déposer avec aperçu temps réel, dans le respect strict de la règle **1↔1**.
 
-### Rappels — Version 2.0.0 & 2.0.1
+### Rappels — Versions 2.0.0 → 2.0.2
 
-- **Mise à jour automatique intégrée (`tauri-plugin-updater` + GitHub Releases)** : vérification silencieuse au lancement, bouton manuel *Rechercher une mise à jour* dans *À propos* (`?`) et *Paramètres → Mises à jour*, barre de progression, redémarrage guidé et **sauvegarde automatique préalable du coffre local** (`data\backups\nexuspm.nxdb.pre-<ver>.bak`).
-- **Migration complète des pièces jointes (`AES-256-GCM` → `BYTEA`)** : transfert vérifié par **SHA-256** et **`OCTET_LENGTH`** transactionnel (tâches & chat), 3 stratégies de conflits et rapport détaillé (nombre, volume en Ko/Mo, alertes d'intégrité).
-- **Distribution 100 % Open Source (GNU AGPL-3.0)** avec modèle de soutien libre (*Pay-What-You-Want*).
+- **v2.0.2** : Export PDF avec graphiques (Tableau de bord projet & Accueil), héritage par défaut de *« Assigné à »* sur les sous-tâches, chevron *Tout déplier / Tout replier* en vue Tableur et pagination du Journal d'audit.
+- **v2.0.0 & v2.0.1** : Mise à jour automatique intégrée (`tauri-plugin-updater` + GitHub Releases avec sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak`), migration complète des pièces jointes (`AES-256-GCM` → `BYTEA` vérifié SHA-256 + `OCTET_LENGTH`) et distribution 100 % Open Source (GNU AGPL-3.0).
 
-> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.0.2`).
+> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.0.3`).
 
 ---
 
@@ -78,8 +76,8 @@ Deux exécutables sont produits à chaque release Windows (disponibles dans GitH
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_2.0.2_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_2.0.2_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
+| `NexusPM_2.0.3_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_2.0.3_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
 | **Mise à jour auto intégrée** | Notification in-app via GitHub Releases (`latest.json` signé Minisign) | Zéro perte : sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak` avant installation |
 
 Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos secrets dans le Gestionnaire d'identifiants Windows — totalement séparés du dossier d'installation `%LOCALAPPDATA%\NexusPM\`.
@@ -87,7 +85,7 @@ Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexus
 > **Sécurité, Windows Defender SmartScreen & Vérification SHA-256** : L'exécutable étant tout récent, Windows Defender SmartScreen affichera probablement son alerte habituelle au premier lancement (*« Windows a protégé votre ordinateur » → Informations complémentaires → Exécuter quand même*). C'est normal en l'absence de certificat de signature commerciale : le dossier d'adhésion au programme **SignPath Foundation** (signature de code gratuite pour les projets Open Source) est en cours d'instruction (voir [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). En attendant, les binaires sont compilés directement et publiquement depuis le code source via GitHub Actions, et leur empreinte SHA-256 est vérifiable sur la page de Release :
 
 ```powershell
-Get-FileHash .\NexusPM_2.0.2_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\NexusPM_2.0.3_x64-setup.exe -Algorithm SHA256
 ```
 
 Consultez le guide complet (installation, PostgreSQL, migration & génération de clé Minisign) : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLATION_ET_POSTGRESQL.md).
