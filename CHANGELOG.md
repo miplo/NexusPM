@@ -5,6 +5,16 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.1.4] — 2026-12-10
+
+### Ajouté
+- **Renommage et édition d'un Espace (menu latéral gauche & fenêtre principale)** (`WorkspaceSidebar.tsx`, `SpaceOverviewView.tsx`, `space_service.rs`) :
+  - Ajout d'un bouton crayon au survol de chaque espace dans le menu latéral gauche (*Renommer l'espace*) pour les administrateurs, identique au renommage des projets.
+  - Ajout d'un bouton crayon à côté du titre de l'espace dans la fenêtre principale (`SpaceOverviewView`) permettant de modifier le **nom**, la **description** et la **couleur** de l'espace.
+  - Contrôle d'unicité du nom d'espace côté backend Rust (`space_service.rs`, insensible à la casse) avec journalisation d'audit (`space.updated`).
+
+---
+
 ## [2.1.3] — 2026-12-10
 
 ### Corrigé & Amélioré

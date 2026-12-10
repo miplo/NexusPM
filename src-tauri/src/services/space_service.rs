@@ -95,6 +95,30 @@ pub fn get_workspace_tree(
     Ok(tree)
 }
 
+fn ensure_unique_space_name(
+    store: &dyn DataStore,
+    raw_name: &str,
+    exclude_space_id: Option<Uuid>,
+) -> AppResult<String> {
+    let trimmed = raw_name.trim();
+    if trimmed.is_empty() {
+        return Err(AppError::Validation("Le nom de l'espace est requis.".into()));
+    }
+    let normalized = trimmed.to_lowercase();
+    for existing in store.list_spaces_for_user(Uuid::nil(), GlobalRole::Admin)? {
+        if Some(existing.id) == exclude_space_id {
+            continue;
+        }
+        if existing.name.trim().to_lowercase() == normalized {
+            return Err(AppError::Validation(format!(
+                "Un espace nommé « {} » existe déjà. Choisissez un nom unique.",
+                existing.name.trim()
+            )));
+        }
+    }
+    Ok(trimmed.to_string())
+}
+
 pub fn create_space(
     store: &dyn DataStore,
     actor: &UserProfile,
@@ -105,12 +129,10 @@ pub fn create_space(
             "Seul un administrateur global peut créer un espace.".into(),
         ));
     }
-    if req.name.trim().is_empty() {
-        return Err(AppError::Validation("Le nom de l'espace est requis.".into()));
-    }
+    let name = ensure_unique_space_name(store, &req.name, None)?;
 
     let space = store.create_space(CreateSpaceInput {
-        name: req.name,
+        name,
         description: req.description.unwrap_or_default(),
         color: req
             .color
@@ -141,14 +163,12 @@ pub fn update_space(
     req: UpdateSpaceRequest,
 ) -> AppResult<Space> {
     require_space_permission(store, actor, req.space_id, Permission::ManageProjectStructure)?;
-    if req.name.trim().is_empty() {
-        return Err(AppError::Validation("Le nom de l'espace est requis.".into()));
-    }
+    let name = ensure_unique_space_name(store, &req.name, Some(req.space_id))?;
 
     let space = store.update_space(
         req.space_id,
         UpdateSpaceInput {
-            name: req.name,
+            name,
             description: req.description,
             color: req.color,
             icon: req.icon,

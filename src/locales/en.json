@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.1.3 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.1.4 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -190,6 +190,10 @@
     "emptyFolder": "No projects in this folder. Drag a project here or create one.",
     "moveToFolder": "Folder",
     "editFolderTitle": "Edit folder",
+    "renameTitle": "Rename space",
+    "renameSubtitle": "Space names must be unique across the workspace.",
+    "editTitle": "Edit space",
+    "editSubtitle": "Update space name, description, and color.",
     "addProjectToFolder": "Add project to this folder",
     "dragProjectHint": "Drag any project onto a folder (or use its selector) to add or remove it."
   },
@@ -625,11 +629,12 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.1.3)",
-      "recent1": "Kanban View: added a floating DragOverlay that smoothly follows the mouse pointer across all columns with full-card grab support.",
-      "recent2": "Kanban View: pointer-first collision detection (pointerWithin) fixing drops into empty columns (including an empty middle In Progress column) with a clear Drop here zone.",
-      "recent3": "Kanban View: instant optimistic UI updates when moving cards across or within columns for smooth, bounce-free dragging.",
-      "historyTitle": "Previous versions history (v1.0.1 → v2.1.2)",
+      "recentTitle": "Latest updates (v2.1.4)",
+      "recent1": "Rename any Space directly from the left sidebar (hover pencil button, matching project renaming).",
+      "recent2": "Edit any Space from its main overview page (pencil button next to the title: name, description, and color).",
+      "recent3": "Case-insensitive unique space name enforcement on the Rust backend with automatic Audit Log recording.",
+      "historyTitle": "Previous versions history (v1.0.1 → v2.1.3)",
+      "history213": "Kanban View: floating DragOverlay following the cursor, full-card grab, and pointerWithin collision detection fixing empty middle column drops.",
       "history212": "Excel-style Freeze Panes List View scrolling fix, Table View batch delete with confirmation modal, and Gantt drag-and-drop row reordering.",
       "history211": "AI Assistant configuration (Google Gemini): added gemini-3.8-flash model alongside gemini-2.5-pro and gemini-2.5-flash.",
       "history210": "Built-in BYOK AI Assistant (Windows Credential Manager, Ctrl+J drawer, @dnd-kit Validation SAS, and atomic dual-backend execution).",

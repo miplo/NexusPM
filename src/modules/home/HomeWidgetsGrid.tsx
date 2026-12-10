@@ -266,7 +266,7 @@ export function HomeWidgetsGrid({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <CardTitle className="text-sm">{t("home.announcements.title")}</CardTitle>
-                    <Badge variant="brand">v2.1.3</Badge>
+                    <Badge variant="brand">v2.1.4</Badge>
                     <Badge variant="neutral">GNU AGPL-3.0</Badge>
                   </div>
                   <CardDescription>{t("home.announcements.subtitle")}</CardDescription>
@@ -312,6 +312,7 @@ export function HomeWidgetsGrid({
                   {t("home.announcements.historyTitle")}
                 </summary>
                 <ul className="mt-2 flex flex-col gap-1 text-[11px] leading-relaxed text-text-muted">
+                  <li>• <strong>v2.1.3</strong> — {t("home.announcements.history213")}</li>
                   <li>• <strong>v2.1.2</strong> — {t("home.announcements.history212")}</li>
                   <li>• <strong>v2.1.1</strong> — {t("home.announcements.history211")}</li>
                   <li>• <strong>v2.1.0</strong> — {t("home.announcements.history210")}</li>
