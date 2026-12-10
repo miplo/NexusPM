@@ -20,14 +20,14 @@ npm install
 npm run tauri:build:release
 ```
 Les livrables compilés se trouvent dans :
-- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.2_x64-setup.exe`
-- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.2_x64-update.exe`
+- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.3_x64-setup.exe`
+- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.3_x64-update.exe`
 - **Exécutable autonome Release** : `src-tauri/target/release/nexuspm.exe`
 
 ### Mettre à jour un poste déjà installé (PC perso ou pro) sans rien perdre
 Vous disposez de **deux mécanismes complémentaires** (tous deux créent une sauvegarde automatique du coffre dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-<version>.bak`) :
 1. **Mise à jour automatique intégrée** : au lancement (vérification silencieuse) ou via **À propos (`?`) / Paramètres → Mises à jour → Rechercher une mise à jour**. NexusPM vérifie la signature cryptographique **Minisign**, sauvegarde automatiquement `nexuspm.nxdb`, télécharge l'installeur et propose le redémarrage.
-2. **Mise à jour hors-ligne (`NexusPM_2.1.2_x64-update.exe`)** : exécutez l'assistant de mise à jour (aucun droit administrateur requis). Il détecte votre installation existante (`%LOCALAPPDATA%\NexusPM\`), ferme proprement NexusPM, sauvegarde `nexuspm.nxdb`, puis remplace uniquement `nexuspm.exe`.
+2. **Mise à jour hors-ligne (`NexusPM_2.1.3_x64-update.exe`)** : exécutez l'assistant de mise à jour (aucun droit administrateur requis). Il détecte votre installation existante (`%LOCALAPPDATA%\NexusPM\`), ferme proprement NexusPM, sauvegarde `nexuspm.nxdb`, puis remplace uniquement `nexuspm.exe`.
 
 ---
 
@@ -68,7 +68,7 @@ Dans votre dépôt GitHub → **Settings → Secrets and variables → Actions �
 1. **`TAURI_SIGNING_PRIVATE_KEY`** : collez le contenu intégral du fichier `nexuspm.key`.
 2. **`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`** : indiquez le mot de passe choisi lors de la génération (laissez vide si aucun mot de passe n'a été défini).
 
-Dès que vous pousserez un tag `v*` (ex. `git tag -a v2.1.2 -m "Release v2.1.2" && git push origin v2.1.2`), le workflow `.github/workflows/ci-windows.yml` compilera, signera les binaires et publiera automatiquement la GitHub Release avec `latest.json` (`includeUpdaterJson: true`).
+Dès que vous pousserez un tag `v*` (ex. `git tag -a v2.1.3 -m "Release v2.1.3" && git push origin v2.1.3`), le workflow `.github/workflows/ci-windows.yml` compilera, signera les binaires et publiera automatiquement la GitHub Release avec `latest.json` (`includeUpdaterJson: true`).
 
 ---
 

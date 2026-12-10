@@ -1,6 +1,6 @@
 # NexusPM
 
-![Version](https://img.shields.io/badge/version-2.1.2-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.1.3-6366F1?style=flat-square)
 ![License](https://img.shields.io/badge/licence-GNU%20AGPL--3.0-10B981?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square)
@@ -33,20 +33,21 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Nouveautés majeures — Version 2.1.2
+## Nouveautés majeures — Version 2.1.3
 
-- **Vue Liste — « Figer les volets » façon Excel** : correction du défilement vertical ; l'en-tête projet, les onglets, les filtres et la barre d'ajout rapide restent épinglés en haut (`sticky top-0`) pendant que les groupes de tâches défilent librement en dessous sur l'ascenseur principal.
-- **Vue Tableur — Suppression par lots sécurisée** : le menu contextuel d'actions groupées intègre désormais un bouton **Supprimer** (aux côtés du statut et de la priorité par lots) avec passage systématique par la modale de confirmation de suppression irréversible.
-- **Vue Gantt — Réorganisation des lignes par glisser-déposer** : déplacez directement les lignes (tâches parentes avec leurs sous-tâches ou sous-tâches entre sœurs) par drag & drop dans la colonne titres, avec indicateur visuel synchronisé et persistance immédiate en base (Mode Local & PostgreSQL).
+- **Vue Kanban — Glisser-déposer fluide (`DragOverlay`) & dépôt fiable en colonne vide** :
+  - Ajout d'un **`DragOverlay`** flottant suivant fidèlement le curseur de la souris au-dessus de toutes les colonnes, avec prise directe sur toute la carte et emplacement fantôme sur la position d'origine.
+  - Nouvelle détection de collision prioritaire au pointeur (`pointerWithin → rectIntersection → closestCorners`) : déposer une carte dans une **colonne vide** (y compris une colonne centrale *En cours* entourée de colonnes remplies) fonctionne immédiatement, avec zone *« Déposer ici »* et mise à jour optimiste sans latence.
 
-### Rappels — Versions 2.0.0 → 2.1.1
+### Rappels — Versions 2.0.0 → 2.1.2
 
+- **v2.1.2** : Vue Liste « Figer les volets » façon Excel (défilement vertical corrigé), suppression par lots avec modale de contrôle en Vue Tableur et réorganisation des lignes par glisser-déposer en Vue Gantt.
 - **v2.1.0 & v2.1.1 (Assistant IA BYOK)** : Assistant IA multi-fournisseurs (**Google Gemini** dont `gemini-3.8-flash`, **OpenAI**, **Anthropic Claude**, **Groq / Serveur local compatible OpenAI**), clé API isolée dans **Windows Credential Manager**, tiroir `Ctrl+J`, **SAS de validation humain interactif (`@dnd-kit`)** et exécution atomique SQLite / PostgreSQL (`LISTEN / NOTIFY`).
 - **v2.0.3** : Export Excel (`.xlsx`) hiérarchique aligné sur la vue Tableur et connecteurs Gantt gauche/droite 1↔1 à la volée.
 - **v2.0.2** : Export PDF avec graphiques (Tableau de bord projet & Accueil), héritage par défaut de *« Assigné à »* sur les sous-tâches, chevron *Tout déplier / Tout replier* en vue Tableur et pagination du Journal d'audit.
 - **v2.0.0 & v2.0.1** : Mise à jour automatique intégrée (`tauri-plugin-updater` + GitHub Releases avec sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak`), migration complète des pièces jointes (`AES-256-GCM` → `BYTEA` vérifié SHA-256 + `OCTET_LENGTH`) et distribution 100 % Open Source (GNU AGPL-3.0).
 
-> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.1.2`).
+> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.1.3`).
 
 ---
 
@@ -78,8 +79,8 @@ Deux exécutables sont produits à chaque release Windows (disponibles dans GitH
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_2.1.2_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_2.1.2_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
+| `NexusPM_2.1.3_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_2.1.3_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
 | **Mise à jour auto intégrée** | Notification in-app via GitHub Releases (`latest.json` signé Minisign) | Zéro perte : sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak` avant installation |
 
 Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos secrets dans le Gestionnaire d'identifiants Windows — totalement séparés du dossier d'installation `%LOCALAPPDATA%\NexusPM\`.
@@ -87,7 +88,7 @@ Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexus
 > **Sécurité, Windows Defender SmartScreen & Vérification SHA-256** : L'exécutable étant tout récent, Windows Defender SmartScreen affichera probablement son alerte habituelle au premier lancement (*« Windows a protégé votre ordinateur » → Informations complémentaires → Exécuter quand même*). C'est normal en l'absence de certificat de signature commerciale : le dossier d'adhésion au programme **SignPath Foundation** (signature de code gratuite pour les projets Open Source) est en cours d'instruction (voir [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). En attendant, les binaires sont compilés directement et publiquement depuis le code source via GitHub Actions, et leur empreinte SHA-256 est vérifiable sur la page de Release :
 
 ```powershell
-Get-FileHash .\NexusPM_2.1.2_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\NexusPM_2.1.3_x64-setup.exe -Algorithm SHA256
 ```
 
 Consultez le guide complet (installation, PostgreSQL, migration & génération de clé Minisign) : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLATION_ET_POSTGRESQL.md).

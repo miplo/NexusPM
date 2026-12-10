@@ -282,11 +282,46 @@ export function ProjectWorkspaceView({
   const moveTaskMut = useMutation({
     mutationFn: (vars: { taskId: string; statusId: string; position: number }) =>
       ipcClient.moveTask(vars),
+    onMutate: async (vars) => {
+      await qc.cancelQueries({ queryKey: ["project", projectId, "tasks"] });
+      await qc.cancelQueries({ queryKey: ["project", projectId, "allTasks"] });
+      const applyOptimisticMove = (old: TaskSummary[] | undefined) => {
+        if (!old) return old;
+        const moving = old.find((tk) => tk.id === vars.taskId);
+        if (!moving) return old;
+        const othersInTarget = old
+          .filter(
+            (tk) =>
+              tk.id !== vars.taskId &&
+              tk.statusId === vars.statusId &&
+              tk.parentTaskId === moving.parentTaskId,
+          )
+          .sort((a, b) => a.position - b.position);
+        const insertIdx = Math.max(0, Math.min(vars.position, othersInTarget.length));
+        const nextOrder = [...othersInTarget];
+        nextOrder.splice(insertIdx, 0, { ...moving, statusId: vars.statusId });
+        const posById = new Map(nextOrder.map((tk, idx) => [tk.id, idx]));
+        return old.map((tk) => {
+          if (tk.id === vars.taskId) {
+            return { ...tk, statusId: vars.statusId, position: posById.get(tk.id) ?? insertIdx };
+          }
+          if (posById.has(tk.id)) {
+            return { ...tk, position: posById.get(tk.id)! };
+          }
+          return tk;
+        });
+      };
+      qc.setQueryData<TaskSummary[]>(["project", projectId, "tasks"], applyOptimisticMove);
+      qc.setQueryData<TaskSummary[]>(["project", projectId, "allTasks"], applyOptimisticMove);
+    },
     onSuccess: () => {
       setErrorMsg(null);
       invalidateProject();
     },
-    onError: (err) => setErrorMsg(extractErrorMessage(err)),
+    onError: (err) => {
+      setErrorMsg(extractErrorMessage(err));
+      invalidateProject();
+    },
   });
 
   const bulkDeleteTasksMut = useMutation({

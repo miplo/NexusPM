@@ -9,7 +9,7 @@ export {
   type TaskFilterState,
 } from "./filterUtils";
 export { GanttView } from "./GanttView";
-export { KanbanView } from "./KanbanView";
+export { kanbanCollisionDetection, KanbanView } from "./KanbanView";
 export { ListView } from "./ListView";
 export { MindMapView } from "./MindMapView";
 export { PlanView } from "./PlanView";

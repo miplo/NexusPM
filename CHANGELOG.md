@@ -5,6 +5,17 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.1.3] — 2026-12-10
+
+### Corrigé & Amélioré
+- **Vue Kanban — Glisser-déposer fluide avec suivi curseur (`DragOverlay`) et dépôt dans les colonnes vides (`KanbanView.tsx`, `ProjectWorkspaceView.tsx`)** :
+  - Ajout d'un **`DragOverlay`** flottant : la carte attrapée suit désormais fidèlement le curseur de la souris au-dessus de toutes les colonnes sans découpage ni masquage, tandis qu'un emplacement fantôme indique sa position d'origine.
+  - Prise de carte facilitée depuis l'ensemble de la carte (en plus de la poignée) avec mise en surbrillance claire de la colonne et de la carte cible.
+  - Remplacement de la détection de collision `closestCorners` par une détection prioritaire au pointeur (**`pointerWithin → rectIntersection → closestCorners`**) : le dépôt d'une carte dans une **colonne vide** (notamment une colonne centrale comme *En cours* entourée de colonnes remplies) fonctionne désormais à 100 % avec zone dédiée *« Déposer ici »*.
+  - Mise à jour optimiste instantanée du cache React Query lors du déplacement (`moveTaskMut`) pour supprimer tout effet de latence ou de retour visuel au relâchement.
+
+---
+
 ## [2.1.2] — 2026-12-10
 
 ### Corrigé & Amélioré
