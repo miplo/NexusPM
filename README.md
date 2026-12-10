@@ -1,6 +1,6 @@
 # NexusPM
 
-![Version](https://img.shields.io/badge/version-2.0.3-6366F1?style=flat-square)
+![Version](https://img.shields.io/badge/version-2.1.0-6366F1?style=flat-square)
 ![License](https://img.shields.io/badge/licence-GNU%20AGPL--3.0-10B981?style=flat-square)
 ![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-v2-FFC131?style=flat-square)
@@ -33,18 +33,23 @@ Application bureautique Windows (`.exe`) de gestion de projet inspirée des appl
 
 ---
 
-## Nouveautés — Version 2.0.3
+## Nouveautés majeures — Version 2.1.0 (Assistant IA BYOK)
 
-- **Vue Liste figée** : l'en-tête du projet, les onglets, les filtres et la barre d'ajout rapide *« Titre de la nouvelle tâche… »* restent figés en haut pendant le défilement des tâches.
-- **Export Excel (`.xlsx`) hiérarchique comme la vue Tableur** : les sous-tâches sont désormais exportées ligne par ligne directement sous leur tâche parente (`1`, `1.1`, `1.2`… + indentation `↳` + niveaux de plan repliables Excel + bouton **Exporter Excel** direct dans la vue Tableur).
-- **Vue Gantt — connecteurs gauche/droite 1↔1 à la volée** : chaque bloc affiche des points de connexion à gauche et à droite pour créer une dépendance en glisser-déposer avec aperçu temps réel, dans le respect strict de la règle **1↔1**.
+- **Assistant IA intégré multi-fournisseurs (BYOK — *Bring Your Own Key*)** :
+  - Compatible **Google Gemini** (`gemini-2.5-pro`, `gemini-2.5-flash`), **OpenAI** (`gpt-4o`, `o3-mini`), **Anthropic Claude** (`claude-sonnet-4-5`, `claude-haiku-4-5`) et **Serveur Local compatible OpenAI** (Ollama / LM Studio, sans clé obligatoire).
+  - **Sécurité Windows Credential Manager** : clé API stockée exclusivement via `keyring` (`nexuspm` / `ai-api-key`), jamais écrite en base ni renvoyée au frontend React ; onglet dédié **Paramètres → Assistant IA** avec test de connexion (`reqwest`).
+- **Tiroir Assistant IA (`Ctrl+J`) & SAS de validation humain interactif** :
+  - Génère des plans structurés (`CreateProject`, `CreateMilestone`, `CreateTask`, `CreateSubtask`, `UpdateTask`) à partir du contexte de l'espace (projets, statuts, membres RBAC, date du jour), protégé par RBAC (Contributeur / Administrateur uniquement).
+  - **Zéro écriture avant validation** : cases à cocher globales et individuelles (cascade parent → enfants), réordonnancement par **glisser-déposer (`@dnd-kit`)**, édition rapide inline (titre, priorité, assigné, échéance) et bouton **Affiner le plan**.
+- **Exécution atomique dual-backend (`DataStore`)** : résolution `tempId → UUID` en une transaction unique (SQLite + chiffrement atomique `AES-256-GCM`, ou PostgreSQL `BEGIN ... COMMIT` + `LISTEN / NOTIFY`), avec rollback intégral en cas d'erreur.
 
-### Rappels — Versions 2.0.0 → 2.0.2
+### Rappels — Versions 2.0.0 → 2.0.3
 
+- **v2.0.3** : Vue Liste figée jusqu'à *« Titre de la nouvelle tâche… »*, export Excel (`.xlsx`) hiérarchique aligné sur la vue Tableur et connecteurs Gantt gauche/droite 1↔1 à la volée.
 - **v2.0.2** : Export PDF avec graphiques (Tableau de bord projet & Accueil), héritage par défaut de *« Assigné à »* sur les sous-tâches, chevron *Tout déplier / Tout replier* en vue Tableur et pagination du Journal d'audit.
 - **v2.0.0 & v2.0.1** : Mise à jour automatique intégrée (`tauri-plugin-updater` + GitHub Releases avec sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak`), migration complète des pièces jointes (`AES-256-GCM` → `BYTEA` vérifié SHA-256 + `OCTET_LENGTH`) et distribution 100 % Open Source (GNU AGPL-3.0).
 
-> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.0.3`).
+> Consultez [CHANGELOG.md](CHANGELOG.md) pour l'historique détaillé des versions (`v1.0.0` → `v2.1.0`).
 
 ---
 
@@ -76,8 +81,8 @@ Deux exécutables sont produits à chaque release Windows (disponibles dans GitH
 
 | Exécutable | Cas d'usage | Impact sur vos données locales |
 | --- | --- | --- |
-| `NexusPM_2.0.3_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
-| `NexusPM_2.0.3_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
+| `NexusPM_2.1.0_x64-setup.exe` | Nouvelle installation sur un poste Windows (mode `currentUser`, sans droits admin) | Aucun écrasement du coffre s'il existe déjà |
+| `NexusPM_2.1.0_x64-update.exe` | Mise à jour hors-ligne d'une installation existante | Zéro perte : sauvegarde auto dans `data\backups\`, remplacement exclusif de `nexuspm.exe` |
 | **Mise à jour auto intégrée** | Notification in-app via GitHub Releases (`latest.json` signé Minisign) | Zéro perte : sauvegarde auto `nexuspm.nxdb.pre-<ver>.bak` avant installation |
 
 Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexuspm.nxdb` et vos secrets dans le Gestionnaire d'identifiants Windows — totalement séparés du dossier d'installation `%LOCALAPPDATA%\NexusPM\`.
@@ -85,7 +90,7 @@ Vos données locales sont isolées dans `%LOCALAPPDATA%\miplo\NexusPM\data\nexus
 > **Sécurité, Windows Defender SmartScreen & Vérification SHA-256** : L'exécutable étant tout récent, Windows Defender SmartScreen affichera probablement son alerte habituelle au premier lancement (*« Windows a protégé votre ordinateur » → Informations complémentaires → Exécuter quand même*). C'est normal en l'absence de certificat de signature commerciale : le dossier d'adhésion au programme **SignPath Foundation** (signature de code gratuite pour les projets Open Source) est en cours d'instruction (voir [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)). En attendant, les binaires sont compilés directement et publiquement depuis le code source via GitHub Actions, et leur empreinte SHA-256 est vérifiable sur la page de Release :
 
 ```powershell
-Get-FileHash .\NexusPM_2.0.3_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\NexusPM_2.1.0_x64-setup.exe -Algorithm SHA256
 ```
 
 Consultez le guide complet (installation, PostgreSQL, migration & génération de clé Minisign) : [docs/INSTALLATION_ET_POSTGRESQL.md](docs/INSTALLATION_ET_POSTGRESQL.md).

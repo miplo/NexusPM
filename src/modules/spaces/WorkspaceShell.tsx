@@ -7,6 +7,7 @@ import { useRealtimeSync } from "@core/realtime/useRealtimeSync";
 import { useSessionStore } from "@core/session/useSessionStore";
 import { applyCustomOrder, useAppSettingsStore } from "@core/settings/useAppSettingsStore";
 import { AdminPanel } from "@modules/admin";
+import { AiAssistantDrawer } from "@modules/ai";
 import { AuditLogView } from "@modules/audit-export";
 import { HomeCustomizeView, HomeWidgetsGrid } from "@modules/home";
 import { NotificationCenter } from "@modules/notifications";
@@ -210,6 +211,7 @@ export function WorkspaceShell() {
         </footer>
       </div>
       <CommandPalette />
+      <AiAssistantDrawer tree={tree} />
     </div>
   );
 }

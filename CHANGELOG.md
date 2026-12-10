@@ -5,6 +5,25 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.1.0] — 2026-12-10
+
+### Ajouté (Majeur) — Assistant IA intégré (Architecture BYOK & SAS de validation)
+- **Configuration multi-fournisseurs BYOK & sécurité Windows Keyring (`keyring_store.rs`, `ai_service.rs`, `AiSettingsPanel.tsx`)** :
+  - Nouvel onglet **Assistant IA** dans *Paramètres de l'application* supportant **Google Gemini** (`gemini-2.5-pro`, `gemini-2.5-flash`), **OpenAI** (`gpt-4o`, `o3-mini`), **Anthropic Claude** (`claude-sonnet-4-5`, `claude-haiku-4-5`) et **Serveur Local compatible OpenAI** (Ollama / LM Studio avec URL personnalisable sans clé obligatoire).
+  - Stockage exclusif de la clé API dans le **Gestionnaire d'identifiants Windows** (`keyring::Entry::new("nexuspm", "ai-api-key")`) : aucune clé n'est jamais enregistrée en SQLite/PostgreSQL ni renvoyée au frontend (seul le booléen `hasAiApiKey` est exposé).
+  - Boutons **Tester la connexion** (latence en ms et retour d'erreur explicite) et **Supprimer la clé** (avec modale de confirmation).
+- **Protocole JSON strict (`AiActionPlan`) & Contrôle RBAC (`domain/ai.rs`, `ai_service.rs`)** :
+  - Injection automatique du contexte léger de l'espace actif (projets, statuts Kanban, membres avec rôles RBAC, date du jour).
+  - Support complet des actions structurées `CreateProject`, `CreateMilestone`, `CreateTask` (avec dépendances Gantt), `CreateSubtask` et `UpdateTask`.
+  - Accès strictement réservé côté Rust aux rôles **Contributeur** et **Administrateur** (bloqué pour le rôle **Lecteur**).
+- **Tiroir latéral droit Assistant IA (`Ctrl+J`) & SAS de validation humain interactif (`AiAssistantDrawer.tsx`, `AiValidationSasModal.tsx`)** :
+  - Bouton dédié sur le bord droit + raccourci `Ctrl+J`, tiroir glissant fluide, sélecteur d'espace/projet cible et suggestions rapides contextuelles.
+  - **SAS de validation avant toute écriture en base** : case *Tout sélectionner / Tout désélectionner*, sélection granulaire par case à cocher (décocher un parent désactive ses enfants), **réordonnancement par glisser-déposer (`@dnd-kit`)** des projets/jalons/tâches/sous-tâches avec mise à jour automatique de `order`, édition rapide inline (titre, priorité, assigné, échéance, jalon) et affinement itératif (**« Affiner le plan »**).
+- **Exécution atomique dual-backend (`DataStore::execute_ai_action_plan`)** :
+  - Résolution complète `tempId → UUID` en une seule transaction atomique : transaction SQLite + sauvegarde chiffrée `AES-256-GCM` atomique dans `nexuspm.nxdb` (Mode Local), ou transaction PostgreSQL `BEGIN ... COMMIT` + notifications temps réel `LISTEN / NOTIFY` (Mode Online), avec rollback intégral en cas d'erreur.
+
+---
+
 ## [2.0.3] — 2026-12-10
 
 ### Ajouté & Amélioré

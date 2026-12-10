@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.0.3 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.1.0 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -624,11 +624,12 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.0.3)",
-      "recent1": "List View: project header, tabs, filters, and quick-add task bar now stay frozen at the top while scrolling the task list.",
-      "recent2": "Excel (.xlsx) export formatted like Table View: subtasks appear row-by-row directly beneath their parent task with hierarchical numbering and native Excel outline grouping.",
-      "recent3": "Gantt View: left/right connector dots on every block to drag-and-drop dependencies on the fly with strict 1↔1 enforcement.",
-      "historyTitle": "Previous versions history (v1.0.1 → v2.0.2)",
+      "recentTitle": "Latest updates (v2.1.0)",
+      "recent1": "Built-in BYOK AI Assistant (Google Gemini, OpenAI, Anthropic Claude, or local Ollama/LM Studio) with API keys stored exclusively in Windows Credential Manager.",
+      "recent2": "Right-side sliding AI Assistant drawer (Ctrl+J) with automatic workspace context (projects, statuses, RBAC members) and interactive Human Validation SAS before any DB write.",
+      "recent3": "Interactive SAS with granular checkboxes, @dnd-kit drag-and-drop reordering, inline quick editing, iterative plan refinement, and atomic SQLite/PostgreSQL LISTEN-NOTIFY execution.",
+      "historyTitle": "Previous versions history (v1.0.1 → v2.0.3)",
+      "history203": "Frozen List View header through quick-add bar, hierarchical Table-formatted Excel (.xlsx) export, and 1↔1 drag-and-drop Gantt dependency connectors.",
       "history202": "PDF export embedding Dashboard & Home charts, default assignee inheritance for subtasks, Table View expand/collapse-all chevron, and paginated Audit Log.",
       "history201": "Clickable Markdown/external links in the About modal via opener, native README badges rendering, and clean GitHub Sponsors link.",
       "history200": "Built-in auto-updater via GitHub Releases (tauri-plugin-updater), automatic pre-update vault backup, and full Local → PostgreSQL migration including all encrypted attachments (SHA-256 + OCTET_LENGTH).",
@@ -816,6 +817,7 @@
       "workingDays": "Working days",
       "colors": "Color template",
       "organization": "Organization information",
+      "ai": "AI Assistant",
       "migration": "Migration",
       "updates": "Updates",
       "license": "License"
@@ -1035,5 +1037,102 @@
     "readyToRestart": "Update installed successfully. Restart NexusPM to apply the new version.",
     "restartButton": "Restart now",
     "badgeAvailable": "A new NexusPM update is available"
+  },
+  "ai": {
+    "providers": {
+      "google_gemini": {
+        "label": "Google Gemini",
+        "desc": "Gemini 2.5 Pro & Flash models with native structured JSON output."
+      },
+      "open_ai": {
+        "label": "OpenAI",
+        "desc": "GPT-4o and o3-mini models with strict JSON object mode."
+      },
+      "anthropic_claude": {
+        "label": "Anthropic Claude",
+        "desc": "Claude Sonnet 4.5 & Haiku 4.5 models for structured planning."
+      },
+      "local_open_ai_compatible": {
+        "label": "Local Server (Ollama / LM Studio)",
+        "desc": "OpenAI-compatible local endpoint (no API key required, 100% offline)."
+      }
+    },
+    "settings": {
+      "title": "AI Assistant Configuration (BYOK)",
+      "subtitle": "Connect your own API key (Google Gemini, OpenAI, Anthropic) or a local Ollama / LM Studio server.",
+      "keyringSecurityNote": "BYOK Security: your API key is stored exclusively inside Windows Credential Manager (keyring). It is never saved to SQLite, PostgreSQL, or sent back to the UI.",
+      "keyStoredBadge": "Key protected (Windows Keyring)",
+      "localNoKeyBadge": "Local mode (key optional)",
+      "noKeyBadge": "No key stored",
+      "providerLabel": "AI Provider",
+      "active": "Active",
+      "modelLabel": "Model",
+      "localBaseUrlLabel": "OpenAI-compatible base URL",
+      "apiKeyLabel": "API Key (stored in Windows Credential Manager)",
+      "apiKeyOptionalLabel": "API Key (optional for local servers)",
+      "apiKeyPlaceholder": "Enter your API key...",
+      "apiKeyStoredPlaceholder": "•••••••••••• (key already stored — leave blank to keep)",
+      "testConnection": "Test connection",
+      "testing": "Testing...",
+      "deleteKey": "Delete key",
+      "apiKeyItemLabel": "AI Assistant API Key",
+      "deleteKeyDetails": "The API key will be permanently removed from Windows Credential Manager.",
+      "savedSuccess": "AI Assistant settings saved."
+    },
+    "drawer": {
+      "openButton": "Open AI Assistant",
+      "buttonShort": "AI Assistant",
+      "title": "AI Assistant",
+      "subtitle": "Generate and structure projects from natural language",
+      "openSettings": "Configure AI Assistant",
+      "missingKeyBanner": "No API key is configured for the selected provider. Add your key in Settings → AI Assistant or switch to a Local Server.",
+      "configureNow": "Configure AI Assistant",
+      "targetSpace": "Target workspace",
+      "targetProject": "Target project",
+      "newProjectOption": "✨ Create a new project / Freeform",
+      "quickSuggestionsTitle": "Quick suggestions",
+      "suggestions": {
+        "fullProject": "Generate a complete project plan from a specification",
+        "phasesMilestones": "Break down a project into phases, milestones, and tasks",
+        "subtasksEstimates": "Propose detailed subtasks and workload estimates"
+      },
+      "promptLabel": "Describe what you want to generate or update",
+      "promptPlaceholder": "e.g. Create a 6-week intranet redesign project with 3 milestones, prioritized tasks, subtasks, and Gantt dependencies...",
+      "sasNotice": "Nothing is written to the database until you approve it in the interactive Validation SAS (Ctrl+Enter to generate).",
+      "generateButton": "Generate action plan",
+      "generating": "Generating AI plan...",
+      "executionSuccessTitle": "AI plan applied successfully!",
+      "executionSuccessDetail": "{{projects}} project(s), {{milestones}} milestone(s), {{tasks}} task(s), {{subtasks}} subtask(s), {{updated}} update(s), {{deps}} dependency(ies).",
+      "openResultProject": "Open project"
+    },
+    "sas": {
+      "title": "Validation SAS — AI Action Plan",
+      "selectAll": "Select all",
+      "deselectAll": "Deselect all",
+      "dragHint": "Drag handles to reorder items or edit any field inline before committing to the database.",
+      "dragHandle": "Drag and drop to reorder",
+      "editTitle": "Edit title",
+      "updateTaskTitlePlaceholder": "Update task #{{id}}",
+      "milestoneGroup": "Assign to milestone",
+      "noMilestoneGroup": "No milestone",
+      "types": {
+        "project": "Project",
+        "milestone": "Milestone",
+        "task": "Task",
+        "subtask": "Subtask",
+        "update": "Update"
+      },
+      "priorities": {
+        "Low": "Low",
+        "Medium": "Medium",
+        "High": "High",
+        "Critical": "Critical"
+      },
+      "refineButton": "Refine plan",
+      "refinePlaceholder": "e.g. Add a security QA phase and shift deadlines by one week...",
+      "sendRefine": "Send refinement",
+      "applySelection": "Apply selection ({{count}} items)",
+      "applying": "Applying transaction..."
+    }
   }
 }

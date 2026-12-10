@@ -1,4 +1,5 @@
 pub mod admin_service;
+pub mod ai_service;
 pub mod audit_export_service;
 pub mod auth_service;
 pub mod collaboration_service;

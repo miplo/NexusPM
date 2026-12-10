@@ -166,16 +166,16 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.0.3 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.1.0 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v2.0.3").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v2.1.0").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("10 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole("button", { name: /rechercher une mise à jour/i }));
     expect(
-      await screen.findByText(/votre version v2\.0\.3 de nexuspm est à jour/i),
+      await screen.findByText(/votre version v2\.1\.0 de nexuspm est à jour/i),
     ).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
@@ -425,5 +425,51 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
       taskId: t3.id,
       dependsOnTaskId: t2.id,
     });
+  });
+
+  it("couvre la v2.1.0 : configuration Assistant IA (BYOK), tiroir Ctrl+J et SAS de validation interactif", async () => {
+    await bootstrapAdminSession();
+
+    // Créer un espace cible
+    await ipcClient.createSpace({ name: "Espace IA", color: "#6366F1" });
+    await queryClient.invalidateQueries({ queryKey: ["workspace", "tree"] });
+
+    // 1. Paramètres -> onglet Assistant IA -> saisir une clé BYOK et tester la connexion
+    fireEvent.click(screen.getByRole("button", { name: /paramètres de l'application/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^assistant ia$/i }));
+    expect(await screen.findByText(/configuration de l'assistant ia/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/clé api/i), {
+      target: { value: "demo-secret-key-123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /tester la connexion/i }));
+    expect(await screen.findByText(/connexion réussie/i)).toBeInTheDocument();
+    expect(screen.getByText(/clé protégée \(keyring windows\)/i)).toBeInTheDocument();
+
+    // 2. Ouvrir le tiroir Assistant IA via le bouton latéral droit
+    fireEvent.click(await screen.findByRole("button", { name: /ouvrir l'assistant ia/i }));
+    const promptBox = await screen.findByLabelText(/décrivez ce que vous souhaitez/i);
+    fireEvent.change(promptBox, {
+      target: { value: "Refonte Intranet Entreprise" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /générer le plan d'actions/i }));
+
+    // 3. Le SAS de validation s'ouvre (aucune écriture tant qu'on n'a pas validé)
+    expect(await screen.findByText(/sas de validation — plan d'actions ia/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /appliquer la sélection \(6 éléments\)/i })).toBeInTheDocument();
+
+    // Décocher la tâche parente "Cadrage & spécifications fonctionnelles" désactive automatiquement ses 2 sous-tâches (6 -> 3)
+    const parentTaskCheckbox = screen.getByRole("checkbox", {
+      name: /cadrage & spécifications fonctionnelles/i,
+    });
+    fireEvent.click(parentTaskCheckbox);
+    expect(screen.getByRole("button", { name: /appliquer la sélection \(3 éléments\)/i })).toBeInTheDocument();
+
+    // Recocher et appliquer la sélection
+    fireEvent.click(parentTaskCheckbox);
+    fireEvent.click(screen.getByRole("button", { name: /appliquer la sélection \(6 éléments\)/i }));
+
+    // 4. Retour de l'exécution atomique
+    expect(await screen.findByText(/plan ia appliqué avec succès/i)).toBeInTheDocument();
   });
 });

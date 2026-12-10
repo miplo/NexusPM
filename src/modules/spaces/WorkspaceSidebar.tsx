@@ -495,7 +495,7 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
 
           <button
             type="button"
-            onClick={openAppSettings}
+            onClick={() => openAppSettings()}
             className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${
               route.kind === "app-settings"
                 ? "bg-brand-50 font-semibold text-brand-700 dark:text-brand-500"

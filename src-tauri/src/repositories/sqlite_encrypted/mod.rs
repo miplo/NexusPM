@@ -1,9 +1,11 @@
+mod ai;
 mod collaboration;
 mod projects;
 mod spaces;
 mod tasks;
 mod users;
 
+use crate::domain::ai::{AiActionPlan, AiExecutionReport};
 use crate::domain::audit::{AuditLogEntry, AuditLogFilter};
 use crate::domain::collaboration::{
     ChatChannel, ChatMessage, CreateChannelInput, CreateChatMessageInput, CreateNotificationInput,
@@ -733,6 +735,15 @@ impl DataStore for SqliteEncryptedStore {
         after_json: Option<&str>,
     ) -> AppResult<()> {
         self.audit_record(actor_id, action, entity_type, entity_id, before_json, after_json)
+    }
+
+    fn execute_ai_action_plan(
+        &self,
+        space_id: Uuid,
+        actor_id: Uuid,
+        plan: &AiActionPlan,
+    ) -> AppResult<AiExecutionReport> {
+        self.execute_ai_plan_tx(space_id, actor_id, plan)
     }
 }
 
