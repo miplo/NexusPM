@@ -79,6 +79,13 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
   const [editProjectEndDate, setEditProjectEndDate] = useState("");
   const [editProjectError, setEditProjectError] = useState<string | null>(null);
 
+  // Modal édition de l'espace (nom, description, couleur)
+  const [editSpaceOpen, setEditSpaceOpen] = useState(false);
+  const [editSpaceName, setEditSpaceName] = useState("");
+  const [editSpaceDesc, setEditSpaceDesc] = useState("");
+  const [editSpaceColor, setEditSpaceColor] = useState("#6366F1");
+  const [editSpaceError, setEditSpaceError] = useState<string | null>(null);
+
   const isSpaceAdmin = node.space.effectiveRole === "ADMIN";
   const canPostChat =
     node.space.effectiveRole === "ADMIN" || node.space.effectiveRole === "CONTRIBUTOR";
@@ -215,6 +222,31 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
     },
     onError: (err) => setErrorMsg(extractErrorMessage(err)),
   });
+
+  const editSpaceMut = useMutation({
+    mutationFn: () =>
+      ipcClient.updateSpace({
+        spaceId: node.space.id,
+        name: editSpaceName.trim(),
+        description: editSpaceDesc,
+        color: editSpaceColor,
+        icon: node.space.icon,
+      }),
+    onSuccess: () => {
+      setEditSpaceOpen(false);
+      setEditSpaceError(null);
+      refreshTree();
+    },
+    onError: (err) => setEditSpaceError(extractErrorMessage(err)),
+  });
+
+  const openEditSpace = () => {
+    setEditSpaceName(node.space.name);
+    setEditSpaceDesc(node.space.description);
+    setEditSpaceColor(node.space.color);
+    setEditSpaceError(null);
+    setEditSpaceOpen(true);
+  };
 
   const openCreateFolder = () => {
     setEditingFolder(null);
@@ -387,8 +419,19 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
             style={{ backgroundColor: node.space.color }}
           />
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight">{node.space.name}</h1>
+              {isSpaceAdmin ? (
+                <button
+                  type="button"
+                  onClick={openEditSpace}
+                  aria-label={t("spaces.editTitle")}
+                  title={t("spaces.editTitle")}
+                  className="rounded-md p-1 text-text-muted transition-colors hover:bg-bg-secondary hover:text-text-primary cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
               <Badge variant="neutral">{t(`roles.${node.space.effectiveRole}`)}</Badge>
             </div>
             {node.space.description ? (
@@ -879,6 +922,59 @@ export function SpaceOverviewView({ node }: { node: SpaceTreeNode }) {
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={editProjectMut.isPending}>
+              {t("common.save")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal édition de l'espace */}
+      <Modal
+        open={editSpaceOpen}
+        onClose={() => setEditSpaceOpen(false)}
+        title={t("spaces.editTitle")}
+        description={t("spaces.editSubtitle")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            editSpaceMut.mutate();
+          }}
+          className="flex flex-col gap-4"
+        >
+          {editSpaceError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{editSpaceError}</span>
+            </div>
+          ) : null}
+          <Input
+            id="space-edit-name"
+            label={t("common.name")}
+            value={editSpaceName}
+            onChange={(e) => setEditSpaceName(e.target.value)}
+            required
+            autoFocus
+          />
+          <Input
+            id="space-edit-desc"
+            label={t("common.description")}
+            value={editSpaceDesc}
+            onChange={(e) => setEditSpaceDesc(e.target.value)}
+          />
+          <ColorPicker
+            label={t("common.color")}
+            value={editSpaceColor}
+            onChange={setEditSpaceColor}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setEditSpaceOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={editSpaceMut.isPending}>
               {t("common.save")}
             </Button>
           </div>

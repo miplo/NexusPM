@@ -250,6 +250,9 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
   const [renamingProject, setRenamingProject] = useState<Project | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
+  const [renamingSpace, setRenamingSpace] = useState<Space | null>(null);
+  const [renameSpaceValue, setRenameSpaceValue] = useState("");
+  const [renameSpaceError, setRenameSpaceError] = useState<string | null>(null);
 
   const orderedTree = useMemo(
     () => applyCustomOrder(tree, (n) => n.space.id, spaceOrder),
@@ -329,6 +332,30 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
     setRenamingProject(project);
     setRenameValue(project.name);
     setRenameError(null);
+  };
+
+  const renameSpaceMut = useMutation({
+    mutationFn: (vars: { space: Space; name: string }) =>
+      ipcClient.updateSpace({
+        spaceId: vars.space.id,
+        name: vars.name.trim(),
+        description: vars.space.description,
+        color: vars.space.color,
+        icon: vars.space.icon,
+      }),
+    onSuccess: () => {
+      setRenamingSpace(null);
+      setRenameSpaceValue("");
+      setRenameSpaceError(null);
+      void qc.invalidateQueries({ queryKey: ["workspace", "tree"] });
+    },
+    onError: (err) => setRenameSpaceError(extractErrorMessage(err)),
+  });
+
+  const openRenameSpace = (space: Space) => {
+    setRenamingSpace(space);
+    setRenameSpaceValue(space.name);
+    setRenameSpaceError(null);
   };
 
   if (!user) return null;
@@ -603,6 +630,21 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
                                 />
                                 <span className="truncate font-medium">{node.space.name}</span>
                               </button>
+                              {isGlobalAdmin || node.space.effectiveRole === "ADMIN" ? (
+                                <button
+                                  type="button"
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openRenameSpace(node.space);
+                                  }}
+                                  aria-label={`Renommer l'espace ${node.space.name}`}
+                                  title={t("spaces.renameTitle")}
+                                  className="shrink-0 rounded p-0.5 text-text-muted opacity-0 transition-opacity hover:bg-bg-primary hover:text-text-primary group-hover:opacity-100 cursor-pointer"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                </button>
+                              ) : null}
                             </DroppableZone>
 
                             {!collapsed ? (
@@ -878,6 +920,48 @@ export function WorkspaceSidebar({ tree }: { tree: SpaceTreeNode[] }) {
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={renameProjectMut.isPending}>
+              {t("common.save")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(renamingSpace)}
+        onClose={() => setRenamingSpace(null)}
+        title={t("spaces.renameTitle")}
+        description={t("spaces.renameSubtitle")}
+      >
+        <form
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            if (!renamingSpace) return;
+            renameSpaceMut.mutate({ space: renamingSpace, name: renameSpaceValue });
+          }}
+          className="flex flex-col gap-4"
+        >
+          {renameSpaceError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{renameSpaceError}</span>
+            </div>
+          ) : null}
+          <Input
+            id="sidebar-rename-space-name"
+            label={t("common.name")}
+            value={renameSpaceValue}
+            onChange={(e) => setRenameSpaceValue(e.target.value)}
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setRenamingSpace(null)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={renameSpaceMut.isPending}>
               {t("common.save")}
             </Button>
           </div>

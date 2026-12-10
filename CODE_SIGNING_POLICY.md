@@ -54,7 +54,7 @@ For full details, see [PRIVACY.md](PRIVACY.md). For how SignPath handles CI buil
 You can verify the integrity of any downloaded release installer against the SHA-256 digest published on the [GitHub Releases](https://github.com/miplo/NexusPM/releases) page:
 
 ```powershell
-Get-FileHash .\NexusPM_2.1.3_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\NexusPM_2.1.4_x64-setup.exe -Algorithm SHA256
 ```
 
 ### Digital Signature (Windows)

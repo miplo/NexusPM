@@ -167,16 +167,16 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
   it("couvre renommage unique, roue crantée Paramètres, Accueil personnalisable et modale À propos SYNíR Studio", async () => {
     await bootstrapAdminSession();
 
-    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.1.3 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
+    // 1. Modale ? -> SYNíR Studio + synir.studio@gmail.com + v2.1.4 + 10 décembre 2026 + GNU AGPL v3.0 + Updater + README
     fireEvent.click(screen.getByRole("button", { name: /aide, à propos/i }));
     expect((await screen.findAllByText(/SYNíR Studio/i)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("synir.studio@gmail.com").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("v2.1.3").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("v2.1.4").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("10 décembre 2026").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("GNU AGPL v3.0").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(screen.getByRole("button", { name: /rechercher une mise à jour/i }));
     expect(
-      await screen.findByText(/votre version v2\.1\.3 de nexuspm est à jour/i),
+      await screen.findByText(/votre version v2\.1\.4 de nexuspm est à jour/i),
     ).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /fermer/i }));
@@ -636,5 +636,52 @@ describe("NexusPM Jalons 1 & 2 — Flux complet", () => {
       pointerCoordinates: { x: 700, y: 250 },
     });
     expect(hitRightCard[0]?.id).toBe("card-right-2");
+  });
+
+  it("couvre la v2.1.4 : renommage d'un espace depuis le menu gauche et édition depuis la fenêtre principale", async () => {
+    await bootstrapAdminSession();
+
+    await ipcClient.createSpace({ name: "Espace Initial", color: "#6366F1" });
+    await ipcClient.createSpace({ name: "Espace Existant", color: "#10B981" });
+    await queryClient.invalidateQueries({ queryKey: ["workspace", "tree"] });
+
+    // 1. Renommage depuis le menu latéral gauche (crayon au survol) + contrôle unicité
+    const sidebarRenameBtn = await screen.findByRole("button", {
+      name: /renommer l'espace espace initial/i,
+    });
+    fireEvent.click(sidebarRenameBtn);
+
+    const renameDialog = await screen.findByRole("dialog", { name: /renommer l'espace/i });
+    const sidebarInput = within(renameDialog).getByLabelText(/^nom$/i);
+
+    // Tentative de doublon -> erreur affichée
+    fireEvent.change(sidebarInput, { target: { value: "Espace Existant" } });
+    fireEvent.click(within(renameDialog).getByRole("button", { name: /enregistrer/i }));
+    expect(await within(renameDialog).findByRole("alert")).toBeInTheDocument();
+
+    // Nom valide -> renommé dans la sidebar
+    fireEvent.change(sidebarInput, { target: { value: "Espace Renommé" } });
+    fireEvent.click(within(renameDialog).getByRole("button", { name: /enregistrer/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: /renommer l'espace/i })).not.toBeInTheDocument();
+    });
+    expect((await screen.findAllByText("Espace Renommé")).length).toBeGreaterThanOrEqual(1);
+
+    // 2. Ouvrir la fenêtre principale de l'espace et modifier via le bouton crayon du titre
+    fireEvent.click(screen.getAllByText("Espace Renommé")[0]!);
+    expect(await screen.findByRole("heading", { name: "Espace Renommé" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /modifier l'espace/i }));
+    const editDialog = await screen.findByRole("dialog", { name: /modifier l'espace/i });
+    fireEvent.change(within(editDialog).getByLabelText(/^nom$/i), {
+      target: { value: "Espace Final" },
+    });
+    fireEvent.change(within(editDialog).getByLabelText(/^description$/i), {
+      target: { value: "Description mise à jour" },
+    });
+    fireEvent.click(within(editDialog).getByRole("button", { name: /enregistrer/i }));
+
+    expect(await screen.findByRole("heading", { name: "Espace Final" })).toBeInTheDocument();
+    expect(screen.getByText("Description mise à jour")).toBeInTheDocument();
   });
 });

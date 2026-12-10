@@ -240,7 +240,7 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       return {
         name: "NexusPM",
-        version: "2.1.3",
+        version: "2.1.4",
         platform: "browser-preview",
         arch: "web",
         supportedModes: ["local_offline", "online_postgres"],
@@ -631,8 +631,24 @@ export const ipcClient = {
     if (!isTauriRuntime()) {
       const idx = mock.spaces.findIndex((s) => s.id === request.spaceId);
       if (idx < 0) throw { code: "NOT_FOUND", message: "Espace introuvable." };
+      const trimmed = request.name.trim();
+      if (!trimmed) throw { code: "VALIDATION_ERROR", message: "Le nom de l'espace est requis." };
+      const duplicate = mock.spaces.find(
+        (s) => s.id !== request.spaceId && s.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      );
+      if (duplicate) {
+        throw {
+          code: "CONFLICT",
+          message: `Un espace nommé « ${duplicate.name.trim()} » existe déjà. Choisissez un nom unique.`,
+        };
+      }
       const existing = mock.spaces[idx]!;
-      const updated = { ...existing, ...request, updatedAt: new Date().toISOString() };
+      const updated = {
+        ...existing,
+        ...request,
+        name: trimmed,
+        updatedAt: new Date().toISOString(),
+      };
       mock.spaces[idx] = updated;
       return updated;
     }
