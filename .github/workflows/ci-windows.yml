@@ -118,13 +118,22 @@ jobs:
         if: steps.signing_check.outputs.has_key == 'true'
         uses: actions/checkout@v6
 
-      - name: Read app version from tauri.conf.json
+      - name: Read app version & changelog notes
         if: steps.signing_check.outputs.has_key == 'true'
         id: app_meta
         shell: pwsh
         run: |
           $conf = Get-Content -Raw "src-tauri/tauri.conf.json" | ConvertFrom-Json
-          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$($conf.version)"
+          $ver = $conf.version
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$ver"
+
+          $changelog = Get-Content -Raw -Encoding UTF8 "CHANGELOG.md"
+          $pattern = "(?ms)^## \[" + [regex]::Escape($ver) + "\][^\r\n]*\r?\n(.*?)(?=\r?\n---|\r?\n## \[|\z)"
+          $m = [regex]::Match($changelog, $pattern)
+          $notes = if ($m.Success) { $m.Groups[1].Value.Trim() } else { "Voir CHANGELOG.md pour le detail des evolutions de la version $ver." }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "release_notes<<NEXUSPM_NOTES_EOF"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $notes
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "NEXUSPM_NOTES_EOF"
 
       - name: Setup Node.js
         if: steps.signing_check.outputs.has_key == 'true'
@@ -158,7 +167,9 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: "NexusPM ${{ github.ref_name }}"
           releaseBody: |
-            Consultez [CHANGELOG.md](https://github.com/miplo/NexusPM/blob/main/CHANGELOG.md) pour les notes de version complètes de NexusPM ${{ github.ref_name }}.
+            ${{ steps.app_meta.outputs.release_notes }}
+
+            > Historique complet : [CHANGELOG.md](https://github.com/miplo/NexusPM/blob/main/CHANGELOG.md)
 
             ---
 

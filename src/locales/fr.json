@@ -621,6 +621,8 @@
       "recent2": "Héritage automatique de l'assigné (« Assigné à ») de la tâche parente lors de la création d'une sous-tâche.",
       "recent3": "Chevron Tout déplier / Tout replier à côté de « Nom » en vue Tableur et pagination complète du Journal d'audit.",
       "historyTitle": "Historique des versions précédentes (v1.0.1 → v2.0.1)",
+      "history201": "Liens cliquables dans la modale À propos via opener, rendu natif des badges README et lien GitHub Sponsors nettoyé.",
+      "history200": "Mise à jour automatique intégrée via GitHub Releases (tauri-plugin-updater), sauvegarde auto du coffre local et migration complète Local → PostgreSQL incluant toutes les pièces jointes chiffrées (SHA-256 + OCTET_LENGTH).",
       "history111": "Estimation H+min, réordonnancement intra-colonne Kanban, tri Gantt sur TÂCHE, connecteurs Carte mentale, retrait villes Plan, Journal d'audit en bas de sidebar, Notifications fiabilisées & Migration IT.",
       "history110": "Vues Tableur, Équipe et Plan (carte hors-ligne + feuille de route), réorganisation drag & drop Espaces/Projets, Calendrier Semaine/Jour enrichis & confirmations irréversibles.",
       "history104": "Colonnes Kanban -10 %, Paramètres de l'application (Jours travaillés, 6 templates de couleurs Clair/Sombre, fiche légale organisation & Licence GNU AGPL-3.0).",
