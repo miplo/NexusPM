@@ -4,18 +4,21 @@ use crate::domain::ai::{
 };
 use crate::domain::error::{AppError, AppResult};
 use crate::domain::rbac::{has_permission, Permission};
+use crate::domain::task::TaskPriority;
 use crate::domain::user::UserProfile;
 use crate::repositories::datastore::DataStore;
 use crate::security::keyring_store;
 use chrono::Utc;
 use directories::ProjectDirs;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 const AI_CONFIG_FILENAME: &str = "ai_config.json";
+const AI_MAX_OUTPUT_TOKENS: u32 = 4096;
 
 fn default_ai_config_path() -> AppResult<PathBuf> {
     let dirs = ProjectDirs::from("com", "miplo", "NexusPM").ok_or_else(|| {
@@ -132,64 +135,86 @@ fn require_space_ai_access(
     Ok(())
 }
 
-/// Construit le contexte léger (projets, statuts Kanban, membres RBAC, date du jour) injecté au LLM.
+fn map_priority_label(priority: TaskPriority) -> &'static str {
+    match priority {
+        TaskPriority::Urgent => "Critical",
+        TaskPriority::High => "High",
+        TaskPriority::Normal => "Medium",
+        TaskPriority::Low => "Low",
+    }
+}
+
+/// Construit un contexte strictement filtré et léger pour le LLM :
+/// - Uniquement le projet ciblé/actif (les autres projets de l'espace sont exclus)
+/// - Champs essentiels des tâches (`id`, `title`, `status`, `priority`, `assigneeIds`, `estimatedHours`, `dueDate`)
+///   et des jalons (`id`, `title`, `dueDate`), sans descriptions longues ni commentaires
+/// - Liste légère des membres de l'espace (`id`, `displayName`) et date du jour.
 fn build_workspace_context_json(
     store: &dyn DataStore,
     actor: &UserProfile,
     space_id: Uuid,
     target_project_id: Option<Uuid>,
 ) -> AppResult<String> {
-    let space = store
+    let _space = store
         .get_space(space_id, actor.id, actor.global_role)?
         .ok_or_else(|| AppError::Forbidden("Espace introuvable ou accès refusé.".into()))?;
 
-    let projects = store.list_projects_for_user(space_id, actor.id, actor.global_role, false)?;
-    let mut projects_ctx = Vec::with_capacity(projects.len());
-    for p in &projects {
-        let statuses = store.list_project_statuses(p.id)?;
-        let status_list: Vec<Value> = statuses
-            .iter()
-            .map(|s| {
-                json!({
-                    "id": s.id,
-                    "name": s.name,
-                    "category": s.category,
-                })
-            })
-            .collect();
+    let target_project_ctx: Option<Value> = if let Some(project_id) = target_project_id {
+        match store.get_project(project_id, actor.id, actor.global_role)? {
+            Some(project) if project.space_id == space_id => {
+                let statuses = store.list_project_statuses(project.id)?;
+                let status_name_by_id: HashMap<Uuid, &str> = statuses
+                    .iter()
+                    .map(|s| (s.id, s.name.as_str()))
+                    .collect();
+                let status_names: Vec<&str> = statuses.iter().map(|s| s.name.as_str()).collect();
 
-        let existing_tasks: Vec<Value> = if target_project_id == Some(p.id) {
-            store
-                .list_project_all_tasks(p.id)?
-                .into_iter()
-                .take(40)
-                .map(|tk| {
-                    json!({
-                        "taskId": tk.id,
-                        "title": tk.title,
-                        "parentTaskId": tk.parent_task_id,
-                        "priority": tk.priority,
-                        "assigneeId": tk.assignee_id,
-                        "startDate": tk.start_date,
-                        "dueDate": tk.due_date,
-                        "isMilestone": tk.is_milestone,
-                    })
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+                let all_tasks = store.list_project_all_tasks(project.id)?;
+                let mut tasks_ctx = Vec::new();
+                let mut milestones_ctx = Vec::new();
 
-        projects_ctx.push(json!({
-            "id": p.id,
-            "name": p.name,
-            "description": p.description,
-            "startDate": p.start_date,
-            "dueDate": p.due_date,
-            "statuses": status_list,
-            "existingTasks": existing_tasks,
-        }));
-    }
+                for tk in all_tasks {
+                    if tk.is_milestone {
+                        milestones_ctx.push(json!({
+                            "id": tk.id,
+                            "title": tk.title,
+                            "dueDate": tk.due_date,
+                        }));
+                    } else {
+                        let status_name = status_name_by_id
+                            .get(&tk.status_id)
+                            .copied()
+                            .unwrap_or("À faire");
+                        let assignee_ids: Vec<Uuid> = tk.assignee_id.into_iter().collect();
+                        let estimated_hours = tk
+                            .estimated_minutes
+                            .map(|m| ((m as f64 / 60.0) * 100.0).round() / 100.0);
+
+                        tasks_ctx.push(json!({
+                            "id": tk.id,
+                            "title": tk.title,
+                            "status": status_name,
+                            "priority": map_priority_label(tk.priority),
+                            "assigneeIds": assignee_ids,
+                            "estimatedHours": estimated_hours,
+                            "dueDate": tk.due_date,
+                        }));
+                    }
+                }
+
+                Some(json!({
+                    "id": project.id,
+                    "name": project.name,
+                    "statuses": status_names,
+                    "milestones": milestones_ctx,
+                    "tasks": tasks_ctx,
+                }))
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
 
     let space_members = store.list_space_members(space_id)?;
     let mut members_ctx: Vec<Value> = space_members
@@ -198,7 +223,6 @@ fn build_workspace_context_json(
             json!({
                 "id": m.user_id,
                 "displayName": m.display_name,
-                "role": m.role,
             })
         })
         .collect();
@@ -208,22 +232,17 @@ fn build_workspace_context_json(
         members_ctx.push(json!({
             "id": actor.id,
             "displayName": actor.display_name,
-            "role": "ADMIN",
         }));
     }
 
     let ctx = json!({
         "today": Utc::now().format("%Y-%m-%d").to_string(),
-        "space": {
-            "id": space.id,
-            "name": space.name,
-        },
         "targetProjectId": target_project_id,
-        "projects": projects_ctx,
+        "project": target_project_ctx,
         "members": members_ctx,
     });
 
-    serde_json::to_string_pretty(&ctx)
+    serde_json::to_string(&ctx)
         .map_err(|e| AppError::Internal(format!("Sérialisation du contexte espace échouée : {e}")))
 }
 
@@ -316,7 +335,7 @@ Rules:
 
 fn build_user_prompt(context_json: &str, req: &GenerateAiPlanRequest) -> String {
     if let (Some(prev), Some(refinement)) = (&req.previous_plan, &req.refinement_instruction) {
-        let prev_json = serde_json::to_string_pretty(prev).unwrap_or_else(|_| "{}".into());
+        let prev_json = serde_json::to_string(prev).unwrap_or_else(|_| "{}".into());
         format!(
             "Workspace context (JSON):\n{context_json}\n\nOriginal request:\n{}\n\nCurrent editable AiActionPlan (JSON):\n{prev_json}\n\nUser refinement instruction:\n{}\n\nReturn the updated complete AiActionPlan JSON.",
             req.prompt.trim(),
@@ -327,6 +346,74 @@ fn build_user_prompt(context_json: &str, req: &GenerateAiPlanRequest) -> String 
             "Workspace context (JSON):\n{context_json}\n\nUser request:\n{}\n\nGenerate the structured AiActionPlan JSON.",
             req.prompt.trim()
         )
+    }
+}
+
+/// Construit le payload JSON envoyé au fournisseur IA avec plafond explicite de sortie (`4096` tokens).
+fn build_provider_request_body(
+    meta: &AiConfigMetadata,
+    system_prompt: &str,
+    user_prompt: &str,
+    json_mode: bool,
+) -> Value {
+    match meta.provider {
+        AiProvider::GoogleGemini => json!({
+            "systemInstruction": {
+                "parts": [{ "text": system_prompt }]
+            },
+            "contents": [{
+                "role": "user",
+                "parts": [{ "text": user_prompt }]
+            }],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "temperature": 0.2,
+                "maxOutputTokens": AI_MAX_OUTPUT_TOKENS
+            }
+        }),
+        AiProvider::OpenAi => {
+            let model = meta.model.trim();
+            let is_reasoning = model.starts_with("o1") || model.starts_with("o3");
+            let mut body = json!({
+                "model": model,
+                "response_format": { "type": "json_object" },
+                "messages": [
+                    { "role": "system", "content": system_prompt },
+                    { "role": "user", "content": user_prompt }
+                ]
+            });
+            if is_reasoning {
+                body["max_completion_tokens"] = json!(AI_MAX_OUTPUT_TOKENS);
+            } else {
+                body["max_tokens"] = json!(AI_MAX_OUTPUT_TOKENS);
+                body["temperature"] = json!(0.2);
+            }
+            body
+        }
+        AiProvider::AnthropicClaude => json!({
+            "model": meta.model.trim(),
+            "max_tokens": AI_MAX_OUTPUT_TOKENS,
+            "temperature": 0.2,
+            "system": system_prompt,
+            "messages": [
+                { "role": "user", "content": user_prompt }
+            ]
+        }),
+        AiProvider::LocalOpenAiCompatible => {
+            let mut body = json!({
+                "model": meta.model.trim(),
+                "max_tokens": AI_MAX_OUTPUT_TOKENS,
+                "temperature": 0.2,
+                "messages": [
+                    { "role": "system", "content": system_prompt },
+                    { "role": "user", "content": user_prompt }
+                ]
+            });
+            if json_mode {
+                body["response_format"] = json!({ "type": "json_object" });
+            }
+            body
+        }
     }
 }
 
@@ -349,19 +436,7 @@ async fn call_provider_for_json(
                 "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
                 meta.model.trim()
             );
-            let body = json!({
-                "systemInstruction": {
-                    "parts": [{ "text": system_prompt }]
-                },
-                "contents": [{
-                    "role": "user",
-                    "parts": [{ "text": user_prompt }]
-                }],
-                "generationConfig": {
-                    "responseMimeType": "application/json",
-                    "temperature": 0.2
-                }
-            });
+            let body = build_provider_request_body(meta, system_prompt, user_prompt, true);
 
             let resp = client
                 .post(&url)
@@ -397,18 +472,7 @@ async fn call_provider_for_json(
                 )
             })?;
             let url = "https://api.openai.com/v1/chat/completions";
-            let is_reasoning = meta.model.starts_with("o1") || meta.model.starts_with("o3");
-            let mut body = json!({
-                "model": meta.model.trim(),
-                "response_format": { "type": "json_object" },
-                "messages": [
-                    { "role": "system", "content": system_prompt },
-                    { "role": "user", "content": user_prompt }
-                ]
-            });
-            if !is_reasoning {
-                body["temperature"] = json!(0.2);
-            }
+            let body = build_provider_request_body(meta, system_prompt, user_prompt, true);
 
             let resp = client
                 .post(url)
@@ -442,15 +506,7 @@ async fn call_provider_for_json(
                 )
             })?;
             let url = "https://api.anthropic.com/v1/messages";
-            let body = json!({
-                "model": meta.model.trim(),
-                "max_tokens": 4096,
-                "temperature": 0.2,
-                "system": system_prompt,
-                "messages": [
-                    { "role": "user", "content": user_prompt }
-                ]
-            });
+            let body = build_provider_request_body(meta, system_prompt, user_prompt, true);
 
             let resp = client
                 .post(url)
@@ -488,15 +544,8 @@ async fn call_provider_for_json(
         AiProvider::LocalOpenAiCompatible => {
             let base = meta.local_base_url.trim().trim_end_matches('/');
             let url = format!("{base}/chat/completions");
-            let body_json_mode = json!({
-                "model": meta.model.trim(),
-                "temperature": 0.2,
-                "response_format": { "type": "json_object" },
-                "messages": [
-                    { "role": "system", "content": system_prompt },
-                    { "role": "user", "content": user_prompt }
-                ]
-            });
+            let body_json_mode =
+                build_provider_request_body(meta, system_prompt, user_prompt, true);
 
             let mut req_builder = client.post(&url).json(&body_json_mode);
             if let Some(k) = api_key {
@@ -512,14 +561,8 @@ async fn call_provider_for_json(
 
             // Certains serveurs locaux (ex. anciennes versions LM Studio) rejettent response_format: json_object
             if resp.status().as_u16() == 400 {
-                let fallback_body = json!({
-                    "model": meta.model.trim(),
-                    "temperature": 0.2,
-                    "messages": [
-                        { "role": "system", "content": system_prompt },
-                        { "role": "user", "content": user_prompt }
-                    ]
-                });
+                let fallback_body =
+                    build_provider_request_body(meta, system_prompt, user_prompt, false);
                 let mut fb_builder = client.post(&url).json(&fallback_body);
                 if let Some(k) = api_key {
                     if !k.trim().is_empty() {
@@ -1044,5 +1087,260 @@ mod tests {
         assert!(!raw.to_lowercase().contains("apikey"));
         assert!(!raw.to_lowercase().contains("api_key"));
         assert!(!raw.to_lowercase().contains("secret"));
+    }
+
+    #[test]
+    fn workspace_context_strictly_filters_to_target_project_and_lightweight_fields() {
+        use crate::domain::project::CreateProjectInput;
+        use crate::domain::task::CreateTaskInput;
+
+        let dir = tempdir().expect("tempdir");
+        let store = SqliteEncryptedStore::open(
+            dir.path().join("ai_ctx_test.nxdb"),
+            MasterKey::generate(),
+        )
+        .expect("open store");
+
+        let admin = auth_service::setup_first_admin(
+            &store,
+            SetupFirstAdminRequest {
+                email: "ctx-admin@nexuspm.fr".into(),
+                display_name: "Admin Context".into(),
+                password: "Password123!".into(),
+                confirm_password: "Password123!".into(),
+                locale: Some("fr".into()),
+            },
+        )
+        .expect("admin");
+
+        let space = space_service::create_space(
+            &store,
+            &admin,
+            CreateSpaceRequest {
+                name: "DSI".into(),
+                description: Some("Description longue espace à exclure".into()),
+                color: Some("#6366F1".into()),
+                icon: None,
+            },
+        )
+        .expect("space");
+
+        let target_project = store
+            .create_project(CreateProjectInput {
+                space_id: space.id,
+                folder_id: None,
+                name: "Projet Cible".into(),
+                description: "DESCRIPTION_PROJET_CIBLE_A_EXCLURE".into(),
+                color: "#10B981".into(),
+                icon: "folder".into(),
+                is_template: false,
+                start_date: Some("2026-12-01".into()),
+                due_date: Some("2026-12-31".into()),
+                end_date: None,
+                created_by: admin.id,
+            })
+            .expect("target project");
+
+        let other_project = store
+            .create_project(CreateProjectInput {
+                space_id: space.id,
+                folder_id: None,
+                name: "AUTRE_PROJET_SECRET".into(),
+                description: "CONTENU_AUTRE_PROJET".into(),
+                color: "#EF4444".into(),
+                icon: "folder".into(),
+                is_template: false,
+                start_date: None,
+                due_date: None,
+                end_date: None,
+                created_by: admin.id,
+            })
+            .expect("other project");
+
+        let target_statuses = store
+            .list_project_statuses(target_project.id)
+            .expect("statuses");
+        let other_statuses = store
+            .list_project_statuses(other_project.id)
+            .expect("other statuses");
+
+        let task = store
+            .create_task(CreateTaskInput {
+                project_id: target_project.id,
+                parent_task_id: None,
+                status_id: target_statuses[0].id,
+                title: "Configurer PostgreSQL".into(),
+                description: "DESCRIPTION_TRES_LONGUE_TACHE_A_NE_PAS_ENVOYER".into(),
+                priority: TaskPriority::High,
+                assignee_id: Some(admin.id),
+                start_date: Some("2026-12-10".into()),
+                due_date: Some("2026-12-20".into()),
+                estimated_minutes: Some(150),
+                is_milestone: false,
+                created_by: admin.id,
+            })
+            .expect("task");
+
+        store
+            .add_comment(
+                task.id,
+                admin.id,
+                "COMMENTAIRE_HISTORIQUE_A_EXCLURE_DU_CONTEXTE",
+                &[],
+            )
+            .expect("comment");
+
+        let milestone = store
+            .create_task(CreateTaskInput {
+                project_id: target_project.id,
+                parent_task_id: None,
+                status_id: target_statuses[0].id,
+                title: "Mise en production".into(),
+                description: "DESCRIPTION_JALON_A_EXCLURE".into(),
+                priority: TaskPriority::Urgent,
+                assignee_id: None,
+                start_date: None,
+                due_date: Some("2026-12-30".into()),
+                estimated_minutes: None,
+                is_milestone: true,
+                created_by: admin.id,
+            })
+            .expect("milestone");
+
+        store
+            .create_task(CreateTaskInput {
+                project_id: other_project.id,
+                parent_task_id: None,
+                status_id: other_statuses[0].id,
+                title: "TACHE_AUTRE_PROJET_INTERDITE".into(),
+                description: String::new(),
+                priority: TaskPriority::Normal,
+                assignee_id: None,
+                start_date: None,
+                due_date: None,
+                estimated_minutes: None,
+                is_milestone: false,
+                created_by: admin.id,
+            })
+            .expect("other task");
+
+        let raw = build_workspace_context_json(&store, &admin, space.id, Some(target_project.id))
+            .expect("context json");
+
+        // Aucune fuite des autres projets, descriptions longues ni commentaires
+        assert!(!raw.contains("AUTRE_PROJET_SECRET"));
+        assert!(!raw.contains("TACHE_AUTRE_PROJET_INTERDITE"));
+        assert!(!raw.contains("DESCRIPTION_PROJET_CIBLE_A_EXCLURE"));
+        assert!(!raw.contains("DESCRIPTION_TRES_LONGUE_TACHE_A_NE_PAS_ENVOYER"));
+        assert!(!raw.contains("DESCRIPTION_JALON_A_EXCLURE"));
+        assert!(!raw.contains("COMMENTAIRE_HISTORIQUE_A_EXCLURE_DU_CONTEXTE"));
+
+        let parsed: Value = serde_json::from_str(&raw).expect("valid json");
+        assert!(parsed["today"].as_str().is_some());
+        assert_eq!(parsed["project"]["id"], json!(target_project.id));
+
+        let tasks = parsed["project"]["tasks"].as_array().expect("tasks array");
+        assert_eq!(tasks.len(), 1);
+        let t_obj = tasks[0].as_object().expect("task object");
+        assert_eq!(t_obj.len(), 7);
+        assert_eq!(t_obj["id"], json!(task.id));
+        assert_eq!(t_obj["title"], json!("Configurer PostgreSQL"));
+        assert_eq!(t_obj["status"], json!(target_statuses[0].name));
+        assert_eq!(t_obj["priority"], json!("High"));
+        assert_eq!(t_obj["assigneeIds"], json!([admin.id]));
+        assert_eq!(t_obj["estimatedHours"], json!(2.5));
+        assert_eq!(t_obj["dueDate"], json!("2026-12-20"));
+
+        let milestones = parsed["project"]["milestones"]
+            .as_array()
+            .expect("milestones array");
+        assert_eq!(milestones.len(), 1);
+        let m_obj = milestones[0].as_object().expect("milestone object");
+        assert_eq!(m_obj.len(), 3);
+        assert_eq!(m_obj["id"], json!(milestone.id));
+        assert_eq!(m_obj["title"], json!("Mise en production"));
+        assert_eq!(m_obj["dueDate"], json!("2026-12-30"));
+
+        let members = parsed["members"].as_array().expect("members array");
+        assert_eq!(members.len(), 1);
+        let mem_obj = members[0].as_object().expect("member object");
+        assert_eq!(mem_obj.len(), 2);
+        assert_eq!(mem_obj["id"], json!(admin.id));
+        assert_eq!(mem_obj["displayName"], json!("Admin Context"));
+    }
+
+    #[test]
+    fn provider_request_bodies_always_enforce_4096_output_token_cap() {
+        let gemini = build_provider_request_body(
+            &AiConfigMetadata {
+                provider: AiProvider::GoogleGemini,
+                model: "gemini-3.8-flash".into(),
+                local_base_url: String::new(),
+            },
+            "sys",
+            "usr",
+            true,
+        );
+        assert_eq!(gemini["generationConfig"]["maxOutputTokens"], json!(4096));
+
+        let openai_gpt = build_provider_request_body(
+            &AiConfigMetadata {
+                provider: AiProvider::OpenAi,
+                model: "gpt-4o".into(),
+                local_base_url: String::new(),
+            },
+            "sys",
+            "usr",
+            true,
+        );
+        assert_eq!(openai_gpt["max_tokens"], json!(4096));
+
+        let openai_o3 = build_provider_request_body(
+            &AiConfigMetadata {
+                provider: AiProvider::OpenAi,
+                model: "o3-mini".into(),
+                local_base_url: String::new(),
+            },
+            "sys",
+            "usr",
+            true,
+        );
+        assert_eq!(openai_o3["max_completion_tokens"], json!(4096));
+
+        let claude = build_provider_request_body(
+            &AiConfigMetadata {
+                provider: AiProvider::AnthropicClaude,
+                model: "claude-sonnet-4-5".into(),
+                local_base_url: String::new(),
+            },
+            "sys",
+            "usr",
+            true,
+        );
+        assert_eq!(claude["max_tokens"], json!(4096));
+
+        let local_json = build_provider_request_body(
+            &AiConfigMetadata {
+                provider: AiProvider::LocalOpenAiCompatible,
+                model: "llama3".into(),
+                local_base_url: "http://localhost:11434/v1".into(),
+            },
+            "sys",
+            "usr",
+            true,
+        );
+        assert_eq!(local_json["max_tokens"], json!(4096));
+
+        let local_fallback = build_provider_request_body(
+            &AiConfigMetadata {
+                provider: AiProvider::LocalOpenAiCompatible,
+                model: "llama3".into(),
+                local_base_url: "http://localhost:11434/v1".into(),
+            },
+            "sys",
+            "usr",
+            false,
+        );
+        assert_eq!(local_fallback["max_tokens"], json!(4096));
     }
 }

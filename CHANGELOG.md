@@ -5,6 +5,16 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.1.5] — 2026-12-11
+
+### Corrigé & Optimisé
+- **Assistant IA — Optimisation du contexte LLM et plafond de sortie explicite (`src-tauri/src/services/ai_service.rs`)** :
+  - **Filtrage strict du contexte envoyé au LLM** : seul le projet ciblé (ou actif) est injecté dans le prompt ; tous les autres projets de l'espace sont exclus afin d'éviter les dépassements de fenêtre de contexte (`400 Bad Request` / `413 Payload Too Large`).
+  - **Allègement maximal des entités** : seules les propriétés essentielles sont transmises pour les tâches (`id`, `title`, `status`, `priority`, `assigneeIds`, `estimatedHours`, `dueDate`), les jalons (`id`, `title`, `dueDate`), les membres de l'espace (`id`, `displayName`) et la date du jour (`today`), sans descriptions longues ni historique des commentaires, en JSON compact.
+  - **Plafond de sortie explicite (`4096` tokens)** : ajout systématique de `"max_tokens": 4096` (ou `"maxOutputTokens": 4096` pour Google Gemini, et `"max_completion_tokens": 4096` pour les modèles de raisonnement OpenAI `o1`/`o3`) dans toutes les requêtes envoyées aux fournisseurs IA (y compris serveur local compatible OpenAI en mode JSON et fallback).
+
+---
+
 ## [2.1.4] — 2026-12-10
 
 ### Ajouté
