@@ -31,7 +31,7 @@ use crate::domain::task::{
 use crate::domain::user::{CreateUserInput, UpdateUserInput, UserProfile, UserRecord};
 use crate::migrations::run_postgres_migrations;
 use crate::repositories::datastore::DataStore;
-use crate::security::pg_profiles::{PgConnectionProfile, PgSslMode};
+use crate::security::pg_profiles::{plaintext_fallback_allowed, PgConnectionProfile, PgSslMode};
 use chrono::{DateTime, Utc};
 use native_tls::TlsConnector;
 use postgres::{Client, Config, NoTls};
@@ -86,11 +86,17 @@ pub fn connect_sync_client(
             Ok((client, true))
         }
         PgSslMode::Prefer => {
-            if let Ok(tls) = TlsConnector::builder().build() {
-                let connector = MakeTlsConnector::new(tls);
-                if let Ok(client) = cfg.connect(connector) {
-                    return Ok((client, true));
+            let tls = TlsConnector::builder().build().map_err(|e| {
+                AppError::Internal(format!("Initialisation TLS Windows Schannel échouée : {e}"))
+            })?;
+            match cfg.connect(MakeTlsConnector::new(tls)) {
+                Ok(client) => return Ok((client, true)),
+                Err(e) if !plaintext_fallback_allowed(&profile.host) => {
+                    return Err(AppError::Storage(format!(
+                        "Connexion PostgreSQL TLS échouée : {e}. Le repli sans chiffrement est réservé à la machine locale."
+                    )));
                 }
+                Err(_) => {}
             }
             let client = cfg.connect(NoTls).map_err(|e| {
                 AppError::Storage(format!("Connexion PostgreSQL échouée : {e}"))

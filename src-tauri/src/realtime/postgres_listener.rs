@@ -1,5 +1,5 @@
 use crate::repositories::postgres::PG_NOTIFY_CHANNEL;
-use crate::security::pg_profiles::{PgConnectionProfile, PgSslMode};
+use crate::security::pg_profiles::{plaintext_fallback_allowed, PgConnectionProfile, PgSslMode};
 use futures_util::stream;
 use futures_util::StreamExt;
 use native_tls::TlsConnector;
@@ -88,11 +88,17 @@ async fn run_listener_once(
             listen_loop(app_handle, client, &mut connection).await
         }
         PgSslMode::Prefer => {
-            if let Ok(tls) = TlsConnector::builder().build() {
-                let connector = MakeTlsConnector::new(tls);
-                if let Ok((client, mut connection)) = cfg.connect(connector).await {
+            let tls = TlsConnector::builder()
+                .build()
+                .map_err(|e| format!("TLS Schannel LISTEN échoué : {e}"))?;
+            match cfg.connect(MakeTlsConnector::new(tls)).await {
+                Ok((client, mut connection)) => {
                     return listen_loop(app_handle, client, &mut connection).await;
                 }
+                Err(e) if !plaintext_fallback_allowed(&profile.host) => {
+                    return Err(format!("LISTEN TLS échoué : {e}"));
+                }
+                Err(_) => {}
             }
             let (client, mut connection) = cfg
                 .connect(NoTls)

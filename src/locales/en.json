@@ -2,7 +2,7 @@
   "app": {
     "name": "NexusPM",
     "tagline": "Modern, secure hybrid project management",
-    "milestoneBadge": "v2.1.5 — Open Source (AGPL-3.0)"
+    "milestoneBadge": "v2.1.6 — Open Source (AGPL-3.0)"
   },
   "common": {
     "cancel": "Cancel",
@@ -82,7 +82,7 @@
       "passwordEditHint": "Leave blank to keep existing saved password",
       "sslMode": "Network TLS / SSL Encryption",
       "sslRequire": "Require TLS (Recommended — Cloud & Production)",
-      "sslPrefer": "Prefer TLS (fallback for local dev)",
+      "sslPrefer": "Prefer TLS (unencrypted fallback on localhost only)",
       "sslDisable": "Disabled (localhost / Docker dev only)",
       "testButton": "Test connection",
       "testing": "Testing...",
@@ -629,11 +629,12 @@
       "title": "What's New & Roadmap",
       "subtitle": "Latest improvements shipped in NexusPM and upcoming planned features.",
       "dismiss": "Hide announcements",
-      "recentTitle": "Latest updates (v2.1.5)",
-      "recent1": "AI Assistant: strict LLM context filtering limited to the targeted/active project only (excluding all other projects in the space) to prevent 400/413 context overflow errors.",
-      "recent2": "Lightweight AI payload: sends only essential fields for tasks, milestones, space members, and current date (no long descriptions or comment history).",
-      "recent3": "Explicit 4096 output token cap (max_tokens / maxOutputTokens) enforced across all AI providers (Gemini, OpenAI, Claude, and local servers).",
-      "historyTitle": "Previous versions history (v1.0.1 → v2.1.4)",
+      "recentTitle": "Latest updates (v2.1.6)",
+      "recent1": "PostgreSQL security: in \"Prefer TLS\" mode, unencrypted fallback is now possible only to the local machine.",
+      "recent2": "Excel/CSV import: SheetJS library updated (0.20.3) to fix two known vulnerabilities.",
+      "recent3": "Privacy: the policy now details the data sent to the AI provider you configure.",
+      "historyTitle": "Previous versions history (v1.0.1 → v2.1.5)",
+      "history215": "AI Assistant: context limited to the target project, lighter fields and a 4096-token output cap for every provider.",
       "history214": "Space renaming from the left sidebar and full editing (name, description, color) from the Space Overview page with uniqueness checks and Audit Log tracking.",
       "history213": "Kanban View: floating DragOverlay following the cursor, full-card grab, and pointerWithin collision detection fixing empty middle column drops.",
       "history212": "Excel-style Freeze Panes List View scrolling fix, Table View batch delete with confirmation modal, and Gantt drag-and-drop row reordering.",
@@ -815,7 +816,7 @@
     "modalTitle": "About NexusPM & Documentation",
     "modalSubtitle": "Software version details, copyright, and complete documentation.",
     "releaseDateLabel": "Release date",
-    "releaseDateValue": "December 11, 2026",
+    "releaseDateValue": "December 29, 2026",
     "licenseLabel": "License",
     "licenseValue": "GNU AGPL v3.0",
     "rightsReserved": "All rights reserved"

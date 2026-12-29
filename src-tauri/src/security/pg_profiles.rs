@@ -186,6 +186,17 @@ pub fn delete_profile(profile_id: Uuid) -> AppResult<()> {
     Ok(())
 }
 
+/// En mode « Préférer TLS », le repli sans chiffrement n'est toléré que vers la machine locale.
+/// Vers tout autre hôte, un échec TLS interrompt la connexion : sans cela, un intermédiaire réseau
+/// pourrait provoquer cet échec pour obtenir une session en clair.
+pub fn plaintext_fallback_allowed(host: &str) -> bool {
+    let host = host.trim().trim_start_matches('[').trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,5 +222,15 @@ mod tests {
         let loaded = read_profiles_from(&file).expect("reload");
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].ssl_mode, PgSslMode::Require);
+    }
+
+    #[test]
+    fn plaintext_fallback_is_limited_to_loopback() {
+        for host in ["localhost", "LOCALHOST", "127.0.0.1", "127.1.2.3", "::1", "[::1]"] {
+            assert!(plaintext_fallback_allowed(host), "{host}");
+        }
+        for host in ["db.exemple.fr", "192.168.1.10", "10.0.0.5", "localhost.exemple.fr", "127.0.0.1.exemple.fr", ""] {
+            assert!(!plaintext_fallback_allowed(host), "{host}");
+        }
     }
 }
