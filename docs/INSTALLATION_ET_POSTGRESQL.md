@@ -20,14 +20,14 @@ npm install
 npm run tauri:build:release
 ```
 Les livrables compilés se trouvent dans :
-- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.5_x64-setup.exe`
-- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.5_x64-update.exe`
+- **Nouvelle installation** (installeur NSIS complet) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.6_x64-setup.exe`
+- **Mise à jour d'une installation existante** (sans perte de données) : `src-tauri/target/release/bundle/nsis/NexusPM_2.1.6_x64-update.exe`
 - **Exécutable autonome Release** : `src-tauri/target/release/nexuspm.exe`
 
 ### Mettre à jour un poste déjà installé (PC perso ou pro) sans rien perdre
 Vous disposez de **deux mécanismes complémentaires** (tous deux créent une sauvegarde automatique du coffre dans `%LOCALAPPDATA%\miplo\NexusPM\data\backups\nexuspm.nxdb.pre-<version>.bak`) :
 1. **Mise à jour automatique intégrée** : au lancement (vérification silencieuse) ou via **À propos (`?`) / Paramètres → Mises à jour → Rechercher une mise à jour**. NexusPM vérifie la signature cryptographique **Minisign**, sauvegarde automatiquement `nexuspm.nxdb`, télécharge l'installeur et propose le redémarrage.
-2. **Mise à jour hors-ligne (`NexusPM_2.1.5_x64-update.exe`)** : exécutez l'assistant de mise à jour (aucun droit administrateur requis). Il détecte votre installation existante (`%LOCALAPPDATA%\NexusPM\`), ferme proprement NexusPM, sauvegarde `nexuspm.nxdb`, puis remplace uniquement `nexuspm.exe`.
+2. **Mise à jour hors-ligne (`NexusPM_2.1.6_x64-update.exe`)** : exécutez l'assistant de mise à jour (aucun droit administrateur requis). Il détecte votre installation existante (`%LOCALAPPDATA%\NexusPM\`), ferme proprement NexusPM, sauvegarde `nexuspm.nxdb`, puis remplace uniquement `nexuspm.exe`.
 
 ---
 
@@ -68,7 +68,7 @@ Dans votre dépôt GitHub → **Settings → Secrets and variables → Actions �
 1. **`TAURI_SIGNING_PRIVATE_KEY`** : collez le contenu intégral du fichier `nexuspm.key`.
 2. **`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`** : indiquez le mot de passe choisi lors de la génération (laissez vide si aucun mot de passe n'a été défini).
 
-Dès que vous pousserez un tag `v*` (ex. `git tag -a v2.1.5 -m "Release v2.1.5" && git push origin v2.1.5`), le workflow `.github/workflows/ci-windows.yml` compilera, signera les binaires et publiera automatiquement la GitHub Release avec `latest.json` (`includeUpdaterJson: true`).
+Dès que vous pousserez un tag `v*` (ex. `git tag -a v2.1.6 -m "Release v2.1.6" && git push origin v2.1.6`), le workflow `.github/workflows/ci-windows.yml` compilera, signera les binaires et publiera automatiquement la GitHub Release avec `latest.json` (`includeUpdaterJson: true`).
 
 ---
 
@@ -126,4 +126,6 @@ Depuis **Paramètres de l'application → Migration** :
 - Les profils de connexion (`%LOCALAPPDATA%\miplo\NexusPM\data\pg_profiles.json`) ne contiennent **aucun mot de passe**.
 - Les mots de passe PostgreSQL et la clé AES locale sont isolés dans le **Gestionnaire d'identifiants Windows**.
 - Les droits d'accès (`Administrateur`, `Contributeur`, `Lecteur`) par Espace sont vérifiés côté Rust avant chaque lecture/écriture.
+- **Limite à connaître :** tous les postes partagent le même compte PostgreSQL. Une personne qui en détient les identifiants peut se connecter à la base avec un autre outil et contourner les droits de NexusPM comme le journal d'activité. Ne communiquez ces identifiants qu'à des personnes de confiance, restreignez l'accès réseau au serveur (`pg_hba.conf`) et changez le mot de passe au départ d'un collaborateur.
+- En mode *Préférer TLS*, le repli sans chiffrement est réservé à la machine locale ; utilisez *Exiger TLS* pour tout serveur distant.
 - L'ensemble des actions critiques est consigné dans le **Journal d'activité (Audit Log)**.

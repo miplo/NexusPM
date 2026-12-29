@@ -5,6 +5,19 @@ Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) 
 
 ---
 
+## [2.1.6] — 2026-12-29
+
+### Sécurité
+- **PostgreSQL — mode « Préférer TLS »** : un échec TLS vers un hôte distant interrompt désormais la connexion, au lieu de basculer sans avertissement vers une session en clair. Le repli non chiffré reste possible vers la machine locale uniquement. S'applique aussi au canal temps réel (`LISTEN / NOTIFY`). **Un serveur distant sans TLS utilisé en mode « Préférer » cessera de se connecter** : activez TLS sur le serveur, ou choisissez explicitement *Désactivé*.
+- **Import Excel / CSV** : SheetJS passe de `0.18.5` à `0.20.3` (CVE-2023-30533, CVE-2024-22363). SheetJS ne publiant plus sur npm, le paquet provient de la republication `@e965/xlsx`.
+- Mise à jour de `i18next`.
+
+### Documentation
+- `PRIVACY.md` : description des données transmises au fournisseur d'IA choisi par l'utilisateur.
+- Guide PostgreSQL : portée réelle des droits applicatifs lorsque les identifiants du serveur sont partagés.
+
+---
+
 ## [2.1.5] — 2026-12-11
 
 ### Corrigé & Optimisé
